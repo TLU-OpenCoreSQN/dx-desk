@@ -24,6 +24,7 @@ services:
       N8N_DB_PASSWORD: ${N8N_DB_PASSWORD}
       AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD}
       API_DB_PASSWORD: ${API_DB_PASSWORD}
+      METABASE_REPORTING_PASSWORD: ${METABASE_REPORTING_PASSWORD:-}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ../postgres/init:/docker-entrypoint-initdb.d:ro
@@ -104,6 +105,8 @@ services:
         condition: service_healthy
       web:
         condition: service_healthy
+      device-request:
+        condition: service_healthy
     volumes:
       - ../apisix/config.yaml:/usr/local/apisix/conf/config.yaml:ro
       - ../apisix/runtime.yaml:/usr/local/apisix/conf/apisix.yaml:ro
@@ -140,6 +143,12 @@ services:
     environment:
       PORT: "3000"
       DATABASE_URL: postgres://api_login:${API_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      ASSISTANT_ACTION_KEY: ${ASSISTANT_ACTION_KEY:-}
+      ASSISTANT_PROFILE: ${COMPOSE_PROFILES:-}
+      # ADR 0011: mô hình AI qua API bên thứ ba (OpenAI-compatible, mặc định Gemini).
+      AI_API_BASE_URL: ${AI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
+      AI_API_KEY: ${AI_API_KEY:-}
+      ASSISTANT_CHAT_MODEL: ${ASSISTANT_CHAT_MODEL:-gemini-flash-latest}
       OIDC_ISSUER: ${KEYCLOAK_PUBLIC_URL}/realms/${KEYCLOAK_REALM}
       OIDC_JWKS_URL: http://keycloak:8080/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs
       OIDC_AUDIENCE: ${OIDC_AUDIENCE}
@@ -148,6 +157,22 @@ services:
       # Filer HTTP nội bộ của SeaweedFS cho bước PUT đối tượng sau khi quét sạch.
       SEAWEEDFS_ENDPOINT: "http://seaweedfs:8888"
       ATTACHMENT_SIGNING_KEY: ${ATTACHMENT_SIGNING_KEY}
+      AUTOMATION_ENABLED: ${AUTOMATION_ENABLED:-false}
+      AUTOMATION_CLIENT_ID: ${AUTOMATION_CLIENT_ID:-dxdesk-automation}
+      AUTOMATION_CLIENT_SECRET: ${AUTOMATION_CLIENT_SECRET:-}
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token
+      AUTOMATION_WEBHOOK_URL: http://n8n:5678/webhook/dxdesk-ticket-events
+      DEVICE_REQUEST_WEBHOOK_URL: http://n8n:5678/webhook/dxdesk-device-requests
+      AUTOMATION_WEBHOOK_KEY: ${AUTOMATION_WEBHOOK_KEY:-}
+      MATTERMOST_URL: http://mattermost:8065
+      MATTERMOST_BOT_TOKEN: ${MATTERMOST_BOT_TOKEN:-}
+      MATTERMOST_TEAM_CHANNELS: ${MATTERMOST_TEAM_CHANNELS:-}
+      # W5-08: gốc Wiki.js mà trình duyệt mở khi gợi ý bài; trống thì chỉ hiện tiêu đề bài.
+      WIKI_PUBLIC_URL: ${WIKI_PUBLIC_URL:-}
+      METABASE_PUBLIC_URL: ${METABASE_PUBLIC_URL:-http://localhost:18031}
+      METABASE_EMBED_SECRET: ${METABASE_EMBED_SECRET:-}
+      METABASE_DASHBOARD_ID: ${METABASE_DASHBOARD_ID:-}
+      METABASE_PROFILES: ${COMPOSE_PROFILES:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 5s
@@ -162,6 +187,24 @@ services:
         VITE_KEYCLOAK_URL: ${WEB_KEYCLOAK_URL}
         VITE_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
         VITE_KEYCLOAK_CLIENT_ID: ${WEB_KEYCLOAK_CLIENT_ID}
+    <<: *restart
+    # W6-11: danh sách module bật, đọc lúc chạy. Sửa tệp rồi tải lại trang, không build lại image.
+    volumes:
+      - ../../config/doanh-nghiep:/etc/dxdesk/enterprise:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz | grep -q ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # W5-01: ứng dụng 2 "Xin cấp thiết bị" — chỉ là SPA tĩnh, không có backend riêng. Trình duyệt gọi
+  # PostgREST qua APISIX (/rest/*) bằng token người dùng; không công bố cổng ra host.
+  device-request:
+    build:
+      context: ../../apps/device-request
+      args:
+        VITE_KEYCLOAK_URL: ${WEB_KEYCLOAK_URL}
+        VITE_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
     <<: *restart
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz | grep -q ok"]
@@ -218,9 +261,16 @@ services:
       DB_POSTGRESDB_PASSWORD: ${N8N_DB_PASSWORD}
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
       N8N_RUNNERS_ENABLED: "true"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      DXDESK_AUTOMATION_ENABLED: ${AUTOMATION_ENABLED:-false}
+      DXDESK_WEBHOOK_KEY: ${AUTOMATION_WEBHOOK_KEY:-}
+      DXDESK_TOKEN_URL: http://keycloak:8080/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token
+      DXDESK_CLIENT_ID: ${AUTOMATION_CLIENT_ID:-dxdesk-automation}
+      DXDESK_CLIENT_SECRET: ${AUTOMATION_CLIENT_SECRET:-}
+      DXDESK_API_URL: http://api:3000
     command: ["import:workflow", "--separate", "--input=/import/workflows"]
     volumes:
-      - ../n8n/workflows:/import/workflows:ro
+      - ../../config/doanh-nghiep/workflows:/import/workflows:ro
 
   # Credentials của n8n (import:credentials) sẽ thêm ở tuần 4 khi workflow cần gọi API.
   n8n-publish:
@@ -230,8 +280,11 @@ services:
       n8n-import:
         condition: service_completed_successfully
     environment: *n8n-env
-    # Mã workflow mẫu cố định trong infra/n8n/workflows/hello.json
-    command: ["publish:workflow", "--id=dxdeskHello001"]
+    entrypoint: ["node", "/import/publish-workflows.mjs"]
+    volumes:
+      - ../../config/doanh-nghiep/workflows:/import/workflows:ro
+      - ../n8n/publish-workflows.mjs:/import/publish-workflows.mjs:ro
+      - ../n8n/validate-workflows.mjs:/import/validate-workflows.mjs:ro
 
   n8n:
     image: docker.n8n.io/n8nio/n8n:${N8N_VERSION}
@@ -252,20 +305,191 @@ services:
       retries: 20
       start_period: 30s
 
-  ollama:
-    image: ollama/ollama:${OLLAMA_VERSION}
-    profiles: ["benchmark"]
+  qdrant:
+    image: qdrant/qdrant:${QDRANT_VERSION:-v1.20.1}
+    profiles: ["full"]
     <<: *restart
-    ports:
-      - "127.0.0.1:11434:11434"
     volumes:
-      - ollama-data:/root/.ollama
+      - qdrant-data:/qdrant/storage
+
+  wiki-index:
+    image: node:${ASSISTANT_NODE_VERSION:-22.22.0-alpine}
+    profiles: ["full"]
+    <<: *restart
+    depends_on:
+      - qdrant
+      - wikijs
+    user: node
+    working_dir: /app
+    volumes:
+      - ../../apps/assistant:/app:ro
     environment:
-      OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_NUM_PARALLEL: "1"
+      WIKI_PUBLIC_URL: ${WIKI_PUBLIC_URL:-http://localhost:18030}
+      WIKI_INDEX_TOKEN: ${WIKI_INDEX_TOKEN:-}
+      AI_API_BASE_URL: ${AI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
+      AI_API_KEY: ${AI_API_KEY:-}
+      ASSISTANT_EMBED_MODEL: ${ASSISTANT_EMBED_MODEL:-gemini-embedding-001}
+    command: ["node", "index-wiki.mjs"]
+
+  assistant:
+    image: node:${ASSISTANT_NODE_VERSION:-22.22.0-alpine}
+    profiles: ["full"]
+    <<: *restart
+    depends_on:
+      - wiki-index
+    user: node
+    working_dir: /app
+    volumes:
+      - ../../apps/assistant:/app:ro
+    environment:
+      WIKI_PUBLIC_URL: ${WIKI_PUBLIC_URL:-http://localhost:18030}
+      WIKI_INDEX_TOKEN: ${WIKI_INDEX_TOKEN:-}
+      AI_API_BASE_URL: ${AI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
+      AI_API_KEY: ${AI_API_KEY:-}
+      ASSISTANT_EMBED_MODEL: ${ASSISTANT_EMBED_MODEL:-gemini-embedding-001}
+      ASSISTANT_CHAT_MODEL: ${ASSISTANT_CHAT_MODEL:-gemini-flash-latest}
+      ASSISTANT_ACTION_KEY: ${ASSISTANT_ACTION_KEY:-}
+    command: ["node", "start.mjs"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mattermost-db:
+    image: postgres:${POSTGRES_VERSION}
+    profiles: ["full", "demo-light"]
+    <<: *restart
+    environment:
+      POSTGRES_DB: mattermost
+      POSTGRES_USER: mattermost
+      POSTGRES_PASSWORD: ${N8N_DB_PASSWORD}
+    volumes:
+      - mattermost-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mattermost -d mattermost"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mattermost:
+    image: mattermost/mattermost-team-edition:${MATTERMOST_VERSION:-12.0.1}
+    profiles: ["full", "demo-light"]
+    <<: *restart
+    depends_on:
+      mattermost-db:
+        condition: service_healthy
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: postgres://mattermost:${N8N_DB_PASSWORD}@mattermost-db:5432/mattermost?sslmode=disable&connect_timeout=10
+      MM_SERVICESETTINGS_SITEURL: http://localhost:${MATTERMOST_PORT:-18065}
+      MM_SERVICESETTINGS_ENABLEBOTACCOUNTCREATION: "true"
+      MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: "true"
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+      MM_LOGSETTINGS_CONSOLELEVEL: ERROR
+    ports:
+      - "127.0.0.1:${MATTERMOST_PORT:-18065}:8065"
+    volumes:
+      - mattermost-data:/mattermost/data
+    healthcheck:
+      test: ["CMD", "/mattermost/bin/mmctl", "--local", "system", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # ---------------------------------------------------------------- Tri thức (W5-08)
+  # Wiki.js đăng nhập bằng Keycloak (OIDC); cấu hình bằng scripts/setup-wiki.mjs, không thao tác tay.
+  wiki-db:
+    image: postgres:${POSTGRES_VERSION}
+    profiles: ["full", "demo-light"]
+    <<: *restart
+    environment:
+      POSTGRES_DB: wiki
+      POSTGRES_USER: wiki
+      POSTGRES_PASSWORD: ${WIKI_DB_PASSWORD:-}
+    volumes:
+      - wiki-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wiki -d wiki"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  wikijs:
+    image: ghcr.io/requarks/wiki:${WIKIJS_VERSION:-2.5.315}
+    profiles: ["full", "demo-light"]
+    <<: *restart
+    depends_on:
+      wiki-db:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: wiki-db
+      DB_PORT: "5432"
+      DB_USER: wiki
+      DB_PASS: ${WIKI_DB_PASSWORD:-}
+      DB_NAME: wiki
+    ports:
+      - "127.0.0.1:${WIKI_PORT:-18030}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  metabase-db:
+    image: postgres:${POSTGRES_VERSION}
+    profiles: ["full"]
+    <<: *restart
+    environment:
+      POSTGRES_DB: metabase
+      POSTGRES_USER: metabase
+      POSTGRES_PASSWORD: ${METABASE_DB_PASSWORD:-}
+    volumes:
+      - metabase-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "metabase", "-d", "metabase"]
+      interval: 5s
+      retries: 30
+
+  metabase:
+    image: metabase/metabase:${METABASE_VERSION:-v0.64.3}
+    profiles: ["full"]
+    <<: *restart
+    depends_on:
+      metabase-db:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx1024m
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: metabase-db
+      MB_DB_PORT: "5432"
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${METABASE_DB_PASSWORD:-}
+      MB_SITE_URL: ${METABASE_PUBLIC_URL:-http://localhost:18031}
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_ENABLE_PUBLIC_SHARING: "false"
+      MB_ENABLE_EMBEDDING_STATIC: "true"
+      MB_EMBEDDING_SECRET_KEY: ${METABASE_EMBED_SECRET:-}
+      MB_REPORT_TIMEZONE: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:${METABASE_PORT:-18031}:3000"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 45
+      start_period: 45s
 
 volumes:
   postgres-data:
   clamav-db:
-  ollama-data:
+  qdrant-data:
   seaweedfs-data:
+  mattermost-db-data:
+  mattermost-data:
+  wiki-db-data:
+  metabase-db-data:

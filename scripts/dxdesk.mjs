@@ -7,11 +7,48 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { renderGateway } from './render-gateway.mjs';
+import { demoSeedIdentities, prepareAutomation, setupIdentity, setupChannelsAndRoster } from './setup-automation.mjs';
+import { seedMain } from './seed-synthetic.mjs';
+import { setupDepartments, setupDeviceClient } from './setup-directory.mjs';
+import { prepareWiki, setupWiki, setupWikiClient, wikiEnabled, wikiIndexEnabled } from './setup-wiki.mjs';
+import { configureMetabaseReader, metabaseEnabled, prepareMetabase, setupMetabase } from './setup-metabase.mjs';
+import { validateWorkflowDirectory } from '../infra/n8n/validate-workflows.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const action = process.argv[2] ?? 'help';
-const help = 'node scripts/dxdesk.mjs <up|down|ps|config|migrate|verify|n8n-reload|credentials-import>';
-if (action === 'help') { console.log(help); process.exit(0); }
+const help = 'node scripts/dxdesk.mjs <up|down|ps|config|migrate|verify|seed|import-nhan-vien|n8n-reload|credentials-import>';
+if (action === 'help') { console.log(help + '\nnode scripts/dxdesk.mjs config <validate|apply> [cau-hinh.json]'); process.exit(0); }
+if (action === 'config' && process.argv.length > 3) {
+  try {
+    const { enterpriseConfigMain } = await import('./enterprise-config.mjs');
+    await enterpriseConfigMain(process.argv.slice(3));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+  process.exit(process.exitCode ?? 0);
+}
+if (action === 'seed') {
+  try {
+    await seedMain(process.argv.slice(3), process.env, async () => {
+      const local = parseEnv(await readFile(resolve(root, '.env'), 'utf8'));
+      return demoSeedIdentities(local);
+    });
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+  process.exit(process.exitCode ?? 0);
+}
+// W6-15: nhập nhân viên từ CSV; mặc định chạy thử, xem `import-nhan-vien --help`.
+if (action === 'import-nhan-vien') {
+  // Tiến trình con tự thoát khi hết việc: gọi process.exit() lúc socket fetch còn đang đóng làm Node trên
+  // Windows dừng bằng lỗi libuv và mất mã thoát.
+  const result = spawnSync(process.execPath, [resolve(root, 'scripts/import-nhan-vien.mjs'), ...process.argv.slice(3)], {
+    stdio: 'inherit', windowsHide: true,
+  });
+  process.exit(result.status ?? 1);
+}
 const allowed = ['up', 'down', 'ps', 'config', 'migrate', 'verify', 'n8n-reload', 'credentials-import'];
 if (!allowed.includes(action)) throw new Error(help);
 let env;
@@ -54,11 +91,30 @@ async function syncKeys() {
   ));
 }
 if (action === 'up') {
+  await validateWorkflowDirectory(resolve(root, 'config/doanh-nghiep/workflows'));
+  await prepareAutomation(root, env);
+  await prepareWiki(root, env);
+  await prepareMetabase(root, env);
   await initialize();
   compose('up', '-d', '--wait', 'postgres', 'keycloak');
+  await setupIdentity(env);
+  // W5-02: realm có sẵn volume không nhập lại JSON, nên gán thuộc tính đơn vị qua Admin API.
+  await setupDeviceClient(env);
+  await setupDepartments(env);
+  await setupWikiClient(env);
   migrate();
+  if (metabaseEnabled(env)) configureMetabaseReader(base, root);
   await syncKeys();
+  if (wikiIndexEnabled(env)) {
+    compose('up', '-d', '--wait', 'wikijs');
+    await setupWiki(root, env);
+  }
   compose('up', '-d', '--build', '--wait');
+  if (wikiIndexEnabled(env)) {
+    // These Node services mount source files, so an existing process must reload its modules after a pull.
+    compose('restart', 'wiki-index', 'assistant');
+    compose('up', '-d', '--wait', 'assistant');
+  }
   // PostgREST may still hold the old signing keys when the realm was recreated.
   compose('restart', 'postgrest');
   compose('up', '-d', '--wait', 'postgrest');
@@ -71,7 +127,22 @@ if (action === 'up') {
   // Restart cổng là biện pháp duy nhất đã kiểm chứng; chi phí là một lần cổng khởi động lại.
   compose('restart', 'apisix');
   compose('up', '-d', '--wait', 'apisix');
+  if (env.AUTOMATION_ENABLED === 'true') {
+    await setupChannelsAndRoster(root, env);
+    // API env changed after channel/token bootstrap; refresh gateway upstreams too.
+    compose('up', '-d', '--wait', 'api');
+    compose('restart', 'apisix');
+    compose('up', '-d', '--wait', 'apisix');
+  }
+  if (!wikiIndexEnabled(env)) await setupWiki(root, env);
+  if (metabaseEnabled(env) && await setupMetabase(root, env)) {
+    compose('up', '-d', '--wait', 'api');
+    compose('restart', 'apisix');
+    compose('up', '-d', '--wait', 'apisix');
+  }
   console.log(`DX-Desk: http://localhost:${env.APISIX_PORT}`);
+  if (wikiEnabled(env)) console.log(`Wiki.js: ${env.WIKI_PUBLIC_URL}`);
+  if (metabaseEnabled(env)) console.log(`Metabase: ${env.METABASE_PUBLIC_URL}`);
 } else if (action === 'migrate') {
   migrate();
 } else if (action === 'verify') {
@@ -80,6 +151,7 @@ if (action === 'up') {
   });
   process.exitCode = result.status ?? 1;
 } else if (action === 'n8n-reload') {
+  await validateWorkflowDirectory(resolve(root, 'config/doanh-nghiep/workflows'));
   compose('stop', 'n8n');
   compose('run', '--rm', '--no-deps', 'n8n-import');
   compose('run', '--rm', '--no-deps', 'n8n-publish');

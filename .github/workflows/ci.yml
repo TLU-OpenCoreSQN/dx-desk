@@ -6,7 +6,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, develop-quyennnv, sec-dev, week3-complete]
+    branches: [main, develop-quyennnv, develop-secnv, 'feature/**']
 
 permissions:
   contents: read
@@ -28,6 +28,8 @@ jobs:
         run: |
           cp .env.example .env
           docker compose --env-file .env -f infra/compose/docker-compose.yml config -q
+          docker compose --env-file .env -f infra/compose/docker-compose.yml --profile full config -q
+          docker compose --env-file .env -f infra/compose/docker-compose.yml --profile demo-light config -q
           docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/keycloak/compose-otp.yml config -q
           node -e "const fs=require('node:fs');if(!fs.existsSync('infra/keycloak/realm-dxdesk-otp.json'))process.exit(1)"
       - name: Không dùng thẻ latest
@@ -61,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [web, api]
+        app: [web, api, device-request]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -92,6 +94,9 @@ jobs:
             tools/testing/package-lock.json
       - run: npm ci --prefix apps/api
       - run: npm run build --prefix apps/api
+      - run: node --test tests/seed-synthetic.test.mjs tests/setup-wiki.test.mjs tests/setup-directory.test.mjs tests/import-nhan-vien.test.mjs
+      - run: node --test apps/assistant/*.test.mjs
+      - run: node scripts/export-demo-samples.mjs --check
       - run: npm ci --prefix tools/testing
       - run: npm run integration --prefix tools/testing
       - name: Kiểm tra migration runner, checksum và rollback
@@ -138,6 +143,7 @@ jobs:
       - name: Khởi chạy từ máy sạch
         run: |
           cp .env.example .env
+          sed -i 's/^AUTOMATION_ENABLED=.*/AUTOMATION_ENABLED=false/' .env
           node scripts/dxdesk.mjs up
       - name: Keycloak, APISIX, API, RLS và n8n restart
         run: node scripts/stack-test.mjs --restart-n8n
@@ -152,6 +158,22 @@ jobs:
         run: |
           make up
           node scripts/stack-test.mjs --verify-preserved
+      - name: Kích hoạt tích hợp M3 thật
+        run: |
+          sed -i 's/^AUTOMATION_ENABLED=.*/AUTOMATION_ENABLED=true/' .env
+          node scripts/dxdesk.mjs up
+      - name: Outbox, Mattermost, claim race và phục hồi n8n
+        run: node tools/testing/week4-stack.mjs
+      - name: Browser thật tuần 4 — VPN, bảng việc và phê duyệt
+        run: node tools/testing/week4-browser.mjs
+      - name: Wiki.js SSO, bài gợi ý và lượt tự phục vụ (W5-08)
+        run: node tools/testing/week5-wiki.mjs
+      - name: Duyệt đề nghị thiết bị — đơn vị từ Keycloak, RLS, n8n và Mattermost (W5-02)
+        run: node tools/testing/week5-device.mjs
+      - name: Bộ sinh dùng tài khoản Keycloak và roster thật (W4-07, W5-05)
+        run: |
+          node scripts/dxdesk.mjs seed --scenario=vpn-4.2 --weeks=6 --output=.local/reports/week5
+          node --input-type=module -e "import { readdirSync, readFileSync } from 'node:fs'; const dir='.local/reports/week5/'; const file=readdirSync(dir).find(name=>name.endsWith('.manifest.json')); const report=JSON.parse(readFileSync(dir+file,'utf8')); if(report.mapping_required || report.scenario_summary.vpn_increase_percent !== 37) process.exit(1)"
       - name: Nhật ký khi lỗi
         if: failure()
         run: docker compose --env-file .env -f infra/compose/docker-compose.yml logs --tail=100
@@ -164,6 +186,18 @@ jobs:
       - name: Dừng stack CI
         if: always()
         run: docker compose --env-file .env -f infra/compose/docker-compose.yml down -v
+
+  week5-metabase:
+    name: Metabase và KPI demo tuần 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix apps/api
+      - run: node tools/testing/week5-metabase.mjs
 
   tn04-runtime:
     name: TN-04 runtime (${{ matrix.app }})

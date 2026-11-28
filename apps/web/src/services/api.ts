@@ -8,9 +8,13 @@ import {
   CreateTicketPayload,
   DeviceRequest,
   HealthResponse,
+  KnowledgeArticle,
   PaginatedResponse,
+  SelfServiceRecord,
   Ticket,
   TicketEvent,
+  TicketFilters,
+  Team,
   UpdateTicketStatusPayload,
   UserProfile,
 } from '../types/api';
@@ -32,13 +36,17 @@ export class ApiClientError extends Error {
   }
 }
 
-async function request<T>(
+export function getAnalyticsEmbed(signal: AbortSignal) {
+  return request<{ url: string }>('/analytics/embed', { signal });
+}
+
+export async function requestResponse(
   path: string,
-  options: RequestInit = {},
+  options: RequestInit,
   isPublic = false
-): Promise<T> {
+): Promise<Response> {
   const headers = new Headers(options.headers);
-  headers.set('Accept', 'application/json');
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
 
   if (!isPublic) {
     // Refresh token if within 30 seconds of expiry
@@ -93,6 +101,11 @@ async function request<T>(
     throw new ApiClientError(response.status, defaultMsg);
   }
 
+  return response;
+}
+
+async function request<T>(path: string, options: RequestInit = {}, isPublic = false): Promise<T> {
+  const response = await requestResponse(path, options, isPublic);
   if (response.status === 204) {
     return {} as T;
   }
@@ -128,18 +141,47 @@ export async function getCategories(): Promise<{ data: Category[] }> {
   return request<{ data: Category[] }>('/categories', { method: 'GET' });
 }
 
+/** W5-08: bài Wiki gợi ý cho danh mục. GET /api/categories/:id/articles */
+export async function getCategoryArticles(categoryId: string): Promise<{ data: KnowledgeArticle[] }> {
+  return request<{ data: KnowledgeArticle[] }>(`/categories/${encodeURIComponent(categoryId)}/articles`, { method: 'GET' });
+}
+
+/** W5-08: ghi một lượt "Đã tự xử lý được" (không tạo ticket). POST /api/self-service */
+export async function recordSelfService(categoryId: string, articleId: string): Promise<SelfServiceRecord> {
+  return request<SelfServiceRecord>('/self-service', {
+    method: 'POST',
+    body: JSON.stringify({ category_id: categoryId, article_id: articleId }),
+  });
+}
+
 /**
  * Tickets list endpoint
  * GET /api/tickets?limit=25&offset=0
  */
 export async function getTickets(
   limit = 25,
-  offset = 0
+  offset = 0,
+  filters: TicketFilters = {}
 ): Promise<PaginatedResponse<Ticket>> {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) query.set(key, value);
+  }
   return request<PaginatedResponse<Ticket>>(
-    `/tickets?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`,
+    `/tickets?${query}`,
     { method: 'GET' }
   );
+}
+
+export function getTeams(): Promise<{ data: Team[] }> {
+  return request('/teams', { method: 'GET' });
+}
+
+export function claimTicket(id: string): Promise<Ticket> {
+  return request(`/tickets/${encodeURIComponent(id)}/claim`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
 }
 
 /**
@@ -185,6 +227,10 @@ export async function uploadAttachment(id: string, file: File): Promise<Attachme
 }
 export function getAttachmentDownload(id: string): Promise<{ url: string; expires_at: string }> {
   return request(`/attachments/${encodeURIComponent(id)}/download-url`, { method: 'POST' });
+}
+/** Cấp liên kết đã ký, ngắn hạn để tải biên bản bàn giao thiết bị (ADR 0009). */
+export function getDeviceHandoverDownload(id: string): Promise<{ url: string; expires_at: string }> {
+  return request(`/device-requests/${encodeURIComponent(id)}/handover-url`, { method: 'POST' });
 }
 
 /**

@@ -5,6 +5,8 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { parse } from 'yaml';
+import { loadConfig } from '../../scripts/enterprise-config.mjs';
+import { validateWorkflowDirectory } from '../../infra/n8n/validate-workflows.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = path => readFile(resolve(root, path), 'utf8');
 const compose = parse(await read('infra/compose/docker-compose.yml'));
@@ -21,6 +23,19 @@ for (const route of routes.routes) {
   }
 }
 assert.ok((await read('infra/apisix/apisix.yaml')).trimEnd().endsWith('#END'));
+assert.equal(routes.routes.find(route => route.id === 'n8n-webhook').uri, '/webhook/dxdesk-hello',
+  'Only the hello fixture may be exposed anonymously to n8n');
+assert.ok(routes.routes.find(route => route.id === 'api-health').plugins['limit-req'],
+  'The public database probe must be rate limited');
+// W5-04: JSON-LD công khai chỉ đọc, có giới hạn tần suất, đi tới API trước route web.
+const linkedData = routes.routes.find(route => route.id === 'linked-data');
+assert.ok(linkedData, 'Missing /ld/* route');
+assert.equal(linkedData.uri, '/ld/*');
+assert.deepEqual(linkedData.methods, ['GET', 'HEAD'], '/ld/* must be read-only');
+assert.ok(linkedData.plugins['limit-req'], '/ld/* must be rate limited');
+assert.ok(!linkedData.plugins['openid-connect'], '/ld/* is public');
+assert.deepEqual(Object.keys(linkedData.upstream.nodes), ['api:3000']);
+assert.ok(linkedData.priority > (routes.routes.find(route => route.id === 'web').priority ?? 0));
 const filerPort = compose.services.seaweedfs.command.find(arg => arg.startsWith('-filer.port='));
 assert.ok(filerPort, 'Declare the Filer listener explicitly');
 assert.equal(new URL(compose.services.api.environment.SEAWEEDFS_ENDPOINT).port, filerPort.split('=')[1],
@@ -31,11 +46,61 @@ const otpSource = otp.services.keycloak.volumes[0].split(':')[0];
 await access(resolve(root, 'infra/compose', otpSource));
 assert.equal(resolve(root, 'infra/compose', otpSource), resolve(root, 'infra/keycloak/realm-dxdesk-otp.json'),
   'OTP overlay paths are relative to the first Compose file');
-for (const clientId of ['dxdesk-web', 'appsmith']) {
+for (const clientId of ['dxdesk-web', 'dxdesk-device']) {
   const client = realm.clients.find(client => client.clientId === clientId);
   assert.ok(client.protocolMappers.some(mapper => mapper.config['included.client.audience'] === 'dxdesk-api'));
   assert.ok(client.protocolMappers.some(mapper => mapper.config['claim.value'] === 'authenticated'));
 }
+// W5-01: ứng dụng 2 là client công khai PKCE, chỉ nhận redirect dưới /thiet-bi/, đứng sau APISIX cùng origin.
+for (const realmPath of ['infra/keycloak/realm-dxdesk.json', 'infra/keycloak/realm-dxdesk-otp.json']) {
+  const document = JSON.parse(await read(realmPath));
+  const device = document.clients.find(client => client.clientId === 'dxdesk-device');
+  assert.ok(device.publicClient && !device.secret && !device.directAccessGrantsEnabled, `${realmPath}: dxdesk-device is a public code-flow client`);
+  assert.equal(device.attributes['pkce.code.challenge.method'], 'S256');
+  assert.ok(device.redirectUris.every(uri => uri.endsWith('/thiet-bi/*')), `${realmPath}: redirects stay under /thiet-bi/`);
+  assert.ok(device.protocolMappers.some(mapper => mapper.config['claim.name'] === 'department'));
+  assert.ok(!document.clients.some(client => client.clientId === 'appsmith'), `${realmPath}: the Appsmith trial client is retired`);
+}
+{
+  const gateway = parse(await read('infra/apisix/apisix.yaml'));
+  const route = gateway.routes.find(item => item.id === 'device-request');
+  assert.deepEqual(route.uris, ['/thiet-bi', '/thiet-bi/*']);
+  assert.deepEqual(route.upstream.nodes, { 'device-request:80': 1 });
+  assert.ok(route.priority > gateway.routes.find(item => item.id === 'web').priority, 'App 2 route wins over the SPA catch-all');
+  assert.ok(!compose.services['device-request'].ports, 'App 2 is reachable only through APISIX');
+  assert.equal(compose.services.apisix.depends_on['device-request'].condition, 'service_healthy');
+}
+// W5-02: đơn vị (department) đi trong access token của ứng dụng người dùng; chỉ quản trị viên sửa được.
+for (const realmPath of ['infra/keycloak/realm-dxdesk.json', 'infra/keycloak/realm-dxdesk-otp.json']) {
+  const document = JSON.parse(await read(realmPath));
+  const web = document.clients.find(client => client.clientId === 'dxdesk-web');
+  const mapper = web.protocolMappers.find(item => item.config['claim.name'] === 'department');
+  assert.ok(mapper && mapper.protocolMapper === 'oidc-usermodel-attribute-mapper' && mapper.config['access.token.claim'] === 'true'
+    && mapper.config.multivalued === 'false', `${realmPath}: dxdesk-web must carry a single-valued department claim`);
+  const profile = JSON.parse(document.components['org.keycloak.userprofile.UserProfileProvider'][0].config['kc.user.profile.config'][0]);
+  assert.deepEqual(profile.attributes.find(attribute => attribute.name === 'department').permissions.edit, ['admin'],
+    `${realmPath}: users must not edit their own department`);
+  for (const user of document.users) {
+    assert.match(user.attributes?.department?.[0] ?? '', /^[a-z0-9]+(-[a-z0-9]+)*$/, `${realmPath}: ${user.username} needs a department`);
+  }
+  const unit = name => document.users.find(user => user.username === name).attributes.department[0];
+  assert.equal(unit('manager.1'), unit('employee.a'), `${realmPath}: demo manager approves employee.a`);
+  assert.notEqual(unit('manager.1'), unit('employee.b'), `${realmPath}: employee.b shows the manager scope`);
+}
+// W5-08: Wiki.js chỉ dùng client riêng, không mang audience API, có claim vai trò cho mapGroups.
+for (const realmPath of ['infra/keycloak/realm-dxdesk.json', 'infra/keycloak/realm-dxdesk-otp.json']) {
+  const wiki = JSON.parse(await read(realmPath)).clients.find(client => client.clientId === 'wikijs');
+  assert.ok(wiki && !wiki.publicClient && !wiki.directAccessGrantsEnabled, `${realmPath}: wikijs must be a confidential code-flow client`);
+  assert.ok(wiki.redirectUris.every(uri => uri.endsWith('/login/keycloak/callback')), `${realmPath}: wikijs redirect must be the OIDC callback`);
+  assert.ok(!wiki.protocolMappers.some(mapper => mapper.config['included.client.audience'] === 'dxdesk-api'),
+    `${realmPath}: Wiki.js tokens must never be accepted by the API`);
+  assert.ok(wiki.protocolMappers.some(mapper => mapper.config['claim.name'] === 'dxdesk_roles'));
+}
+for (const service of ['wiki-db', 'wikijs']) {
+  assert.deepEqual(compose.services[service].profiles, ['full', 'demo-light'], `${service} belongs to product profiles`);
+}
+assert.ok(compose.services.wikijs.ports.every(port => port.startsWith('127.0.0.1:')), 'Wiki.js binds to loopback only');
+assert.ok(!compose.services['wiki-db'].ports, 'Wiki database is not published');
 for (const path of ['infra/compose/docker-compose.yml', '.github/workflows/ci.yml', 'docs/api/openapi.yaml']) {
   parse(await read(path));
 }
@@ -47,4 +112,13 @@ for (const app of ['web', 'api']) {
   assert.deepEqual(pkg.dependencies, lock.packages[''].dependencies, `${app} dependency lock mismatch`);
   assert.deepEqual(pkg.devDependencies, lock.packages[''].devDependencies, `${app} dev dependency lock mismatch`);
 }
-console.log('PASS config references, env completeness, Keycloak audiences, YAML and package locks');
+const enterprise = await loadConfig();
+assert.deepEqual(JSON.parse(await read('config/doanh-nghiep/modules.json')), enterprise.modules,
+  'modules.json must be the projection of cau-hinh.json');
+await validateWorkflowDirectory(resolve(root, 'config/doanh-nghiep/workflows'));
+assert.ok(compose.services.web.volumes.includes('../../config/doanh-nghiep:/etc/dxdesk/enterprise:ro'));
+assert.ok((await read('apps/web/nginx.conf')).includes('alias /etc/dxdesk/enterprise/modules.json;'));
+for (const service of ['n8n-import', 'n8n-publish']) {
+  assert.ok(compose.services[service].volumes.includes('../../config/doanh-nghiep/workflows:/import/workflows:ro'));
+}
+console.log('PASS config references, enterprise schema/projection/workflows, env completeness, Keycloak audiences, YAML and package locks');

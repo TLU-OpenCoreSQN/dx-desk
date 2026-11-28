@@ -53,14 +53,50 @@ routes:
       type: roundrobin
       nodes:
         "api:3000": 1
+  # W5-03: tải biên bản bàn giao bằng URL ký ngắn hạn (cùng cơ chế với tệp đính kèm, ADR 0009).
+  - id: handover-content
+    uri: /api/device-handovers/*
+    priority: 40
+    vars:
+      - ["uri", "~~", "^/api/device-handovers/[0-9a-fA-F-]{36}/content$"]
+    plugins:
+      limit-req: *request-limit
+    upstream:
+      type: roundrobin
+      nodes:
+        "api:3000": 1
   - id: n8n-webhook
-    uri: /webhook/*
+    # Only the non-sensitive hello PoC is public. Business callbacks need their
+    # own authenticated route after the week-4 contract gate.
+    uri: /webhook/dxdesk-hello
+    plugins:
+      limit-req: &probe-limit
+        rate: 5
+        burst: 5
+        key_type: var
+        key: remote_addr
+        rejected_code: 429
+        rejected_msg: '{"statusCode":429,"message":"Vượt quá tần suất cho phép, vui lòng thử lại sau."}'
     upstream:
       type: roundrobin
       nodes:
         "n8n:5678": 1
   - id: api-health
     uri: /api/health
+    plugins:
+      limit-req: *probe-limit
+    upstream:
+      type: roundrobin
+      nodes:
+        "api:3000": 1
+  - id: linked-data
+    # W5-04: JSON-LD/DCAT công khai, chỉ đọc, sinh từ dữ liệu tham chiếu. Phương thức
+    # khác GET/HEAD không khớp route này và rơi xuống route web (nginx từ chối).
+    uri: /ld/*
+    priority: 30
+    methods: [GET, HEAD]
+    plugins:
+      limit-req: *request-limit
     upstream:
       type: roundrobin
       nodes:
@@ -75,6 +111,26 @@ routes:
       type: roundrobin
       nodes:
         "api:3000": 1
+  - id: assistant-chat
+    uris: ["/api/assistant/chat", "/api/assistant/confirm"]
+    methods: [POST]
+    priority: 35
+    plugins:
+      openid-connect: *verify-jwt
+      limit-req: *probe-limit
+    upstream:
+      type: roundrobin
+      timeout: { connect: 5, send: 10, read: 120 }
+      nodes:
+        "assistant:3000": 1
+  # W5-01: ứng dụng 2 cùng origin với DX-Desk nên dùng chung phiên Keycloak và gọi /rest/* không cần CORS.
+  - id: device-request
+    uris: ["/thiet-bi", "/thiet-bi/*"]
+    priority: 10
+    upstream:
+      type: roundrobin
+      nodes:
+        "device-request:80": 1
   - id: web
     uri: /*
     priority: -10

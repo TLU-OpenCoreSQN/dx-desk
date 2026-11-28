@@ -4,13 +4,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AttachmentPanel } from '../components/common/AttachmentPanel';
-import { CreateTicketPage } from '../pages/CreateTicketPage';
+import { CreateTicketPage } from '../modules/desk/pages/CreateTicketPage';
 import { fileError, MAX_ATTACHMENT_BYTES } from '../lib/attachments';
 import * as api from '../services/api';
 import * as auth from '../contexts/AuthContext';
 
 describe('ticket attachments', () => {
   beforeEach(() => { vi.restoreAllMocks(); });
+  it.each(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'text/plain'])('accepts the API-supported MIME type %s', type => {
+    expect(fileError(new File(['content'], 'attachment', { type }))).toBeNull();
+  });
   it('rejects unsupported, empty and oversized files before reading base64', () => {
     expect(fileError(new File([], 'empty.txt', {type:'text/plain'}))).toBeTruthy();
     expect(fileError(new File(['x'], 'x.html', {type:'text/html'}))).toBeTruthy();

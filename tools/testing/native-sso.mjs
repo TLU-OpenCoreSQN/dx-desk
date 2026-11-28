@@ -151,7 +151,7 @@ try {
   });
   await check('Browser creates ticket and reads the database audit through real API', async () => {
     await page.getByRole('link', { name: 'Tạo phiếu hỗ trợ', exact: true }).click();
-    await page.getByLabel(/Danh mục/).selectOption('10000000-0000-4000-8000-000000000001');
+    await page.getByRole('combobox', { name: 'Danh mục sự cố' }).selectOption('10000000-0000-4000-8000-000000000001');
     await page.getByLabel(/Tiêu đề/).fill('Kiểm thử SSO thật: VPN mất kết nối');
     await page.getByLabel(/Mô tả/).fill('Yêu cầu được gửi từ Chromium qua Keycloak và NestJS vào PostgreSQL kiểm thử.');
     await page.getByLabel(/Phiên bản client VPN/).fill('OpenVPN 4.2');
@@ -208,7 +208,11 @@ try {
     assert.equal(device.reason, reason); assert.equal(device.status, 'pending');
     await page.getByText(`Đã gửi yêu cầu cấp thiết bị thành công (Mã yêu cầu: ${device.id})`, { exact: true }).waitFor();
     await page.getByText(reason, { exact: true }).waitFor();
-    for (const username of ['employee.a', 'agent.1', 'manager.1']) {
+    assert.equal(device.department, 'phong-hanh-chinh', 'Department comes from the Keycloak attribute in the token');
+    // W5-02: người đề nghị và quản lý cùng đơn vị thấy đề nghị đang chờ; IT chỉ thấy sau khi duyệt.
+    const restAgent = await call(restUrl, `/device_requests?id=eq.${device.id}`, tokens['agent.1']);
+    assert.equal(restAgent.status, 200); assert.deepEqual(restAgent.body, []);
+    for (const username of ['employee.a', 'manager.1']) {
       const api = await call(apiUrl, '/api/device-requests', tokens[username]);
       const rest = await call(restUrl, `/device_requests?id=eq.${device.id}`, tokens[username]);
       assert.equal(api.status, 200); assert.equal(rest.status, 200);

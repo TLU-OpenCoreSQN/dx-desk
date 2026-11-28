@@ -26,7 +26,8 @@ upstream.listen(0, '0.0.0.0'); await once(upstream, 'listening');
 const probe = createServer(); probe.listen(0, '127.0.0.1'); await once(probe, 'listening');
 const port = probe.address().port; await new Promise(r => probe.close(r));
 const template = (await readFile(resolve(root, 'infra/apisix/apisix.yaml'), 'utf8'))
-  .replace(/"(?:api:3000|postgrest:3000|web:80)"/g, `"host.docker.internal:${upstream.address().port}"`);
+  .replace(/"(?:api:3000|postgrest:3000|web:80|device-request:80|n8n:5678)"/g, `"host.docker.internal:${upstream.address().port}"`)
+  .replace('"assistant:3000"', `"host.docker.internal:${upstream.address().port}"`);
 const routes = resolve(dir, 'apisix.yaml');
 await writeFile(routes, renderGateway(template, { keys: [jwk] }, issuer, 'dxdesk-api'));
 const version = /^APISIX_VERSION=(.+)$/m.exec(await readFile(resolve(root, '.env.example'), 'utf8'))[1].trim();
@@ -60,6 +61,12 @@ try {
   }
   assert.ok(ready, docker(['logs', '--tail', '30', name], false));
   await check('public health works without JWT', async () => assert.equal((await call('/api/health')).status, 200));
+  await check('assistant chat and confirmation both require an authenticated user', async () => {
+    for (const path of ['/api/assistant/chat', '/api/assistant/confirm']) {
+      assert.equal((await call(path, undefined, { method:'POST' })).status, 401);
+      assert.equal((await call(path, jwt(), { method:'POST' })).status, 200);
+    }
+  });
   for (const path of ['/api/me', '/rest/categories']) {
     await check(`${path}: valid JWT reaches upstream; invalid claims/signature rejected at gateway`, async () => {
       assert.equal((await call(path, jwt())).status, 200);
@@ -79,6 +86,25 @@ try {
       await new Promise(r => setTimeout(r, 1200));
     }
   });
+  await check('public DB health and the hello PoC are rate limited', async () => {
+    for (const path of ['/api/health', '/webhook/dxdesk-hello']) {
+      const statuses = await Promise.all(Array.from({length: 25}, async () => (await call(path)).status));
+      assert.ok(statuses.includes(200), `${path} must remain usable for probes`);
+      assert.ok(statuses.includes(429), `${path} must throttle an anonymous burst`);
+      assert.ok(statuses.every(status => [200,429].includes(status)));
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+  });
+  await check('W5-04 /ld/* is public read-only JSON-LD reaching the API, rate limited', async () => {
+    const catalog = await call('/ld/catalog');
+    assert.equal(catalog.status, 200, '/ld/catalog must not require a JWT');
+    assert.deepEqual(await catalog.json(), { upstream: true });
+    assert.equal((await call('/ld/services/vpn', jwt({ aud: 'wrong' }))).status, 200, 'JWT is ignored on public JSON-LD');
+    const statuses = await Promise.all(Array.from({ length: 70 }, async () => (await call('/ld/catalog')).status));
+    assert.ok(statuses.includes(200) && statuses.includes(429), '/ld/* must throttle an anonymous burst');
+    assert.ok(statuses.every(status => [200, 429].includes(status)));
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  });
   await check('gateway accepts 14 MiB JSON envelope and rejects bodies over 20 MiB', async () => {
     for (const [size, expected] of [[14,200], [21,413]]) {
       const result = await call('/api/probe', jwt(), { method: 'POST', body: 'x'.repeat(size*1024*1024) });
@@ -88,6 +114,10 @@ try {
   await check('only content route bypasses JWT for signed capabilities', async () => {
     assert.equal((await call('/api/attachments/10000000-0000-4000-8000-000000000001/content')).status, 200);
     assert.equal((await call('/api/attachments/10000000-0000-4000-8000-000000000001/download-url')).status, 401);
+    // W5-03: chỉ đường dẫn nội dung biên bản (có chữ ký) qua cổng không cần JWT.
+    assert.equal((await call('/api/device-handovers/10000000-0000-4000-8000-000000000001/content')).status, 200);
+    assert.equal((await call('/api/device-requests/10000000-0000-4000-8000-000000000001/handover-url')).status, 401);
+    assert.equal((await call('/api/device-handovers/10000000-0000-4000-8000-000000000001/other')).status, 401);
   });
   const logs = docker(['logs', name], false);
   assert.doesNotMatch(logs, /failed to (check|parse|read).*schema/);

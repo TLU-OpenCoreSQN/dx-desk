@@ -1,0 +1,8 @@
+{
+  "enabled": [
+    "core",
+    "desk",
+    "devices",
+    "data"
+  ]
+}
