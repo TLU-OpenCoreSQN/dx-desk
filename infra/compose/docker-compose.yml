@@ -50,6 +50,8 @@ services:
       PGRST_JWT_SECRET: "@/etc/postgrest/jwks.json"
       PGRST_JWT_AUD: ${OIDC_AUDIENCE}
       PGRST_DB_PRE_REQUEST: private.check_request
+      # #90: error responses keep code and message but drop details/hint, which can echo row data.
+      PGRST_CLIENT_ERROR_VERBOSITY: minimal
       PGRST_APP_SETTINGS_JWT_ISSUER: ${KEYCLOAK_PUBLIC_URL}/realms/${KEYCLOAK_REALM}
       PGRST_SERVER_HOST: "0.0.0.0"
       PGRST_SERVER_PORT: "3000"

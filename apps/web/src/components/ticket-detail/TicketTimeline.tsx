@@ -96,15 +96,15 @@ export const TicketTimeline: React.FC<TicketTimelineProps> = ({ events }) => {
   }, [events]);
 
   return (
-    <section className="overflow-hidden rounded-[8px] border border-[var(--color-edge-subtle)] bg-surface shadow-2xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-edge-subtle)] px-5 py-3.5">
+    <section className="overflow-hidden rounded-[8px] border border-edge-subtle bg-surface ">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle px-5 py-3.5">
         <div className="flex items-center gap-2">
-          <History className="h-4 w-4 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+          <History className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
           <h2 className="dx-section-title">
             Dòng thời gian xử lý
           </h2>
         </div>
-        <span className="rounded-[4px] border border-[var(--color-edge-subtle)] bg-[var(--color-surface-muted)] px-2 py-0.5 tabular-nums text-xs font-semibold text-[var(--color-content-muted)]">
+        <span className="rounded-[4px] border border-edge-subtle bg-surface-muted px-2 py-0.5 tabular-nums text-xs font-semibold text-content-muted">
           {events.length} sự kiện
         </span>
       </div>
@@ -114,7 +114,7 @@ export const TicketTimeline: React.FC<TicketTimelineProps> = ({ events }) => {
           <EmptyState
             title="Chưa có sự kiện nào"
             description="Phiếu này chưa ghi nhận thêm sự kiện xử lý nào trên hệ thống."
-            icon={<History className="h-6 w-6 text-[var(--color-content-muted)]" aria-hidden="true" />}
+            icon={<History className="h-6 w-6 text-content-muted" aria-hidden="true" />}
           />
         ) : (
           <div className="space-y-5">
@@ -131,7 +131,7 @@ export const TicketTimeline: React.FC<TicketTimelineProps> = ({ events }) => {
                 <div className="relative">
                   <span
                     aria-hidden="true"
-                    className="absolute bottom-3 left-3.5 top-3 w-px bg-[var(--color-edge-subtle)]"
+                    className="absolute bottom-3 left-3.5 top-3 w-px bg-edge-subtle"
                   />
                   <ol className="space-y-3">
                     {group.items.map((evt, idx) => {
@@ -144,18 +144,18 @@ export const TicketTimeline: React.FC<TicketTimelineProps> = ({ events }) => {
                         <li key={evt.id || idx} className="relative pl-10">
                           <span
                             aria-hidden="true"
-                            className="absolute left-0 top-0 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--color-primary-border)] bg-[var(--color-primary-tint)] text-[var(--color-primary-text)] shadow-2xs ring-4 ring-surface"
+                            className="absolute left-0 top-0 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-primary-border bg-primary-tint text-primary-text ring-4 ring-surface"
                           >
                             {Icon ? (
                               <Icon className="h-3.5 w-3.5" />
                             ) : (
-                              <History className="h-3.5 w-3.5 text-[var(--color-content-muted)]" />
+                              <History className="h-3.5 w-3.5 text-content-muted" />
                             )}
                           </span>
 
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5">
-                              <p className="min-w-0 break-words text-sm font-semibold leading-snug text-[var(--color-content)]">
+                              <p className="min-w-0 break-words text-sm font-semibold leading-snug text-content">
                                 {summary.heading}
                               </p>
                               <time

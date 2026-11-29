@@ -54,6 +54,28 @@ test('confirmation is bound to the question owner, consumes the proposal once, a
   assert.deepEqual(mutations, [['create_ticket', args, 'a', id]]);
 });
 
+test('#79: applied durable confirmations replay without invoking and cannot be cancelled', async t => {
+  const result = { ticket_id: 'existing-ticket' };
+  const server = assistantServer({
+    identity: async () => ({ id: 'owner', roles: ['Employee'] }),
+    pendingProposal: async id => ({ id, session_id: 'session', status: 'applied', result }),
+    invoke: () => assert.fail('Applied proposal must not invoke again'),
+    cancelProposal: () => assert.fail('Applied proposal must not be cancelled'),
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const confirm = approve => fetch(`http://127.0.0.1:${server.address().port}/api/assistant/confirm`, {
+    method: 'POST', headers: { Authorization: 'Bearer demo', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: 'proposal', approve }),
+  });
+  for (let i = 0; i < 2; i++) {
+    const response = await confirm(true);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: 'applied', result });
+  }
+  assert.equal((await confirm(false)).status, 409);
+});
+
 test('proposals expire after five minutes', () => {
   let now = 5000;
   const store = proposalStore(() => now);

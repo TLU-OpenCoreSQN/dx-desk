@@ -47,7 +47,9 @@ export function workflowExceptionForCode(code?: string): { status: number; messa
   if (code === 'PT409') return { status: 409, message: 'Yêu cầu đã được nhận hoặc trạng thái không còn phù hợp.' };
   if (code === '45004') return { status: 422, message: 'Cần lý do từ chối từ 5 đến 2000 ký tự.' };
   if (code === '45005') return { status: 422, message: 'Chưa có nhóm xử lý hoạt động cho danh mục này.' };
+  if (code === '45008') return { status: 422, message: 'Cần ghi lý do hoặc nội dung trao đổi từ 5 đến 2000 ký tự.' };
   if (code === '45006') return { status: 422, message: 'Cần lý do chưa khắc phục từ 5 đến 2000 ký tự.' };
+  if (code === '45009') return { status: 409, message: 'Phiếu đã đóng hoặc đã hủy nên không thêm tệp được.' };
   if (code === '45007') return { status: 422, message: 'Người tạo chỉ được gửi lại trong 7 ngày kể từ khi phiếu được giải quyết.' };
   if (code === 'PT400') {
     return { status: 400, message: 'Giá trị trường biểu mẫu không hợp lệ với danh mục đã chọn.' };
@@ -296,8 +298,11 @@ export class AttachmentsController {
     // (2) Cổng nhìn thấy theo RLS — chạy TRƯỚC bước lưu để một ticket không được phép
     //     nhìn thấy không thể để lại object mồ côi trong SeaweedFS.
     await this.db.asUser(request.claims, async client => {
-      const visible = await client.query('SELECT 1 FROM public.tickets WHERE id = $1', [id]);
+      const visible = await client.query('SELECT status FROM public.tickets WHERE id = $1', [id]);
       if (!visible.rowCount) throw new NotFoundException('Không tìm thấy yêu cầu.');
+      if (['closed', 'cancelled'].includes(visible.rows[0].status)) {
+        throw new ConflictException('Phiếu đã đóng hoặc đã hủy nên không thêm tệp được.');
+      }
     });
 
     // (3) Quét stream qua clamd INSTREAM (địa chỉ từ compose: CLAMD_ADDR).

@@ -4,7 +4,7 @@ import Markdown from 'react-markdown';
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
-import { Check, ExternalLink, LoaderCircle, Pause, Play, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Check, ExternalLink, LoaderCircle, Pause, Play, Bot, Volume2, VolumeX } from 'lucide-react';
 import type { AssistantTurn as Turn, WikiSource } from './assistantApi';
 import type { PlaybackPhase } from './useAssistantVoice';
 
@@ -48,7 +48,7 @@ export const AssistantTurn = memo(function AssistantTurn({
   const sources = (turn.metadata.sources ?? []).filter(safeSource);
   return (
     <li className="space-y-6 py-6">
-      <div className="ml-auto max-w-[90%] rounded-2xl rounded-tr-md bg-primary-tint px-4 py-3 sm:max-w-[80%]">
+      <div className="ml-auto max-w-[90%] rounded-lg rounded-tr-md bg-primary-tint px-4 py-3 sm:max-w-[80%]">
         <h2 className="sr-only">{turn.question}</h2>
         <p className="whitespace-pre-wrap break-words text-sm leading-7">{turn.question}</p>
       </div>
@@ -57,7 +57,7 @@ export const AssistantTurn = memo(function AssistantTurn({
           className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-white"
           aria-hidden="true"
         >
-          <Sparkles size={15} />
+          <Bot size={15} />
         </span>
         <div className="min-w-0 flex-1 space-y-3 text-sm">
           <p className="font-semibold">Trợ lý AI</p>
@@ -88,7 +88,7 @@ export const AssistantTurn = memo(function AssistantTurn({
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[var(--color-primary-ink)] underline"
+                      className="text-primary-ink underline"
                     >
                       {children}
                     </a>
@@ -127,7 +127,7 @@ export const AssistantTurn = memo(function AssistantTurn({
                     href={source.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-edge px-2.5 py-1.5 text-xs text-[var(--color-primary-ink)]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-edge px-2.5 py-1.5 text-xs text-primary-ink"
                   >
                     {source.title}
                     <ExternalLink size={12} aria-hidden="true" />
@@ -204,7 +204,7 @@ export const AssistantTurn = memo(function AssistantTurn({
           )}
           {result?.ticket_id && (
             <Link
-              className="inline-block text-[var(--color-primary-ink)] underline"
+              className="inline-block text-primary-ink underline"
               to={'/tickets/' + encodeURIComponent(result.ticket_id)}
             >
               Xem phiếu vừa tạo

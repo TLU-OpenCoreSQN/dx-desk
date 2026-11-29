@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
 // SPDX-License-Identifier: Apache-2.0
-import { readFile, access } from 'node:fs/promises';
+import { readFile, access, readdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -8,6 +8,8 @@ import { parse } from 'yaml';
 import { loadConfig } from '../../scripts/enterprise-config.mjs';
 import { validateWorkflowDirectory } from '../../infra/n8n/validate-workflows.mjs';
 import { supportPolicy } from '../../apps/assistant/policy.mjs';
+import { contentSecurityPolicy, renderGateway } from '../../scripts/render-gateway.mjs';
+import { generateKeyPairSync } from 'node:crypto';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = path => readFile(resolve(root, path), 'utf8');
 const compose = parse(await read('infra/compose/docker-compose.yml'));
@@ -130,4 +132,70 @@ for (const item of evaluation) {
   assert.ok(typeof item.id === 'string' && item.id && typeof item.question === 'string' && item.question.trim() && topicIds.has(item.topic), 'Invalid assistant evaluation case');
 }
 assert.ok(compose.services.assistant.volumes.includes('../../config/doanh-nghiep/assistant.json:/config/doanh-nghiep/assistant.json:ro'));
+// #90: only loopback ports are published, images are pinned and the gateway sets security headers.
+for (const path of ['infra/compose/docker-compose.yml', 'infra/compose/tn04.yml', 'infra/keycloak/compose-otp.yml']) {
+  for (const [name, service] of Object.entries(parse(await read(path), { merge: true }).services)) {
+    for (const port of service.ports ?? []) {
+      assert.ok(String(port).startsWith('127.0.0.1:'), `${path}: ${name} publishes ${port} beyond loopback`);
+    }
+    assert.ok(!service.network_mode, `${path}: ${name} must not use host networking`);
+    if (!service.image) continue;
+    // "${VAR}" needs a value in .env.example; "${VAR:-default}" and literal tags are checked directly.
+    const image = service.image.replace(/\$\{([A-Z0-9_]+)(?::-([^}]*))?\}/g,
+      (_, key, fallback) => new RegExp(`^${key}=([^\\r\\n#]+)`, 'm').exec(env)?.[1].trim() ?? fallback ?? '');
+    const tag = image.includes('@sha256:') ? 'digest' : /:([^/:]+)$/.exec(image)?.[1] ?? '';
+    assert.ok(tag && tag !== 'latest' && /\d|digest/.test(tag), `${path}: ${name} image is not pinned (${image})`);
+  }
+}
+for (const app of ['api', 'web', 'device-request']) {
+  const dockerfile = await read(`apps/${app}/Dockerfile`);
+  const stages = new Set([...dockerfile.matchAll(/^FROM\s+\S+\s+AS\s+(\S+)/gim)].map(match => match[1]));
+  for (const [, base] of dockerfile.matchAll(/^FROM\s+(\S+)/gim)) {
+    assert.ok(stages.has(base) || /:(?!latest)[^:/]*\d/.test(base), `apps/${app}/Dockerfile: unpinned base ${base}`);
+  }
+}
+{
+  const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const rendered = parse(renderGateway(await read('infra/apisix/apisix.yaml'),
+    { keys: [{ ...publicKey.export({ format: 'jwk' }), use: 'sig', alg: 'RS256' }] },
+    'https://id.example.test/realms/dxdesk', 'dxdesk-api', undefined, 'https://bi.example.test/embed'), { merge: true });
+  const headers = rendered.global_rules[0].plugins['response-rewrite'].headers.set;
+  assert.equal(headers['X-Content-Type-Options'], 'nosniff');
+  assert.equal(headers['X-Frame-Options'], 'DENY');
+  assert.match(headers['Permissions-Policy'], /microphone=\(self\)/, 'voice input (#97) needs the microphone');
+  assert.equal(headers['Content-Security-Policy-Report-Only'],
+    contentSecurityPolicy('https://id.example.test/realms/dxdesk', 'https://bi.example.test'));
+  assert.match(headers['Content-Security-Policy-Report-Only'], /frame-ancestors 'none'/);
+  assert.ok(!('Strict-Transport-Security' in headers), 'HSTS is set by the HTTPS proxy only');
+  assert.equal(compose.services.postgrest.environment.PGRST_CLIENT_ERROR_VERBOSITY, 'minimal');
+}
+// #83: both apps share the semantic token block, and decorative styles do not come back.
+{
+  const tokens = css => css.replace(/\r\n/g, '\n').split('/* === LAYER 2: SEMANTIC TOKENS (LIGHT THEME) === */')[1]
+    ?.split('/* === LAYER 3: COMPONENT TOKENS === */')[0];
+  const web = tokens(await read('apps/web/src/index.css'));
+  assert.ok(web, 'web token block markers are missing');
+  assert.equal(tokens(await read('apps/device-request/src/index.css')), web, 'device app semantic tokens differ from web');
+  const rules = [
+    ['arbitrary color variable (use a theme class)', /\[(?:color:)?var\(--color-/],
+    ['gradient', /bg-gradient|bg-linear-|linear-gradient|radial-gradient/],
+    ['glass effect', /backdrop-blur|backdrop-filter/],
+    ['large radius', /(?<![\w-])rounded(?:-[trbl]{1,2})?-(?:2xl|3xl)(?![\w-])/],
+    ['shadow outside the two tokens', /(?<![\w-])shadow-(?:2xs|xs|sm|md|lg|xl|2xl|inner|\[)/],
+    ['decorative sparkle icon', /\bSparkles\b/],
+  ];
+  const violations = [];
+  for (const app of ['apps/web/src', 'apps/device-request/src']) {
+    for (const entry of await readdir(resolve(root, app), { recursive: true })) {
+      const file = `${app}/${entry.replaceAll('\\', '/')}`;
+      if (!/\.(tsx?|css)$/.test(file) || file.includes('/test/')) continue;
+      (await read(file)).split('\n').forEach((line, index) => {
+        for (const [name, pattern] of rules) if (pattern.test(line)) violations.push(`${file}:${index + 1} ${name}`);
+      });
+    }
+  }
+  assert.deepEqual(violations, [], 'DESIGN.md violations:\n' + violations.join('\n'));
+}
+console.log('PASS shared design tokens and no decorative styles (#83)');
+console.log('PASS loopback-only ports, pinned images, gateway security headers, minimal REST errors');
 console.log('PASS config references, enterprise schema/projection/workflows, assistant topics, env completeness, Keycloak audiences, YAML and package locks');

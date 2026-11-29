@@ -12,14 +12,14 @@ const SCAN_STATUS: Record<Attachment['scan_status'], { label: string; className:
   pending: { label: 'Đang quét', className: 'text-status-warning' },
   clean: { label: 'An toàn', className: 'text-status-success' },
   infected: { label: 'Bị chặn: mã độc', className: 'text-status-danger' },
-  failed: { label: 'Tải lên thất bại', className: 'text-[var(--color-content-muted)]' },
+  failed: { label: 'Tải lên thất bại', className: 'text-content-muted' },
 };
 
 const FileIcon: React.FC<{ type: string }> = ({ type }) => {
   const Icon = type.startsWith('image/') ? FileImage : FileText;
   return (
     <span
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--color-edge-subtle)] bg-[var(--color-surface-sidebar)] text-[var(--color-content-muted)]"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-edge-subtle bg-surface-sidebar text-content-muted"
       aria-hidden="true"
     >
       <Icon className="h-4 w-4" />
@@ -27,7 +27,7 @@ const FileIcon: React.FC<{ type: string }> = ({ type }) => {
   );
 };
 
-export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) => {
+export const AttachmentPanel: React.FC<{ ticketId: string; canUpload?: boolean }> = ({ ticketId, canUpload = true }) => {
   const [items, setItems] = useState<Attachment[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -78,7 +78,7 @@ export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) =>
   };
 
   const upload = async () => {
-    if (!file || isUploading) return;
+    if (!canUpload || !file || isUploading) return;
     setIsUploading(true);
     setError(null);
     try {
@@ -112,14 +112,14 @@ export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) =>
   return (
     <section
       aria-labelledby="attachments-title"
-      className="overflow-hidden rounded-[8px] border border-[var(--color-edge-subtle)] bg-surface shadow-2xs"
+      className="overflow-hidden rounded-[8px] border border-edge-subtle bg-surface "
     >
-      <div className="flex items-center gap-2 border-b border-[var(--color-edge-subtle)] py-1.5 pl-5 pr-2">
-        <Paperclip className="h-4 w-4 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+      <div className="flex items-center gap-2 border-b border-edge-subtle py-1.5 pl-5 pr-2">
+        <Paperclip className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
         <h2 id="attachments-title" className="dx-section-title">
           Tệp đính kèm
           {items.length > 0 && (
-            <span className="ml-1.5 font-normal text-[var(--color-content-muted)]">({items.length})</span>
+            <span className="ml-1.5 font-normal text-content-muted">({items.length})</span>
           )}
         </h2>
         <Button
@@ -139,15 +139,15 @@ export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) =>
         {error != null && <ErrorMessage error={error} title="Không xử lý được tệp" />}
 
         {items.length > 0 ? (
-          <ul className="divide-y divide-[var(--color-edge-subtle)]">
+          <ul className="divide-y divide-edge-subtle">
             {items.map((item) => {
               const status = SCAN_STATUS[item.scan_status];
               return (
                 <li key={item.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                   <FileIcon type={item.content_type} />
                   <div className="min-w-0 flex-1">
-                    <p className="break-all text-sm font-medium text-[var(--color-content)]">{item.file_name}</p>
-                    <p className="mt-0.5 text-xs text-[var(--color-content-muted)]">
+                    <p className="break-all text-sm font-medium text-content">{item.file_name}</p>
+                    <p className="mt-0.5 text-xs text-content-muted">
                       {formatFileSize(Number(item.size_bytes))}
                       {' · '}
                       <span className={`font-semibold ${status.className}`}>{status.label}</span>
@@ -173,10 +173,11 @@ export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) =>
           </ul>
         ) : (
           isLoaded && error == null && (
-            <p className="text-sm text-[var(--color-content-muted)]">Chưa có tệp đính kèm.</p>
+            <p className="text-sm text-content-muted">Chưa có tệp đính kèm.</p>
           )
         )}
 
+        {canUpload ? (
         <div className="space-y-2">
           <label
             htmlFor="attachment-upload"
@@ -211,7 +212,7 @@ export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) =>
             }`}
           >
             <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-edge bg-surface text-content-muted transition-colors group-hover:border-primary-border group-hover:text-[var(--color-primary-ink)]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-edge bg-surface text-content-muted transition-colors group-hover:border-primary-border group-hover:text-primary-ink"
               aria-hidden="true"
             >
               <Upload className="h-4 w-4" />
@@ -265,6 +266,11 @@ export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) =>
             </div>
           )}
         </div>
+        ) : (
+          <p className="text-sm text-content-muted">
+            Phiếu đã đóng hoặc đã hủy, không thể bổ sung tệp đính kèm. Bạn vẫn có thể tải xuống các tệp an toàn đã có.
+          </p>
+        )}
 
         <p className="sr-only" role="status" aria-live="polite">
           {announcement}

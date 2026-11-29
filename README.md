@@ -32,10 +32,20 @@ Sản phẩm dự thi Olympic Tin học Sinh viên Việt Nam 2026, nội dung P
 ```bash
 git clone https://github.com/TLU-OpenCoreSQN/dx-desk.git
 cd dx-desk
-cp .env.example .env     # chỉnh mật khẩu nếu chạy ngoài máy cá nhân
+cp .env.example .env     # cấu hình local; runner chưa hỗ trợ triển khai public
 make up                  # dựng Tầng 1, chờ tất cả dịch vụ healthy
 make ps                  # xem trạng thái
 ```
+
+`DXDESK_DEPLOYMENT=local` (mặc định) chỉ cho URL trình duyệt dùng host loopback.
+`up` kiểm secret/URL trước mọi ghi bootstrap hoặc gọi Docker; biến shell có ưu tiên hơn `.env` như Compose.
+`public` chặn secret mẫu/thiếu secret tĩnh và URL ngoài máy dùng HTTP. **Qua kiểm tra không có nghĩa deploy-ready**:
+runner vẫn từ chối mọi `up` public vì bootstrap `localDemo` chưa an toàn cho Internet; cấu hình định danh,
+HTTPS/proxy và hardening còn chờ quyết định nhóm. Secret dịch vụ do runner sinh được phép trống trước bootstrap.
+Đổi `.env` không tự xoay mật khẩu trong volume hiện có; xem [vận hành](docs/van-hanh.md#secret-preflight-90).
+Kiểm thử độc lập, không Docker: `node --test tests/check-secrets.test.mjs`.
+
+Giao diện theo [DESIGN.md](DESIGN.md); rà tương phản và bố cục bằng dữ liệu giả: `npm run ui-audit --prefix tools/testing`.
 
 Các lệnh khác: `make down` (dừng, giữ dữ liệu), `make reset` (xóa dữ liệu và dựng lại từ đầu), `make logs SERVICE=keycloak`,
 `make backup` / `make restore BACKUP=<thư-mục>` (sao lưu và khôi phục, xem [cài đặt](docs/cai-dat.md#sao-lưu-và-khôi-phục-w7-01)).

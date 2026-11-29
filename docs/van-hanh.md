@@ -36,6 +36,113 @@ Trước pull/build: xác định nhánh và cây làm việc sạch, review tha
 Sau pull chạy `up` rồi `verify`; không sửa migration đã áp dụng. Checksum lệch thì dừng và đối chiếu Git,
 không xóa ledger hoặc sửa checksum bằng tay để bỏ qua kiểm tra.
 
+## Secret preflight (#90)
+
+`make up` và `node scripts/dxdesk.mjs up` kiểm trước mọi ghi chuẩn bị và lệnh Docker.
+`DXDESK_DEPLOYMENT` chỉ nhận `local|public`, thiếu biến thì dùng `local`. URL trình duyệt
+`KEYCLOAK_PUBLIC_URL`, `WEB_KEYCLOAK_URL` luôn được kiểm; `WIKI_PUBLIC_URL` khi bật
+`demo-light`/`full`, `METABASE_PUBLIC_URL` khi bật `full`. Local yêu cầu loopback;
+public yêu cầu HTTPS cho host ngoài loopback. URL sai định dạng hoặc có userinfo bị từ chối.
+
+Public chặn secret không rỗng trùng mẫu (không phân biệt hoa thường), chứa `_dev_`,
+`change_me`, `change_before_deploy`. Nhận diện theo đoạn tên `PASSWORD`, `SECRET`, `KEY`,
+`TOKEN`, không coi `KEYCLOAK_VERSION` hay `GATEWAY_SIGNING_KID` là secret.
+Bắt buộc có `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `N8N_DB_PASSWORD`,
+`AUTHENTICATOR_PASSWORD`, `API_DB_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`, `S3_ACCESS_KEY`,
+`S3_SECRET_KEY`, `N8N_ENCRYPTION_KEY`, `ATTACHMENT_SIGNING_KEY`.
+Thông báo lỗi chỉ nêu tên biến/quy tắc, không in giá trị.
+
+Ranh giới: secret automation/Mattermost, Wiki và Metabase cùng token dịch vụ được phép
+trống trước bootstrap vì runner sinh chúng; giá trị không rỗng vẫn bị kiểm mẫu.
+`AI_API_KEY` là tùy chọn, không được runner sinh; bỏ trống không chứng minh AI hoạt động.
+Biến shell (kể cả chuỗi rỗng) ghi đè `.env`, giống ưu tiên Compose. Preflight từ chối
+shell override rỗng/chỉ khoảng trắng của các secret do bước prepare sinh:
+`AUTOMATION_CLIENT_SECRET`, `AUTOMATION_WEBHOOK_KEY`, `MATTERMOST_ADMIN_PASSWORD`,
+`MATTERMOST_DEMO_PASSWORD`, `WIKI_DB_PASSWORD`, `WIKI_ADMIN_PASSWORD`, `WIKI_CLIENT_SECRET`,
+`ASSISTANT_ACTION_KEY`, `METABASE_DB_PASSWORD`, `METABASE_REPORTING_PASSWORD`,
+`METABASE_ADMIN_PASSWORD`, `METABASE_EMBED_SECRET`. Hãy bỏ export các biến này để runner
+sinh vào `.env`, hoặc đặt giá trị shell hợp lệ; mặc định rỗng trong `.env` vẫn được phép.
+`COMPOSE_PROFILES` chứa phần tử `*` bị từ chối trước mọi ghi/Docker vì bootstrap chỉ nhận
+profile theo tên; dùng `full`, `demo-light` hoặc lựa chọn standard không có wildcard.
+Không dùng nội suy `$VAR`, `${VAR}` hay `$$` trong secret: preflight từ chối thay vì đoán
+kết quả khác nhau giữa Node và Compose. Profile/URL có nội suy cũng bị từ chối.
+
+**Public vẫn bị chặn trước mọi tác dụng phụ dù secret hợp lệ.** Đây chỉ là preflight,
+không phải chứng nhận triển khai Internet, không kiểm các lệnh Docker chạy trực tiếp.
+Còn chờ nhóm quyết định bootstrap thay `localDemo`, loại tài khoản demo, realm/SSO public
+(password policy, SSL, brute-force, password grant, redirect/origin và phiên/token),
+HTTPS/reverse proxy, tường lửa và trusted proxy. Phần đã chuẩn bị nằm ở mục dưới.
+
+**Volume cũ:** sửa mật khẩu trong `.env` không tự thay mật khẩu đã lưu của PostgreSQL,
+Keycloak hoặc dịch vụ khác. Cài mới trên môi trường riêng, hoặc sao lưu rồi xoay từng dịch vụ
+bằng cơ chế quản trị của dịch vụ, cập nhật các bên dùng secret và kiểm đăng nhập/kết nối.
+Không xóa volume để sửa mật khẩu; khóa mã hóa n8n phải có kế hoạch chuyển credentials,
+không thay tùy tiện làm mất khả năng giải mã. Preflight không thực hiện xoay khóa.
+
+Kiểm thử: `node --test tests/check-secrets.test.mjs` (guard thuần và runner trong thư mục
+thử tạm, Docker giả; không đọc/ghi `.env` thật). CI chạy kiểm thử này và
+`tests/public-realm.test.mjs` trong job `rls-integration`.
+
+## Hardening trước v1.0.0 (#90)
+
+### Header ở gateway
+
+`infra/apisix/apisix.yaml` đặt cho mọi phản hồi qua APISIX: `X-Content-Type-Options`, `Referrer-Policy`,
+`X-Frame-Options: DENY`, `Permissions-Policy` (giữ `microphone=(self)` cho nhập giọng nói) và
+`Content-Security-Policy-Report-Only`. Origin Keycloak lấy từ issuer, origin Metabase từ `METABASE_PUBLIC_URL`.
+CSP **mới ở chế độ báo cáo**, không chặn gì. Muốn chuyển sang chặn: đi hết đăng nhập, phiếu, tải tệp,
+trợ lý, `/bao-cao` và `/thiet-bi/` với console mở, sửa hết vi phạm rồi mới đổi tên header.
+HSTS không đặt ở cổng HTTP này mà đặt ở reverse proxy HTTPS.
+
+Cập nhật stack đang chạy: `node scripts/dxdesk.mjs up` render lại `runtime.yaml`.
+
+### Lỗi trả về client
+
+- `/api`: bộ lọc lỗi trả thông báo cố định, không kèm SQL, tên bảng hay stack.
+- `/rest`: `PGRST_CLIENT_ERROR_VERBOSITY=minimal` bỏ `details` và `hint`, là hai trường có thể chứa
+  nguyên dữ liệu của dòng bị lỗi. **Rủi ro còn lại:** `code` và `message` vẫn giữ; thông báo gốc của
+  PostgreSQL/PostgREST (sai kiểu, cột không tồn tại, vi phạm ràng buộc) vẫn nêu tên cột, bảng hoặc
+  ràng buộc. Đề xuất chấp nhận vì schema nằm trong kho mã nguồn mở và RLS không đổi; nhóm cần xác nhận.
+
+### Kiểm tra tự động
+
+`npm run check --prefix tools/testing` kiểm: mọi cổng Compose công bố chỉ gắn `127.0.0.1`, không dùng
+host network, ảnh Docker và `FROM` đều ghim phiên bản, header gateway, chế độ lỗi tối thiểu.
+`node tools/testing/gateway-test.mjs` (cần Docker, CI chạy) kiểm header trên APISIX thật và giới hạn tần suất.
+
+### Realm Keycloak cho bản công khai
+
+Realm demo giữ nguyên để nghiệm thu cục bộ. Tạo bản công khai (không ghi đè tệp có sẵn):
+
+```sh
+node scripts/render-public-realm.mjs https://desk.example.org https://wiki.example.org .local/realm-public.json
+```
+
+Bản này không có tài khoản demo; tắt password grant; `sslRequired=external`; chính sách mật khẩu tối
+thiểu 12 ký tự; bật chống dò mật khẩu; redirect chỉ về domain thật; đặt thời hạn phiên SSO (nhàn rỗi
+30 phút, tối đa 10 giờ). Realm đã có trong volume không tự nhập lại: dùng trên cài đặt mới hoặc cập
+nhật qua Admin API. Admin phải tạo tài khoản thật và gán vai trò, đơn vị. **Chưa nhập thử vào Keycloak
+thật.**
+
+### Reverse proxy, cổng và tường lửa
+
+Mẫu `infra/proxy/nginx-public.conf.example`: HTTPS + HSTS, chỉ công bố realm `dxdesk`, không công bố
+`/admin` và realm `master`. Trên máy chủ: tường lửa chỉ mở 80/443, rồi quét từ **máy ngoài** để xác nhận.
+Khi đứng sau proxy, `limit-req` theo `remote_addr` gộp mọi người dùng thành một địa chỉ: cấu hình
+plugin `real-ip` của APISIX, chỉ tin đúng địa chỉ proxy của mình, và kiểm bằng hai client khác nhau.
+
+### Thời hạn token
+
+Giữ `accessTokenLifespan=900` giây. Đề xuất ghi nhận rủi ro: khóa tài khoản hoặc gỡ vai trò thì token
+đã cấp vẫn có thể dùng tới khi hết hạn (tối đa 15 phút), vì gateway và PostgREST kiểm chữ ký cục bộ.
+Không giảm khi lượt trợ lý (tối đa 240 giây) chưa làm mới token giữa lượt. Nhóm quyết định cuối cùng.
+
+## Hồi quy trước phát hành (#92)
+
+`node tools/testing/regression.mjs --allow-demo-writes` chạy tuần tự trên stack demo, yêu cầu cây Git sạch.
+Bài `e2e` (#79, #84, #85) cần hồ sơ `full` và biến môi trường `DEMO_USER_PASSWORD`; chạy riêng bằng
+`--only=e2e`. #82 được kiểm ở tầng integration. Chỉ chạy trên stack demo vì các bài ghi dữ liệu.
+
 ## Cấu hình doanh nghiệp và workflow
 
 ```sh

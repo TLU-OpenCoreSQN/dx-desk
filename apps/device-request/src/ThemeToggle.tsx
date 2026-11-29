@@ -72,7 +72,7 @@ export function ThemeToggle() {
       onClick={toggleMode}
       aria-label="Chuyển chế độ giao diện sáng/tối"
       title={mode === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-edge bg-surface text-content hover:bg-surface-warm transition-all shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary"
+      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-edge bg-surface text-content hover:bg-surface-warm transition-all focus:outline-none focus:ring-2 focus:ring-primary"
     >
       {mode === 'dark' ? (
         <svg

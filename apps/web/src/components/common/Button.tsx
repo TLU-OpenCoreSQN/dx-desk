@@ -15,19 +15,19 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantStyles: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary:
-    'border border-[var(--color-primary)] bg-primary hover:bg-primary-hover active:bg-primary-active text-white shadow-xs hover:from-[var(--color-primary-hover)] hover:to-[var(--color-primary-active)] focus-visible:ring-[var(--color-primary)]',
+    'border border-primary bg-primary hover:bg-primary-hover active:bg-primary-active text-white focus-visible:ring-primary',
   secondary:
-    'border border-[var(--color-edge-subtle)] bg-[var(--color-surface)] text-[var(--color-content)] hover:bg-[var(--color-surface-muted)] focus-visible:ring-[var(--color-primary)] shadow-2xs',
+    'border border-edge-subtle bg-surface text-content hover:bg-surface-muted focus-visible:ring-primary ',
   success:
-    'border border-[var(--color-success)] bg-[var(--color-success)] text-white shadow-xs hover:bg-[var(--color-success-hover)] focus-visible:ring-[var(--color-success)]',
+    'border border-action-success bg-action-success text-white hover:bg-action-success-hover focus-visible:ring-success',
   danger:
-    'border border-[var(--color-danger)] bg-[var(--color-danger)] text-white shadow-xs hover:bg-[var(--color-danger-hover)] focus-visible:ring-[var(--color-danger)]',
+    'border border-action-danger bg-action-danger text-white hover:bg-action-danger-hover focus-visible:ring-danger',
   dangerOutline:
-    'border border-[var(--color-danger-border)] bg-[var(--color-surface)] text-[var(--color-danger)] hover:bg-[var(--color-danger-tint)] focus-visible:ring-[var(--color-danger)]',
+    'border border-danger-border bg-surface text-danger hover:bg-danger-tint focus-visible:ring-danger',
   ghost:
-    'border border-transparent bg-transparent text-[var(--color-content-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-content)] focus-visible:ring-[var(--color-primary)]',
+    'border border-transparent bg-transparent text-content-muted hover:bg-surface-muted hover:text-content focus-visible:ring-primary',
   outline:
-    'border border-[var(--color-edge)] bg-transparent text-[var(--color-content)] hover:bg-[var(--color-surface-warm)] hover:border-[var(--color-edge-strong)] focus-visible:ring-[var(--color-primary)]',
+    'border border-edge bg-transparent text-content hover:bg-surface-warm hover:border-edge-strong focus-visible:ring-primary',
 };
 
 const sizeStyles: Record<NonNullable<ButtonProps['size']>, string> = {

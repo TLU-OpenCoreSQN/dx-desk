@@ -82,7 +82,21 @@ Issuer phải khớp chính xác, audience `dxdesk-api`, thuật toán RS256.
   `fields` phải điền đủ các entry `required:true` của `requirement_fields` danh mục
   (value là chuỗi 1..500 ký tự); key ngoài danh mục bị chặn. Kết quả lưu vào `request_fields`.
 - `PATCH /api/tickets/:id/status` (MỚI tuần 3): body `{to, note?, resolution_note?}`
-  (`note` 1..2000; `resolution_note` bắt buộc khi `to="resolved"`, 5..2000 ký tự).
+  (`note` tùy cạnh như bên dưới; `resolution_note` bắt buộc khi `to="resolved"`, 5..2000 ký tự).
+  **Thay đổi không tương thích #84:** `note` sau trim bắt buộc dài 5..2000 khi chuyển
+  theo cạnh hợp lệ sang `cancelled` (mọi vai trò), `in_progress → waiting_user`, hoặc
+  `waiting_user → in_progress` do người tạo không có vai trò Agent/Manager thực hiện.
+  Staff tiếp tục xử lý không bắt buộc note, kể cả khi đồng thời là người tạo.
+  Thiếu/null hoặc lý do 1–4 ký tự trả 422 với thông báo
+  “Cần ghi lý do hoặc nội dung trao đổi từ 5 đến 2000 ký tự.”; DTO hiện tại chặn
+  chuỗi rỗng/toàn khoảng trắng hoặc dài quá 2000 bằng 400 trước kiểm tra nghiệp vụ.
+  Direct PostgREST trả 400, SQLSTATE `45008`. Không đổi trạng thái, phiên bản hay timeline
+  khi bị từ chối; lý do hợp lệ được trim và lưu ở `ticket_events.payload.note`.
+  Giữ nguyên quy tắc từ chối phê duyệt (`45004`) và mở lại (`45006`/`45007`).
+  PostgREST nhận nguyên văn header `X-Status-Note`, không giải mã percent-encoding hay Base64.
+  Dùng ASCII trong header; với tiếng Việt có dấu, gửi UTF-8 JSON `note` qua API.
+  Fetch dùng ByteString cho header và từ chối ký tự ngoài U+00FF (ví dụ “Sự cố đã tự hết”)
+  trước khi gửi mạng. `encodeURIComponent(note)` chỉ lưu chuỗi `%...`, không khôi phục tiếng Việt.
   HTTP 200 trả Ticket sau cập nhật. Toàn bộ kiểm tra + ghi audit `ticket_events`
   (`status_changed`, payload `{from,to,note}`) chạy trong MỘT giao dịch với RLS;
   trigger PostgreSQL kiểm tra lại máy trạng thái + vai trò nên đường ghi thẳng PostgREST
@@ -93,6 +107,9 @@ Issuer phải khớp chính xác, audience `dxdesk-api`, thuật toán RS256.
   `{file_name:string(1..255), content_type:<allow-list>, content_base64:<base64>}`,
   sau giải mã phải `> 0` và `<= 10 MiB` (khớp CHECK `attachments.size_bytes`).
   HTTP 201 trả bản ghi metadata (`Attachment`, `scan_status:"clean"`).
+  Phiếu `closed`/`cancelled` không nhận upload mới: HTTP 409; `resolved` vẫn được bổ sung tệp.
+  Upload đã đặt chỗ metadata thành công (`begin_attachment` đã commit) trước khi phiếu khép lại có thể hoàn tất sau đó;
+  không bảo đảm hủy upload đang chạy. Tệp cũ vẫn được liệt kê/tải xuống theo RLS và trạng thái quét.
   JSON/base64 là hợp đồng đã chốt; browser và API buffer tệp trong RAM.
   `content_type` cho phép: `image/png image/jpeg image/gif image/webp application/pdf text/plain`.
   `file_name` chỉ lưu vào cột, KHÔNG dùng làm object key (server sinh `attachments/<ticket>/<uuid>`).
@@ -228,6 +245,8 @@ lưu `fields` đã kiểm tra theo danh mục).
 | Body ngoài DTO, enum sai, tiêu đề/mô tả sai độ dài | 400 | (ValidationPipe liệt kê từng trường) |
 | RLS từ chối ghi (spoof trạng thái khởi tạo khác `new`/`pending_approval`-access) | 403 | Bạn không có quyền thực hiện thao tác này. |
 | Không thấy ticket theo RLS | 404 | Không tìm thấy yêu cầu. |
+| Upload mới vào phiếu `closed`/`cancelled` | 409 | Phiếu đã đóng hoặc đã hủy nên không thêm tệp được. |
+| Lỗi từ `/rest` (PostgREST) | tùy lỗi | JSON chỉ có `code` và `message`; `details`, `hint` bị bỏ (#90). |
 | Tệp đính kèm quá cỡ (> 10 MiB) hoặc rỗng | 422 | Tệp đính kèm rỗng hoặc vượt trần 10 MiB. |
 | `content_type` ngoài allow-list (tệp đính kèm) | 400 | Loại tệp không được phép tải lên. |
 | clamd báo tệp nhiễm mã độc | 422 | Tệp đính kèm bị đánh dấu mã độc nên đã bị chặn. |
@@ -369,6 +388,8 @@ công bố qua APISIX. Endpoint finish dưới `/api` được giữ cho tương
 - `GET /api/assistant-sessions?offset=0` trả `{data,has_more}` theo hoạt động gần nhất, 50 hội thoại/trang.
 - `POST /api/assistant-sessions` nhận `{}` và tạo hội thoại riêng của tài khoản JWT.
 - `GET /api/assistant-sessions/:id?before=<ordinal>` trả `{session,turns,has_more}`, 40 lượt gần nhất theo thứ tự cũ đến mới.
+  GET chỉ đọc dưới owner RLS, không khóa hàng hoặc cập nhật dữ liệu. Lượt `pending` hết lease được chiếu thành `interrupted` với metadata lỗi cố định; các đường ghi vẫn khóa và thu hồi lease hết hạn.
+- `GET /api/assistant-sessions/proposals/:id` trả đề xuất pending còn hạn hoặc `status: applied` cùng `result` đã lưu, kể cả quá hạn. Pending hết hạn, cancelled và đề xuất của người khác trả 404.
 - `PATCH /api/assistant-sessions/:id` nhận `{title}` từ 1 đến 100 ký tự.
 - `DELETE /api/assistant-sessions/:id` trả 204 và xóa cả tin nhắn cùng bộ nhớ hội thoại.
 - `POST /api/assistant/chat` tiếp tục hỗ trợ `{question}`. Giao diện có lịch sử gửi
@@ -393,6 +414,7 @@ công bố qua APISIX. Endpoint finish dưới `/api` được giữ cho tương
 - `POST /api/assistant/confirm` (JWT) nhận `{id,approve}`. Chỉ tài khoản đã hỏi
   được quyết định một lần trong 5 phút. Việc xác nhận chuyển đúng tham số đã hiển thị
   sang Service Desk API bằng JWT hiện tại và mã đề xuất làm `Idempotency-Key`.
+  Với đề xuất hội thoại đã `applied`, xác nhận lại trả 200 và kết quả cũ, không gọi công cụ; hủy trả 409. Sau lỗi xác nhận, web đọc trạng thái từ hội thoại (phân trang đến lượt cũ nếu cần); nếu đọc cũng lỗi thì giữ đề xuất, không suy diễn hết hạn từ 409.
 - Trợ lý lấy danh sách công cụ theo JWT từ
   `GET /api/assistant-tools` (`{tools: string[]}`), và gọi
   `POST /api/assistant-tools/{tên_cố_định}` với tham số JSON. Khi danh sách công cụ

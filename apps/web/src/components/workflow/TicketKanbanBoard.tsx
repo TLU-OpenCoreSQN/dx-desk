@@ -65,7 +65,7 @@ export const KANBAN_COLUMNS: KanbanColumnDef[] = [
     label: 'Đang xử lý',
     sublabel: 'in_progress',
     icon: Wrench,
-    accentColor: 'text-[var(--color-primary-ink)]',
+    accentColor: 'text-primary-ink',
   },
   {
     key: 'waiting',
@@ -221,7 +221,7 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
                   <ColIcon className={`h-4 w-4 ${col.accentColor}`} aria-hidden="true" />
                   <span className="text-xs font-semibold text-content">{col.label}</span>
                 </div>
-                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-surface px-1.5 tabular-nums text-[11px] font-bold text-content-muted shadow-2xs">
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-sm bg-surface px-1.5 tabular-nums text-[11px] font-bold text-content-muted ">
                   {colTickets.length}
                 </span>
               </div>
@@ -243,7 +243,7 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
                       <article
                         key={ticket.id}
                         onClick={() => onTicketClick?.(ticket)}
-                        className="group relative flex flex-col justify-between rounded-md border border-edge bg-surface p-3 shadow-2xs transition-all hover:border-primary hover:shadow-xs cursor-pointer"
+                        className="group relative flex flex-col justify-between rounded-md border border-edge bg-surface p-3 transition-all hover:border-primary cursor-pointer"
                         tabIndex={0}
                         onKeyDown={(e) => {
                           // Bỏ qua phím từ phần tử con (nút nhận phiếu) để không chặn kích hoạt của nút.
@@ -257,7 +257,7 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
                       >
                         {/* Top: ID & SLA Badge */}
                         <div className="flex items-center justify-between gap-1 text-[11px]">
-                          <span className="tabular-nums font-bold text-[var(--color-primary-ink)]">
+                          <span className="tabular-nums font-bold text-primary-ink">
                             #{ticket.id.slice(0, 8).toUpperCase()}
                           </span>
                           <span
@@ -274,7 +274,7 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
                         </div>
 
                         {/* Title */}
-                        <h4 className="mt-1.5 line-clamp-2 text-xs font-semibold text-content group-hover:text-[var(--color-primary-ink)] transition-colors">
+                        <h4 className="mt-1.5 line-clamp-2 text-xs font-semibold text-content group-hover:text-primary-ink transition-colors">
                           {ticket.title}
                         </h4>
 
@@ -309,7 +309,7 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
                                 e.stopPropagation();
                                 void onClaimTicket(ticket);
                               }}
-                              className="w-full inline-flex min-h-[30px] items-center justify-center gap-1 rounded-sm bg-primary px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 transition-colors"
+                              className="w-full inline-flex min-h-[30px] items-center justify-center gap-1 rounded-sm bg-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 transition-colors"
                             >
                               {isBusy ? (
                                 <>
@@ -356,13 +356,13 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
   return (
     <section
       aria-label="Bảng Kanban luồng việc kỹ thuật viên"
-      className={`rounded-lg border border-edge bg-surface p-4 shadow-2xs sm:p-5 ${className}`}
+      className={`rounded-lg border border-edge bg-surface p-4 sm:p-5 ${className}`}
     >
       {/* Top Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge-subtle pb-4 mb-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 font-bold text-sm text-content">
-            <Layers className="h-4 w-4 text-[var(--color-primary-ink)]" aria-hidden="true" />
+            <Layers className="h-4 w-4 text-primary-ink" aria-hidden="true" />
             <span>KANBAN VẬN HÀNH IT</span>
           </div>
           <span className="tabular-nums text-xs text-content-subtle">
@@ -401,9 +401,9 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
           <button
             type="button"
             onClick={() => setSwimlanesEnabled(!swimlanesEnabled)}
-            className={`inline-flex h-[34px] items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`inline-flex h-[34px] items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               swimlanesEnabled
-                ? 'border-primary bg-primary-tint text-[var(--color-primary-ink)]'
+                ? 'border-primary bg-primary-tint text-primary-ink'
                 : 'border-edge bg-surface text-content hover:bg-surface-muted'
             }`}
           >
@@ -438,7 +438,7 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between rounded-md border border-edge bg-surface-muted px-3.5 py-2 text-content-muted">
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[var(--color-primary-ink)]" />
+                <Clock className="h-4 w-4 text-primary-ink" />
                 <span className="text-xs font-bold uppercase tracking-wider">
                   HÀNG ĐỢI TIÊU CHUẨN / STANDARD SWIMLANE
                 </span>

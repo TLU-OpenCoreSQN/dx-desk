@@ -94,7 +94,7 @@ jobs:
             tools/testing/package-lock.json
       - run: npm ci --prefix apps/api
       - run: npm run build --prefix apps/api
-      - run: node --test tests/seed-synthetic.test.mjs tests/setup-wiki.test.mjs tests/setup-directory.test.mjs tests/import-nhan-vien.test.mjs tests/backup.test.mjs
+      - run: node --test tests/seed-synthetic.test.mjs tests/setup-wiki.test.mjs tests/setup-directory.test.mjs tests/import-nhan-vien.test.mjs tests/backup.test.mjs tests/check-secrets.test.mjs tests/public-realm.test.mjs tests/week6-evaluate.test.mjs
       - run: node --test apps/assistant/*.test.mjs
       - run: node scripts/export-demo-samples.mjs --check
       - run: npm ci --prefix tools/testing
@@ -125,6 +125,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: tools/testing
       - run: npm run browser --prefix tools/testing
+      - name: Rà giao diện — tương phản, cuộn ngang, nút không tên (#83)
+        run: |
+          npm ci --prefix apps/device-request
+          npm run ui-audit --prefix tools/testing
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -166,6 +170,38 @@ jobs:
         run: node tools/testing/week4-stack.mjs
       - name: Browser thật tuần 4 — VPN, bảng việc và phê duyệt
         run: node tools/testing/week4-browser.mjs
+      - name: Playwright E2E — xác nhận trợ lý, lý do hủy và tệp phiếu đóng (#79, #84, #85)
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { spawnSync } from 'node:child_process';
+          import { parseEnv } from 'node:util';
+          const env = parseEnv(readFileSync('.env', 'utf8'));
+          if (!env.COMPOSE_PROFILES?.split(',').map(value => value.trim()).includes('full') ||
+              env.AUTOMATION_ENABLED !== 'true' || !env.ASSISTANT_ACTION_KEY?.trim()) {
+            throw new Error('E2E requires the initialized full profile, automation and assistant signing key');
+          }
+          const result = spawnSync(process.execPath, [
+            'tools/testing/node_modules/@playwright/test/cli.js', 'test',
+            '--config=tools/testing/playwright.config.mjs',
+            'assistant-confirm.spec.mjs', 'status-reason.spec.mjs', 'attachment-terminal.spec.mjs',
+          ], {
+            stdio: 'inherit',
+            env: {
+              PATH: process.env.PATH, HOME: process.env.HOME, CI: 'true',
+              E2E_ALLOW_DEMO_WRITES: 'true',
+              E2E_BASE_URL: `http://localhost:${env.APISIX_PORT}`,
+              KEYCLOAK_PUBLIC_URL: env.KEYCLOAK_PUBLIC_URL,
+              KEYCLOAK_REALM: env.KEYCLOAK_REALM,
+              // Public demo fixture from realm-dxdesk.json and setup-automation.mjs.
+              DEMO_USER_PASSWORD: env.DEMO_USER_PASSWORD ?? 'DxDesk@2026',
+              AUTOMATION_ENABLED: env.AUTOMATION_ENABLED,
+              ASSISTANT_ACTION_KEY: env.ASSISTANT_ACTION_KEY,
+            },
+          });
+          if (result.error) throw new Error('Failed to start the installed Playwright CLI');
+          process.exit(result.status ?? 1);
+          NODE
       - name: Wiki.js SSO, bài gợi ý và lượt tự phục vụ (W5-08)
         run: node tools/testing/week5-wiki.mjs
       - name: Duyệt đề nghị thiết bị — đơn vị từ Keycloak, RLS, n8n và Mattermost (W5-02)
@@ -181,7 +217,10 @@ jobs:
         if: always()
         with:
           name: week2-stack-evidence
-          path: .local/reports/
+          path: |
+            .local/reports/
+            !.local/reports/e2e-artifacts/**
+            !.local/reports/e2e-html/**
           if-no-files-found: ignore
       - name: Dừng stack CI
         if: always()

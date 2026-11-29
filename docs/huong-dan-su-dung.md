@@ -33,6 +33,12 @@ không thấy phiếu của người khác là hành vi dự kiến. Trang báo 
 5. Theo dõi trạng thái, người phụ trách, hạn SLA và lịch sử tại `/tickets/<id>`.
    Tải tệp từ chính trang phiếu; liên kết tải có hạn, hết hạn thì bấm tải lại để lấy liên kết mới.
 
+**Tệp đính kèm:** phiếu **Đã đóng** (`closed`) hoặc **Đã hủy** (`cancelled`) không nhận tệp mới;
+khung chọn/kéo thả và nút tải lên được ẩn. Phiếu **Đã giải quyết** (`resolved`) vẫn cho bổ sung tệp.
+Tệp an toàn đã có vẫn tải xuống được nếu bạn còn quyền đọc phiếu. Nếu phiếu vừa khép lại ở nơi khác,
+API có thể trả **HTTP 409** khi tải lên: tải lại chi tiết phiếu để xem trạng thái mới, không bấm gửi lặp.
+Upload đã được máy chủ ghi nhận metadata thành công trước khi đóng/hủy có thể hoàn tất sau đó; nếu phiếu đóng trong lúc quét mà chưa ghi nhận metadata, upload vẫn bị chặn.
+
 Khi phiếu **Chờ người dùng**, khung phản hồi trích câu hỏi của kỹ thuật viên.
 Nhập câu trả lời rõ ràng (ít nhất 5 ký tự), chọn **Gửi phản hồi** để trả lại bước xử lý.
 Khi **Đã giải quyết**, đọc kết quả, thử lại trên máy của bạn:
@@ -46,7 +52,14 @@ Khi **Đã giải quyết**, đọc kết quả, thử lại trên máy của b�
 
 ![Người tạo phiếu nhập lý do chưa khắc phục](images/guide-employee-reopen.png)
 
-Hủy phiếu chỉ khi giao diện còn cho phép và phải nêu lý do. Nếu báo phiếu đã thay đổi,
+Hủy phiếu chỉ khi giao diện còn cho phép và phải nêu lý do dài **5–2000 ký tự sau khi bỏ khoảng trắng đầu/cuối**.
+Cùng giới hạn này áp dụng khi kỹ thuật viên yêu cầu bổ sung và khi người tạo không phải
+Agent/Manager trả lời để chuyển từ chờ người dùng sang đang xử lý. Staff bấm tiếp tục xử lý
+không bắt buộc ghi lý do, kể cả khi chính họ tạo phiếu. Yêu cầu không hợp lệ không đổi
+trạng thái hoặc lịch sử; nội dung hợp lệ được lưu trên timeline.
+Client tích hợp cũ phải gửi thêm `note`: API từ chối thiếu lý do bằng 422; rỗng/quá dài
+bị DTO chặn bằng 400. Với tiếng Việt có dấu hãy gửi JSON `note` qua API, không đưa vào
+header `X-Status-Note` của PostgREST bằng Fetch; header không tự giải mã URL/Base64. Nếu báo phiếu đã thay đổi,
 tải lại, đọc lịch sử rồi quyết định lại; không bấm lặp để ghi đè thao tác của người khác.
 
 ## Agent: nhận, xử lý và giải quyết

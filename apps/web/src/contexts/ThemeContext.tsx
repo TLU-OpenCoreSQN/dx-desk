@@ -27,7 +27,7 @@ export interface ThemePreset {
 
 export const THEME_PRESETS: ThemePreset[] = [
   { key: 'clear', label: 'Đơn giản', description: 'Phẳng, khoáng đạt, tối giản' },
-  { key: 'modern', label: 'Hiện đại', description: 'Kính mờ trong suốt, ánh sáng mềm' },
+  { key: 'modern', label: 'Hiện đại', description: 'Bo góc mềm hơn, nền thoáng' },
   { key: 'classic', label: 'Cổ điển', description: 'Header màu, đường viền rõ, sọc bảng' },
 ];
 

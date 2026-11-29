@@ -88,7 +88,8 @@ export type TransitionViolation =
   | { ok: false; kind: 'no_edge'; status: 422; message: string }
   | { ok: false; kind: 'role'; status: 403; message: string }
   | { ok: false; kind: 'resolution_note'; status: 422; message: string }
-  | { ok: false; kind: 'reopen_note'; status: 422; message: string };
+  | { ok: false; kind: 'reopen_note'; status: 422; message: string }
+  | { ok: false; kind: 'reason_note'; status: 422; message: string };
 export type TransitionResult = { ok: true } | TransitionViolation;
 
 export const RESOLUTION_NOTE_MIN = 5;
@@ -140,6 +141,13 @@ export function validateTransition(
       ok: false, kind: 'role', status: 403,
       message: 'Vai trò của bạn không được phép chuyển yêu cầu sang trạng thái này.',
     };
+  }
+  const requesterReply = from === 'waiting_user' && to === 'in_progress'
+    && ctx.isRequester && !actorRoles.some(role => role === 'Agent' || role === 'Manager');
+  if (to === 'cancelled' || (from === 'in_progress' && to === 'waiting_user') || requesterReply) {
+    const note = (ctx.note ?? '').trim();
+    if (note.length < 5 || note.length > 2000) return { ok: false, kind: 'reason_note', status: 422,
+      message: 'Cần ghi lý do hoặc nội dung trao đổi từ 5 đến 2000 ký tự.' };
   }
   if (from === 'resolved' && to === 'in_progress' && ctx.isRequester && !actorRoles.some(role => role === 'Agent' || role === 'Manager')) {
     const note = (ctx.note ?? '').trim();

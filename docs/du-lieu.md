@@ -5,7 +5,8 @@ dữ liệu tham chiếu, được seed ngay khi bootstrap. Chưa có ticket gi�
 
 - `tickets`: chủ sở hữu UUID Keycloak, danh mục, nội dung, ưu tiên và trạng thái.
 - `ticket_events`: audit append-only do trigger sinh khi tạo ticket.
-- `attachments`: metadata S3 và trạng thái quét; chưa có API upload tuần 2.
+- `attachments`: metadata tệp (object nằm ở SeaweedFS, không phải S3 thẳng; đọc bằng
+  URL do API ký HMAC theo ADR 0007/0009) và trạng thái quét.
 - `categories`: VPN, tài khoản, thiết bị, phần mềm.
 - `sla_policies`: số phút phản hồi/xử lý theo mức ưu tiên; chưa có timer n8n.
 - `routing_rules`: ánh xạ danh mục → team; tuần 2 chưa tự phân công.

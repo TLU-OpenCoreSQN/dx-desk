@@ -200,6 +200,7 @@ before(async () => {
       PGRST_JWT_SECRET: JSON.stringify({ keys: [jwk] }), PGRST_JWT_AUD: 'dxdesk-api',
       PGRST_DB_PRE_REQUEST: 'private.check_request', PGRST_APP_SETTINGS_JWT_ISSUER: issuer,
       PGRST_SERVER_HOST: '127.0.0.1', PGRST_SERVER_PORT: String(restPort),
+      PGRST_CLIENT_ERROR_VERBOSITY: 'minimal',
     },
   });
   restProcess.on('error', error => { restLogs += error.message; });
@@ -435,7 +436,7 @@ test('W3: state machine, poka-yoke and SLA bookkeeping over real PostgreSQL', as
   }
   assert.equal((await patch(apiUrl, `/api/tickets/${ticket.id}/status`, 'agent', { to: 'resolved' })).status, 422);
   await new Promise(r => setTimeout(r, 1200));
-  assert.equal((await patch(apiUrl, `/api/tickets/${ticket.id}/status`, 'a', { to: 'in_progress' })).status, 200);
+  assert.equal((await patch(apiUrl, `/api/tickets/${ticket.id}/status`, 'a', { to: 'in_progress', note: 'Requested details supplied' })).status, 200);
   const resumed = (await call(apiUrl, `/api/tickets/${ticket.id}`, 'a')).body;
   assert.ok(resumed.sla_paused_ms >= 1000, `sla_paused_ms=${resumed.sla_paused_ms} phải cộng dồn thời gian chờ`);
   assert.equal(resumed.waiting_since ?? null, null);
@@ -490,7 +491,7 @@ test('W3: state machine, poka-yoke and SLA bookkeeping over real PostgreSQL', as
 async function seedState(status, owner = 'a') {
   const ticket = (await admin.query(`INSERT INTO public.tickets(requester_id,category_id,title,description,status,resolution_note,waiting_since,assigned_to,assigned_team_id)
     VALUES($1,$2,'Isolated workflow matrix','State prepared by migration owner for transition acceptance',$3,
-      CASE WHEN $3='resolved' THEN 'Historical result' END,
+      CASE WHEN $3 IN ('resolved','closed') THEN 'Historical result' END,
       CASE WHEN $3='waiting_user' THEN now()-interval '1 second' END,
       CASE WHEN $3='resolved' THEN $4::uuid END,CASE WHEN $3='resolved' THEN $5::uuid END) RETURNING *`,
     [users[owner].sub, category, status, users.agent.sub, networkTeam])).rows[0];
@@ -553,6 +554,73 @@ test('seven-day boundary is inclusive; later reopen, audit-time bypass and close
   assert.equal((await patch(apiUrl, '/api/tickets/' + closed.id + '/status', 'a', { to: 'in_progress', note: 'Still not resolved' })).status, 409);
 });
 
+for (const rest of [false, true]) test(`#84: ${rest ? 'REST' : 'API'} requires reasons without rejected-write side effects`, async () => {
+  const edges = ['new', 'triaged', 'assigned', 'waiting_user'].flatMap(from =>
+    ['a', 'agent', 'manager'].map(actor => [from, 'cancelled', actor]));
+  edges.push(['in_progress', 'waiting_user', 'agent'], ['in_progress', 'waiting_user', 'manager'],
+    ['waiting_user', 'in_progress', 'a']);
+  const snapshot = async id => ({
+    ticket: (await admin.query('SELECT * FROM public.tickets WHERE id=$1', [id])).rows,
+    events: (await admin.query('SELECT * FROM public.ticket_events WHERE ticket_id=$1 ORDER BY id', [id])).rows,
+  });
+  for (const [from, to, actor] of edges) {
+    const ticket = await seedState(from);
+    const before = await snapshot(ticket.id);
+    const change = note => patch(rest ? restUrl : apiUrl,
+      rest ? `/tickets?id=eq.${ticket.id}` : `/api/tickets/${ticket.id}/status`, actor,
+      rest ? { status: to } : { to, ...(note !== undefined && { note }) },
+      rest && note != null ? { 'X-Status-Note': note } : {});
+    for (const note of [undefined, ...(rest ? [] : [null]), '', '   ', ' abcd ', 'x'.repeat(2001)]) {
+      const result = await change(note);
+      const dtoRejected = typeof note === 'string' && (note.trim().length === 0 || note.trim().length > 2000);
+      assert.equal(result.status, rest || dtoRejected ? 400 : 422, `${from}->${to} ${actor}: ${JSON.stringify(result.body)}`);
+      if (rest) assert.equal(result.body.code, '45008');
+      assert.deepEqual(await snapshot(ticket.id), before);
+    }
+    assert.equal((await change(' abcde ')).status, 200);
+    assert.equal((await admin.query("SELECT payload->>'note' note FROM public.ticket_events WHERE ticket_id=$1 AND event_type='status_changed'", [ticket.id])).rows[0].note, 'abcde');
+    const boundary = await seedState(from);
+    const longNote = 'x'.repeat(2000);
+    assert.equal((await patch(rest ? restUrl : apiUrl,
+      rest ? `/tickets?id=eq.${boundary.id}` : `/api/tickets/${boundary.id}/status`, actor,
+      rest ? { status: to } : { to, note: longNote }, rest ? { 'X-Status-Note': longNote } : {})).status, 200);
+    assert.equal((await admin.query("SELECT payload->>'note' note FROM public.ticket_events WHERE ticket_id=$1 AND event_type='status_changed'", [boundary.id])).rows[0].note, longNote);
+  }
+  for (const actor of ['agent', 'manager']) for (const owner of ['a', actor]) {
+    const ticket = await seedState('waiting_user', owner);
+    assert.equal((await patch(rest ? restUrl : apiUrl,
+      rest ? `/tickets?id=eq.${ticket.id}` : `/api/tickets/${ticket.id}/status`, actor,
+      rest ? { status: 'in_progress' } : { to: 'in_progress' })).status, 200);
+  }
+});
+
+test('#84: DB edge/role errors take precedence over missing reasons', async () => {
+  for (const [from, to, actor, code] of [
+    ['in_progress', 'cancelled', 'agent', '45001'],
+    ['in_progress', 'waiting_user', 'a', '45002'],
+    ['pending_approval', 'new', 'manager', '45004'],
+    ['resolved', 'in_progress', 'a', '45006'],
+  ]) {
+    const ticket = await seedState(from);
+    const result = await patch(restUrl, `/tickets?id=eq.${ticket.id}`, actor, { status: to });
+    assert.equal(result.status, 400);
+    assert.equal(result.body.code, code);
+    assert.equal((await admin.query('SELECT status FROM public.tickets WHERE id=$1', [ticket.id])).rows[0].status, from);
+  }
+});
+
+test('#84: Unicode reasons use JSON; REST header has no percent decoding', async () => {
+  const note = 'Sự cố đã tự hết';
+  const ticket = await seedState('new');
+  await assert.rejects(patch(restUrl, `/tickets?id=eq.${ticket.id}`, 'a', { status: 'cancelled' }, { 'X-Status-Note': note }), TypeError);
+  assert.equal((await patch(apiUrl, `/api/tickets/${ticket.id}/status`, 'a', { to: 'cancelled', note })).status, 200);
+  assert.equal((await admin.query("SELECT payload->>'note' note FROM public.ticket_events WHERE ticket_id=$1 AND event_type='status_changed'", [ticket.id])).rows[0].note, note);
+  const direct = await seedState('new');
+  const encoded = encodeURIComponent(note);
+  assert.equal((await patch(restUrl, `/tickets?id=eq.${direct.id}`, 'a', { status: 'cancelled' }, { 'X-Status-Note': encoded })).status, 200);
+  assert.equal((await admin.query("SELECT payload->>'note' note FROM public.ticket_events WHERE ticket_id=$1 AND event_type='status_changed'", [direct.id])).rows[0].note, encoded);
+});
+
 test('all 17 DB edges enforce role and requester permissions through API and direct REST', async () => {
   const edges = (await admin.query('SELECT * FROM private.ticket_transitions ORDER BY from_status,to_status')).rows;
   assert.equal(edges.length, 17);
@@ -563,7 +631,7 @@ test('all 17 DB edges enforce role and requester permissions through API and dir
       const auditBefore = (await admin.query('SELECT count(*)::int n FROM public.ticket_events WHERE ticket_id=$1', [ticket.id])).rows[0].n;
       const body = rest ? { status: edge.to_status } : { to: edge.to_status };
       if (edge.to_status === 'resolved') body.resolution_note = 'New resolution for this transition';
-      if (!rest && edge.from_status === 'pending_approval' && edge.to_status === 'new') body.note='Rejection reason for role matrix';
+      if (!rest) body.note='Valid reason for role matrix';
       if (!rest && edge.from_status === 'resolved' && edge.to_status === 'in_progress') body.note='The reported issue persists';
       const result = await patch(rest ? restUrl : apiUrl,
         rest ? `/tickets?id=eq.${ticket.id}` : `/api/tickets/${ticket.id}/status`, actor, body,
@@ -601,9 +669,9 @@ test('SLA accumulates repeated waits, cancellation ends an open wait, and reopen
   const ticket = await seedState('in_progress');
   let paused = 0;
   for (let cycle=0; cycle<2; cycle++) {
-    assert.equal((await patch(apiUrl, `/api/tickets/${ticket.id}/status`, 'agent', {to:'waiting_user'})).status, 200);
+    assert.equal((await patch(apiUrl, `/api/tickets/${ticket.id}/status`, 'agent', {to:'waiting_user',note:'Please provide details'})).status, 200);
     await new Promise(r => setTimeout(r, 150));
-    const resumed = await patch(apiUrl, `/api/tickets/${ticket.id}/status`, 'a', {to:'in_progress'});
+    const resumed = await patch(apiUrl, `/api/tickets/${ticket.id}/status`, 'a', {to:'in_progress',note:'Requested details supplied'});
     assert.ok(Number(resumed.body.sla_paused_ms) >= paused+100);
     paused = Number(resumed.body.sla_paused_ms);
   }
@@ -613,7 +681,7 @@ test('SLA accumulates repeated waits, cancellation ends an open wait, and reopen
   assert.equal(reopened.body.sla_due_at, ticket.sla_due_at.toISOString());
   assert.equal(Number(reopened.body.sla_paused_ms), paused);
   const waiting = await seedState('waiting_user');
-  const cancelled = await patch(apiUrl, `/api/tickets/${waiting.id}/status`, 'a', {to:'cancelled'});
+  const cancelled = await patch(apiUrl, `/api/tickets/${waiting.id}/status`, 'a', {to:'cancelled',note:'No longer needed'});
   assert.ok(Number(cancelled.body.sla_paused_ms) >= 1000);
   assert.equal(cancelled.body.waiting_since, null);
 });
@@ -623,6 +691,54 @@ test('SLA accumulates repeated waits, cancellation ends an open wait, and reopen
 // Chứng minh ghép nối và thứ tự chống orphan; KHÔNG chạy engine ClamAV thật (EICAR chỉ mô phỏng).
 const uploadBody = (contentBase64, contentType = 'text/plain', fileName = 'file.txt') =>
   ({ file_name: fileName, content_type: contentType, content_base64: contentBase64 });
+
+test('terminal tickets reject employee/agent uploads while foreign employees still get 404', async () => {
+  for (const status of ['closed', 'cancelled']) {
+    const ticket = await seedState(status);
+    const before = seaweedPuts.length;
+    for (const actor of ['a', 'agent', 'b']) {
+      const result = await call(apiUrl, `/api/tickets/${ticket.id}/attachments`, actor,
+        uploadBody(Buffer.from('terminal upload').toString('base64')));
+      assert.equal(result.status, actor === 'b' ? 404 : 409, JSON.stringify(result.body));
+      if (actor !== 'b') assert.equal(result.body.message, 'Phiếu đã đóng hoặc đã hủy nên không thêm tệp được.');
+    }
+    assert.equal(seaweedPuts.length, before);
+    assert.equal((await admin.query('SELECT count(*)::int n FROM public.attachments WHERE ticket_id=$1', [ticket.id])).rows[0].n, 0);
+  }
+});
+
+test('DB begin and record attachment paths reject terminal tickets with 45009', async () => {
+  for (const status of ['closed', 'cancelled']) {
+    const ticket = await seedState(status);
+    for (const actor of ['a', 'agent']) {
+      for (const scanStatus of [null, 'clean', 'infected', 'failed']) {
+        const params = [ticket.id, 'blocked.txt', `attachments/${ticket.id}/${randomUUID()}`, 'text/plain', 12];
+        const sql = scanStatus === null
+          ? 'SELECT * FROM private.begin_attachment($1,$2,$3,$4,$5)'
+          : 'SELECT * FROM private.record_attachment($1,$2,$3,$4,$5,$6)';
+        if (scanStatus !== null) params.push(scanStatus);
+        await assert.rejects(db.asUser(claims(actor), c => c.query(sql, params)), error => error.code === '45009');
+      }
+    }
+    assert.equal((await admin.query('SELECT count(*)::int n FROM public.attachments WHERE ticket_id=$1', [ticket.id])).rows[0].n, 0);
+  }
+});
+
+test('resolved uploads remain allowed and existing attachments download after closure', async () => {
+  const ticket = await seedState('resolved');
+  const bytes = Buffer.from('Existing attachment survives closure');
+  const uploaded = await call(apiUrl, `/api/tickets/${ticket.id}/attachments`, 'a', uploadBody(bytes.toString('base64')));
+  assert.equal(uploaded.status, 201, JSON.stringify(uploaded.body));
+  assert.equal((await patch(apiUrl, `/api/tickets/${ticket.id}/status`, 'a', { to: 'closed' })).status, 200);
+  const list = await call(apiUrl, `/api/tickets/${ticket.id}/attachments`, 'a');
+  assert.equal(list.status, 200);
+  assert.equal(list.body.data[0].id, uploaded.body.id);
+  const issued = await call(apiUrl, `/api/attachments/${uploaded.body.id}/download-url`, 'a', {});
+  assert.equal(issued.status, 201);
+  const download = await fetch(apiUrl + issued.body.url);
+  assert.equal(download.status, 200);
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()), bytes);
+});
 
 test('signed downloads enforce ownership, clean status and short-lived byte-exact access', async () => {
   const ticket = await create('a', 'Tải xuống tệp an toàn');
@@ -792,7 +908,7 @@ test('W4 routing and durable inbox are atomic, repeatable, ordered and keep a re
   assert.ok(audits.slice(1).every(row=>row.actor_type==='system'&&row.actor_id===automationClaims.sub&&row.actor_id!==ticket.requester_id));
   assert.equal((await admin.query('SELECT count(*)::int n FROM private.inbox WHERE event_id=$1',[event.event_id])).rows[0].n,1);
   const stale=await create('a','Delayed event cannot resurrect a cancelled ticket');
-  await patch(apiUrl,`/api/tickets/${stale.id}/status`,'a',{to:'cancelled'});
+  await patch(apiUrl,`/api/tickets/${stale.id}/status`,'a',{to:'cancelled',note:'No longer needed'});
   assert.equal((await processEvent((await createdEvent(stale.id)).event_id)).body.result,'skipped');
   const access=await create('a','Access event must await a human decision',{category_id:'10000000-0000-4000-8000-000000000005',
     fields:{system_name:'CRM',permission_level:'Reader',valid_until:'2026-12-31'}});
@@ -1548,6 +1664,38 @@ test('assistant conversations keep private history, serialize generation and del
   assert.equal((await sessionRequest('/' + id)).status, 404);
 });
 
+test('#82: conversation reads neither wait for row locks nor persist expired turns', async t => {
+  const previous = process.env.ASSISTANT_ACTION_KEY;
+  process.env.ASSISTANT_ACTION_KEY = 'assistant-read-integration-secret-at-least-32';
+  t.after(() => { if (previous === undefined) delete process.env.ASSISTANT_ACTION_KEY; else process.env.ASSISTANT_ACTION_KEY = previous; });
+  const id = (await sessionRequest('', 'POST', {})).body.id;
+  const turnId = randomUUID();
+  assert.equal((await sessionRequest(`/${id}/turns/start`, 'POST', { request_id: turnId, question: 'VPN timeout' }, 'a', 'start:' + id)).status, 200);
+  await admin.query("UPDATE private.assistant_turns SET lease_until=now()-interval '1 second' WHERE id=$1", [turnId]);
+  const snapshot = async () => ({
+    session: (await admin.query('SELECT * FROM private.assistant_sessions WHERE id=$1', [id])).rows,
+    turns: (await admin.query('SELECT * FROM private.assistant_turns WHERE session_id=$1 ORDER BY ordinal', [id])).rows,
+  });
+  const before = await snapshot();
+  const holder = await admin.connect();
+  try {
+    await holder.query('BEGIN');
+    await holder.query('SELECT 1 FROM private.assistant_sessions WHERE id=$1 FOR UPDATE', [id]);
+    const response = await fetch(apiUrl + '/api/assistant-sessions/' + id, {
+      headers: { Authorization: 'Bearer ' + tokens.a }, signal: AbortSignal.timeout(1500),
+    });
+    assert.equal(response.status, 200);
+    const detail = await response.json();
+    assert.equal(detail.turns[0].status, 'interrupted');
+    assert.deepEqual(detail.turns[0].metadata, { error: 'Phiên trả lời đã bị gián đoạn. Bạn có thể gửi tiếp tin nhắn.' });
+  } finally { await holder.query('ROLLBACK'); holder.release(); }
+  assert.deepEqual(await snapshot(), before, 'GET preserves all stored fields, including timestamps');
+  assert.equal((await sessionRequest('/' + id, 'GET', undefined, 'b')).status, 404);
+  assert.equal((await sessionRequest(`/${id}?before=${before.turns[0].ordinal}`)).body.turns.length, 0);
+  assert.equal((await sessionRequest(`/${id}/turns/start`, 'POST', { request_id: randomUUID(), question: 'Try again' }, 'a', 'start:' + id)).status, 200);
+  assert.equal((await admin.query('SELECT status FROM private.assistant_turns WHERE id=$1', [turnId])).rows[0].status, 'interrupted');
+});
+
 test('expired user tokens cannot lose results: internal finalization needs owner-bound proof and RLS', async t => {
   const previous = process.env.ASSISTANT_ACTION_KEY;
   process.env.ASSISTANT_ACTION_KEY = 'assistant-expiry-integration-secret-at-least-32';
@@ -1632,6 +1780,14 @@ test('conversation proposals survive reload, require confirmation and cannot exe
   );
   assert.equal((await sessionRequest('/proposals/' + proposalId, 'GET', undefined, 'b')).status, 404);
   assert.equal((await sessionRequest('/proposals/' + proposalId)).body.session_id, id);
+  for (const proposal of [
+    { ...metadata.proposal, expires_at: '2000-01-01T00:00:00Z' },
+    { ...metadata.proposal, status: 'cancelled' },
+  ]) {
+    await admin.query('UPDATE private.assistant_turns SET metadata=$2::jsonb WHERE id=$1', [turnId, JSON.stringify({ ...metadata, proposal })]);
+    assert.equal((await sessionRequest('/proposals/' + proposalId)).status, 404);
+  }
+  await admin.query('UPDATE private.assistant_turns SET metadata=$2::jsonb WHERE id=$1', [turnId, JSON.stringify(metadata)]);
   const canonical = Object.fromEntries(Object.entries(draft).sort(([a], [b]) => a.localeCompare(b)));
   const proof = createHmac('sha256', secret)
     .update(JSON.stringify([users.a.sub, 'create_ticket', proposalId, canonical, id]))
@@ -1648,13 +1804,54 @@ test('conversation proposals survive reload, require confirmation and cannot exe
       },
       body: JSON.stringify(draft),
     });
-  const first = await approve();
-  assert.equal(first.status, 200);
-  const result = await first.json();
+  const attempts = await Promise.all([approve(), approve()]);
+  assert.ok(attempts.every(response => response.status === 200));
+  const result = await attempts[0].json();
+  assert.deepEqual(await attempts[1].json(), result);
+  const recovered = await sessionRequest('/proposals/' + proposalId);
+  assert.equal(recovered.status, 200);
+  assert.equal(recovered.body.status, 'applied');
+  assert.deepEqual(recovered.body.result, result);
+  await admin.query(`UPDATE private.assistant_turns SET metadata=jsonb_set(metadata,'{proposal,expires_at}',to_jsonb('2000-01-01T00:00:00Z'::text)) WHERE id=$1`, [turnId]);
+  assert.deepEqual((await sessionRequest('/proposals/' + proposalId)).body.result, result);
+  assert.equal((await sessionRequest('/proposals/' + proposalId, 'GET', undefined, 'b')).status, 404);
+  assert.equal((await admin.query('SELECT count(*)::int n FROM public.tickets WHERE id=$1', [result.ticket_id])).rows[0].n, 1);
+  assert.equal((await admin.query("SELECT count(*)::int n FROM private.outbox WHERE envelope->>'ticket_id'=$1", [result.ticket_id])).rows[0].n, 1);
   assert.equal((await (await approve()).json()).ticket_id, result.ticket_id);
   assert.equal((await sessionRequest('/' + id)).body.turns[0].metadata.proposal.status, 'applied');
   assert.equal((await sessionRequest('/proposals/' + proposalId + '/cancel', 'POST', {})).status, 409);
   await sessionRequest('/' + id, 'DELETE');
   assert.equal((await approve()).status, 404);
   assert.equal((await call(apiUrl, '/api/tickets/' + result.ticket_id)).status, 200);
+});
+
+test('#90: SQL errors reach clients without row data, SQL text or stack traces', async () => {
+  const marker = 'ZZMARKER-private-row-value';
+  // A violated table constraint is where PostgreSQL echoes the whole failing row in "details".
+  const ticket = await seedState('new');
+  const rest = await patch(restUrl, `/tickets?id=eq.${ticket.id}`, 'manager', { title: 'x', description: marker });
+  assert.ok(rest.status >= 400 && rest.status < 500, JSON.stringify(rest.body));
+  assert.deepEqual(Object.keys(rest.body).sort(), ['code', 'message']);
+  assert.ok(!JSON.stringify(rest.body).includes(marker), JSON.stringify(rest.body));
+  const leak = /select |insert |update |constraint|relation|private\.|public\.|\n\s+at /i;
+  for (const [path, body] of [
+    ['/api/tickets/not-a-uuid', undefined],
+    ['/api/tickets', { category_id: randomUUID(), title: 'Danh mục không tồn tại', description: marker, fields: {} }],
+  ]) {
+    const result = await call(apiUrl, path, 'a', body);
+    assert.ok(result.status >= 400 && result.status < 500, JSON.stringify(result.body));
+    assert.doesNotMatch(JSON.stringify(result.body), leak);
+    assert.ok(!JSON.stringify(result.body).includes(marker));
+  }
+});
+
+test('#88: after a second resolution the seven-day window counts from the latest one', async () => {
+  const ticket = await seedState('resolved');
+  await admin.query("UPDATE public.ticket_events SET created_at=now()-interval '30 days' WHERE ticket_id=$1 AND payload->>'to'='resolved'", [ticket.id]);
+  const change = (actor, body) => patch(apiUrl, `/api/tickets/${ticket.id}/status`, actor, body);
+  assert.equal((await change('a', { to: 'in_progress', note: 'Still broken after a month' })).status, 422);
+  assert.equal((await change('agent', { to: 'in_progress' })).status, 200);
+  assert.equal((await change('agent', { to: 'resolved', resolution_note: 'Fixed a second time' })).status, 200);
+  const reopened = await change('a', { to: 'in_progress', note: 'Broke again today' });
+  assert.equal(reopened.status, 200, JSON.stringify(reopened.body));
 });

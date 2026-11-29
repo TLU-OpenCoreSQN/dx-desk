@@ -35,6 +35,8 @@ try {
   }
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  // All non-Vite traffic is denied unless an explicit API/auth fixture handles it.
+  await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.route('http://localhost:8080/**', route => route.abort());
@@ -149,7 +151,7 @@ try {
     let json, status = 200;
     if (rejectSession && path !== '/api/health') { status = 401; json = { message: 'Expired fixture' }; }
     else if (path === '/api/health') json = { status: 'ok', service: 'dx-desk-api', version: '0.5.0' };
-    else if (path === '/api/me') json = { id: '00000000-0000-4000-8000-000000000001', username: 'employee.fixture', roles: ['Employee'] };
+    else if (path === '/api/me') json = { id: '00000000-0000-4000-8000-000000000001', username: 'employee.fixture', roles: ['Employee'], assistant_enabled: true };
     else if (path === '/api/categories') json = { data: categories };
     else if (request.method() === 'POST') {
       const body = request.postDataJSON(); writes.push({ path, body }); status = 201;
@@ -258,6 +260,133 @@ try {
     assert.equal(writes[1].body.device_type, 'monitor');
     assert.equal(writes[1].body.quantity, 2);
   });
+  await check('#85: terminal tickets hide uploads, retain safe downloads; resolved permits upload', async () => {
+    const ticket = { ...tickets[0] };
+    const attachment = { id: '20000000-0000-4000-8000-000000000001', ticket_id: ticket.id,
+      file_name: 'synthetic.txt', content_type: 'text/plain', size_bytes: 9, scan_status: 'clean', created_at: ticket.created_at };
+    let uploads = 0, downloads = 0;
+    const pattern = '**/api/**';
+    const handler = async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === `/api/tickets/${ticket.id}`) return route.fulfill({ json: ticket });
+      if (path === `/api/tickets/${ticket.id}/attachments`) {
+        if (route.request().method() === 'POST') {
+          uploads++;
+          assert.equal(ticket.status, 'resolved');
+          assert.equal(route.request().postDataJSON().file_name, 'resolved.txt');
+          return route.fulfill({ status: 201, json: attachment });
+        }
+        return route.fulfill({ json: { data: [attachment] } });
+      }
+      if (path === `/api/attachments/${attachment.id}/download-url`) {
+        downloads++;
+        return route.fulfill({ json: { url: origin + '/fixture-download' } });
+      }
+      return route.fallback();
+    };
+    await page.route(pattern, handler);
+    await page.route('**/fixture-download', route => route.fulfill({ contentType: 'text/plain', headers: { 'Content-Disposition': 'attachment; filename="synthetic.txt"' }, body: 'synthetic' }));
+    try {
+      for (const status of ['closed', 'cancelled']) {
+        ticket.status = status;
+        await page.goto(origin + '/tickets/' + ticket.id);
+        await page.getByText('Phiếu đã đóng hoặc đã hủy, không thể bổ sung tệp đính kèm. Bạn vẫn có thể tải xuống các tệp an toàn đã có.').waitFor();
+        assert.equal(await page.locator('#attachment-upload').count(), 0);
+        assert.equal(await page.getByText('Bổ sung tệp', { exact: true }).count(), 0);
+        const download = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Tải xuống synthetic.txt' }).click();
+        assert.equal((await download).suggestedFilename(), 'synthetic.txt');
+        await page.screenshot({ path: resolve(reportDir, `web-85-${status}.png`), fullPage: true });
+      }
+      assert.equal(uploads, 0);
+      assert.equal(downloads, 2);
+      ticket.status = 'resolved';
+      await page.goto(origin + '/tickets/' + ticket.id);
+      await page.locator('#attachment-upload').setInputFiles({ name: 'resolved.txt', mimeType: 'text/plain', buffer: Buffer.from('synthetic') });
+      await page.getByRole('button', { name: 'Tải tệp lên phiếu này' }).click();
+      await page.getByText('Đã tải lên resolved.txt.', { exact: true }).waitFor({ state: 'attached' });
+      assert.equal(uploads, 1);
+      await page.screenshot({ path: resolve(reportDir, 'web-85-resolved.png'), fullPage: true });
+    } finally {
+      await page.unroute(pattern, handler);
+      await page.unroute('**/fixture-download');
+    }
+  });
+  await check('#84: cancellation reason validates before sending one trimmed payload', async () => {
+    const ticket = { ...tickets[0], status: 'new', ticket_version: 7 };
+    const changes = [];
+    const handler = async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === `/api/tickets/${ticket.id}`) return route.fulfill({ json: ticket });
+      if (path === `/api/tickets/${ticket.id}/status`) {
+        const body = route.request().postDataJSON(); changes.push(body);
+        ticket.status = body.to;
+        return route.fulfill({ json: ticket });
+      }
+      return route.fallback();
+    };
+    await page.route('**/api/**', handler);
+    try {
+      await page.goto(origin + '/tickets/' + ticket.id);
+      await page.getByRole('button', { name: 'Hủy phiếu', exact: true }).click();
+      const note = page.getByLabel(/Lý do hủy/);
+      for (const invalid of ['', '    ', 'abcd']) {
+        await note.fill(invalid);
+        await page.getByRole('button', { name: 'Hủy phiếu này', exact: true }).click();
+        await page.getByText('Lý do hủy cần ít nhất 5 ký tự.', { exact: true }).waitFor();
+        assert.equal(await note.getAttribute('aria-invalid'), 'true');
+        assert.equal(await note.evaluate(el => el === document.activeElement), true);
+        assert.equal(changes.length, 0);
+      }
+      await note.fill('  Sự cố đã tự hết sau khi khởi động lại  ');
+      await page.getByRole('button', { name: 'Hủy phiếu này', exact: true }).click();
+      await page.getByText('Phiếu đã đóng hoặc đã hủy, không thể bổ sung tệp đính kèm. Bạn vẫn có thể tải xuống các tệp an toàn đã có.').waitFor();
+      assert.deepEqual(changes, [{ to: 'cancelled', expected_version: 7, note: 'Sự cố đã tự hết sau khi khởi động lại' }]);
+      await page.screenshot({ path: resolve(reportDir, 'web-84-reason.png'), fullPage: true });
+    } finally { await page.unroute('**/api/**', handler); }
+  });
+  await check('#79: lost confirm response reloads authoritative applied result without a second confirmation', async () => {
+    const session = { id: '30000000-0000-4000-8000-000000000001', title: 'Synthetic confirm recovery', created_at: tickets[0].created_at, updated_at: tickets[0].created_at };
+    const proposal = { id: '30000000-0000-4000-8000-000000000002', label: 'Tạo phiếu hỗ trợ', tool: 'create_ticket', status: 'pending',
+      fields: { title: 'Synthetic VPN fixture', description: 'Không gọi mô hình hoặc stack.', category: 'vpn' }, expires_at: new Date(Date.now() + 300000).toISOString() };
+    const turn = { id: '30000000-0000-4000-8000-000000000003', ordinal: '1', question: 'Tạo phiếu VPN', answer: 'Đề xuất tạo phiếu.',
+      status: 'complete', created_at: session.created_at, metadata: { steps: [], sources: [], proposal } };
+    let confirmations = 0, readsAfterApply = 0;
+    const handler = async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/api/assistant-sessions') return route.fulfill({ json: { data: [session], has_more: false } });
+      if (path === '/api/assistant-sessions/' + session.id) {
+        if (proposal.status === 'applied') readsAfterApply++;
+        return route.fulfill({ json: { session, turns: [turn], has_more: false } });
+      }
+      if (path === '/api/assistant/confirm') {
+        confirmations++;
+        assert.deepEqual(route.request().postDataJSON(), { id: proposal.id, approve: true });
+        proposal.status = 'applied';
+        proposal.result = { id: proposal.id, ticket_id: tickets[0].id };
+        return route.abort('connectionreset');
+      }
+      if (path.startsWith('/api/assistant')) throw new Error('Unexpected assistant request in isolated fixture');
+      return route.fallback();
+    };
+    await page.route('**/api/**', handler);
+    try {
+      await page.goto(origin + '/tro-ly?chat=' + session.id);
+      await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+      const link = page.getByRole('link', { name: 'Xem phiếu vừa tạo' });
+      await link.waitFor();
+      assert.equal(await link.count(), 1);
+      assert.equal(await link.getAttribute('href'), '/tickets/' + tickets[0].id);
+      assert.equal(confirmations, 1);
+      assert.equal(readsAfterApply, 1);
+      assert.equal(await page.getByRole('button', { name: 'Xác nhận', exact: true }).count(), 0);
+      assert.equal(await page.getByText('Đề xuất đã hết hạn.', { exact: true }).count(), 0);
+      await page.getByText('Đã tạo phiếu.', { exact: true }).waitFor();
+      await page.screenshot({ path: resolve(reportDir, 'web-79-confirm-reconciled.png'), fullPage: true });
+    } finally { await page.unroute('**/api/**', handler); }
+  });
+  await page.goto(origin + '/device-requests');
+  await page.getByRole('button', { name: 'Làm mới', exact: true }).waitFor();
   await check('HTTP 401 clears visible protected data and identity', async () => {
     rejectSession = true;
     await page.getByRole('button', { name: 'Làm mới', exact: true }).click();

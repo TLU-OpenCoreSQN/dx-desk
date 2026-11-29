@@ -80,6 +80,10 @@
   --radius-2xl: 16px;
   --radius-full: 9999px;
 
+  /* Elevation: raised = menus, sticky action bars; overlay = dialogs, drawers, toasts */
+  --shadow-raised: 0 4px 12px rgb(15 23 42 / 10%);
+  --shadow-overlay: 0 16px 40px rgb(15 23 42 / 22%);
+
   /* Typography Fonts */
   /* Be Vietnam Pro (OFL-1.1, tự host qua @fontsource, xem main.tsx): thiết kế cho dấu tiếng Việt.
      Font hệ thống là fallback khi tệp font chưa tải xong hoặc bị chặn. */
@@ -160,6 +164,14 @@
   --color-status-pending-bg: #f5f3ff;
   --color-status-pending-border: #ddd6fe;
   --color-status-pending-solid: #7c3aed;
+
+  /* Nền đặc mang chữ trắng, dùng chung cho sáng và tối (chữ trắng ≥ 4,5:1) */
+  --color-action-success: #047857;
+  --color-action-success-hover: #065f46;
+  --color-action-danger: #b91c1c;
+  --color-action-danger-hover: #991b1b;
+  --color-action-warning: #b45309;
+  --color-action-pending: #6d28d9;
 
   /* Trung tính */
   --color-status-neutral: #334155;
@@ -392,37 +404,22 @@
 
 [data-theme='clear'] .dx-app-header {
   background: var(--color-surface);
-  box-shadow: none;
-  backdrop-filter: none;
 }
 [data-theme='clear'] .dx-sidebar,
 [data-theme='clear'] .dx-main {
   background: var(--color-surface);
 }
-[data-theme='clear'] .dx-main :is(section, form, article, header) {
-  box-shadow: none;
-}
 [data-theme='clear'] .dx-ticket-list-header {
   background: var(--color-surface-warm);
 }
 
-[data-theme='modern'] .dx-app-header {
-  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
-  box-shadow: 0 1px 0 var(--color-edge);
-  backdrop-filter: blur(12px);
-}
 [data-theme='modern'] .dx-main {
   background: var(--color-background);
-}
-[data-theme='modern'] .dx-main :is(section, form, article) {
-  box-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 2px 8px rgb(15 23 42 / 4%);
 }
 
 [data-theme='classic'] .dx-app-header {
   background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
   border-bottom-color: var(--color-primary-border);
-  box-shadow: none;
-  backdrop-filter: none;
 }
 [data-theme='classic'] .dx-sidebar {
   background: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface-sidebar));
@@ -440,7 +437,6 @@
 }
 [data-theme='classic'] .dx-main :is(section, form, article) {
   border-color: var(--color-edge);
-  box-shadow: none;
 }
 
 /* Table grid lines */
@@ -596,42 +592,10 @@
     animation: dx-drawer-in 200ms cubic-bezier(0.2, 0, 0, 1) both;
   }
 
-  /* Micro-interactions & Modern SaaS Utilities */
   .dx-card {
     background-color: var(--color-surface-card);
-    border: 1px solid var(--color-edge-subtle, #e4e3e0);
+    border: 1px solid var(--color-edge-subtle);
     border-radius: var(--radius-md, 6px);
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.02);
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .dx-card-hover {
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .dx-card-hover:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.06), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-    border-color: var(--color-edge);
-  }
-
-  .dx-glass {
-    background-color: color-mix(in srgb, var(--color-surface) 92%, transparent);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-  }
-
-  .dx-pulse-glow {
-    box-shadow: 0 0 0 0 rgba(68, 131, 97, 0.4);
-    animation: dx-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-
-  @keyframes dx-pulse {
-    0%, 100% {
-      box-shadow: 0 0 0 0 rgba(68, 131, 97, 0.4);
-    }
-    50% {
-      box-shadow: 0 0 0 6px rgba(68, 131, 97, 0);
-    }
   }
 
   @media (max-width: 767px) {

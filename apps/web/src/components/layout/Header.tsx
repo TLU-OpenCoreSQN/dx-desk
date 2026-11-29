@@ -51,7 +51,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
   const breadcrumbs = breadcrumbsFor(location.pathname, modules);
 
   return (
-    <header className="dx-app-header bg-surface/95 backdrop-blur-md text-content border-b border-edge sticky top-0 z-30 h-14 transition-all shadow-xs w-full">
+    <header className="dx-app-header bg-surface text-content border-b border-edge sticky top-0 z-30 h-14 transition-all w-full">
       <div className="w-full px-4 sm:px-6 h-full flex items-center justify-between gap-4">
         {/* Left: Mobile Toggle & Brand & Breadcrumb grouped together */}
         <div className="flex flex-1 items-center gap-3 sm:gap-4 min-w-0">
@@ -71,11 +71,11 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
             aria-label="DX-Desk - Trang chủ"
             className="group flex items-center gap-2.5 focus:outline-none focus:ring-2 focus:ring-primary rounded-md p-1 -m-1 transition-all shrink-0"
           >
-            <div className="w-8 h-8 rounded-md bg-primary flex items-center justify-center font-bold text-white text-sm shadow-xs shrink-0 group-hover:bg-primary-hover transition-colors">
+            <div className="w-8 h-8 rounded-md bg-primary flex items-center justify-center font-bold text-white text-sm shrink-0 group-hover:bg-primary-hover transition-colors">
               DX
             </div>
             <div className="hidden sm:flex flex-col">
-              <span className="text-base font-bold tracking-tight text-content leading-tight group-hover:text-[var(--color-primary-ink)] transition-colors">
+              <span className="text-base font-bold tracking-tight text-content leading-tight group-hover:text-primary-ink transition-colors">
                 DX-Desk
               </span>
               <span className="text-xs text-content-muted hidden lg:block leading-none">
@@ -101,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
                   ) : (
                     <Link
                       to={crumb.to}
-                      className="hover:text-[var(--color-primary-ink)] hover:bg-surface-muted px-1.5 py-0.5 rounded-sm transition-colors truncate"
+                      className="hover:text-primary-ink hover:bg-surface-muted px-1.5 py-0.5 rounded-sm transition-colors truncate"
                     >
                       {crumb.label}
                     </Link>
@@ -157,8 +157,8 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
           {/* User authentication info */}
           {isAuthenticated ? (
             <div className="flex items-center gap-2">
-              <div className="hidden lg:flex max-w-64 2xl:max-w-md items-center gap-2 h-9 px-3 bg-surface-muted border border-edge rounded-md shadow-2xs">
-                <div className="w-5 h-5 rounded-full bg-primary-tint border border-primary-border text-[var(--color-primary-text)] font-bold text-xs flex items-center justify-center shrink-0">
+              <div className="hidden lg:flex max-w-64 2xl:max-w-md items-center gap-2 h-9 px-3 bg-surface-muted border border-edge rounded-md ">
+                <div className="w-5 h-5 rounded-full bg-primary-tint border border-primary-border text-primary-text font-bold text-xs flex items-center justify-center shrink-0">
                   {username ? username.charAt(0).toUpperCase() : <User className="w-3 h-3" />}
                 </div>
                 <span className="min-w-0 truncate text-xs font-semibold text-content" title={username || 'Người dùng'}>
@@ -176,7 +176,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md text-xs font-medium bg-surface text-content-muted hover:text-status-danger hover:bg-status-danger-bg border border-edge hover:border-status-danger-border focus:outline-none focus:ring-2 focus:ring-primary transition-all shadow-2xs"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md text-xs font-medium bg-surface text-content-muted hover:text-status-danger hover:bg-status-danger-bg border border-edge hover:border-status-danger-border focus:outline-none focus:ring-2 focus:ring-primary transition-all "
                 title="Đăng xuất khỏi hệ thống"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
@@ -188,7 +188,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
               type="button"
               onClick={() => void login()}
               disabled={isKeycloakOffline || isLoading}
-              className={`inline-flex items-center gap-2 h-9 px-4 rounded-md text-xs font-semibold shadow-xs transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary active:scale-[0.98] ${
+              className={`inline-flex items-center gap-2 h-9 px-4 rounded-md text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary active:scale-[0.98] ${
                 isKeycloakOffline || isLoading
                   ? 'bg-surface-muted text-content-subtle border border-edge cursor-not-allowed'
                   : 'bg-primary hover:bg-primary-hover text-white'

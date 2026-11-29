@@ -17,7 +17,7 @@ export const Layout: React.FC = () => {
     <div className="min-h-screen bg-background text-content flex flex-col font-sans selection:bg-primary-tint selection:text-primary-text">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-raised"
       >
         Bỏ qua điều hướng, tới nội dung chính
       </a>
@@ -29,7 +29,7 @@ export const Layout: React.FC = () => {
       {isKeycloakOffline && (
         <div
           role="alert"
-          className="bg-status-warning-bg border-b border-status-warning-border text-status-warning px-4 py-2 text-xs font-medium text-center flex items-center justify-center gap-2 flex-wrap shadow-2xs"
+          className="bg-status-warning-bg border-b border-status-warning-border text-status-warning px-4 py-2 text-xs font-medium text-center flex items-center justify-center gap-2 flex-wrap "
         >
           <AlertTriangle className="w-4 h-4 text-status-warning shrink-0" aria-hidden="true" />
           <span>Dịch vụ đăng nhập hiện không thể kết nối.</span>

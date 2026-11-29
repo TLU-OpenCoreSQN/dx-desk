@@ -61,6 +61,16 @@ try {
   }
   assert.ok(ready, docker(['logs', '--tail', '30', name], false));
   await check('public health works without JWT', async () => assert.equal((await call('/api/health')).status, 200));
+  await check('#90 security headers cover public, authenticated and rejected responses without HSTS', async () => {
+    for (const response of [await call('/healthz'), await call('/'), await call('/api/me', jwt()), await call('/api/me')]) {
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(response.headers.get('x-frame-options'), 'DENY');
+      assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+      assert.match(response.headers.get('permissions-policy') ?? '', /microphone=\(self\)/);
+      assert.match(response.headers.get('content-security-policy-report-only') ?? '', /frame-ancestors 'none'/);
+      assert.equal(response.headers.get('strict-transport-security'), null);
+    }
+  });
   await check('assistant chat and confirmation both require an authenticated user', async () => {
     for (const path of ['/api/assistant/chat', '/api/assistant/confirm']) {
       assert.equal((await call(path, undefined, { method:'POST' })).status, 401);

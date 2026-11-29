@@ -240,7 +240,7 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
     <section className="rounded-lg border border-edge bg-surface p-6">
       <h1 className="dx-page-title">Không có quyền truy cập</h1>
       <p className="mt-2 text-sm text-content-muted">{approvals ? 'Hàng đợi phê duyệt dành cho Quản lý.' : 'Bảng việc dành cho kỹ thuật viên và Quản lý.'}</p>
-      <Link className="mt-4 inline-block text-[var(--color-primary-ink)] underline" to="/tickets">Về danh sách phiếu</Link>
+      <Link className="mt-4 inline-block text-primary-ink underline" to="/tickets">Về danh sách phiếu</Link>
     </section>
   );
 
@@ -274,10 +274,10 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
           <p className="text-[13px] text-content-muted" aria-live="polite">{countLabel} · Trang {page}</p>
           {tickets.length === 0 ? <p className="rounded-lg border border-edge bg-surface p-6 text-sm text-content-muted">Không có phiếu trong hàng đợi này.</p> : (
             <ul className="grid min-w-0 gap-4 xl:grid-cols-2">
-              {tickets.map(ticket => <li key={ticket.id} className="min-w-0 rounded-lg border border-edge bg-surface p-4 shadow-xs sm:p-5">
+              {tickets.map(ticket => <li key={ticket.id} className="min-w-0 rounded-lg border border-edge bg-surface p-4 sm:p-5">
                 <article aria-label={ticket.title} className="space-y-3">
                   <div className="flex flex-wrap gap-2"><StatusBadge status={ticket.status} /><PriorityBadge priority={ticket.priority} /></div>
-                  <h2 className="break-words font-bold text-content"><Link className="hover:text-[var(--color-primary-ink)] hover:underline" to={ticketHref(ticket)}>{ticket.title}</Link></h2>
+                  <h2 className="break-words font-bold text-content"><Link className="hover:text-primary-ink hover:underline" to={ticketHref(ticket)}>{ticket.title}</Link></h2>
                   <p className="break-words text-sm text-content-muted">{ticket.description}</p>
                   <dl className="space-y-1 break-words text-xs text-content-muted">
                     <div><dt className="inline">Người yêu cầu: </dt><dd className="inline font-semibold text-content">{ticket.requester_name || ticket.requester_id}</dd></div>
@@ -360,7 +360,7 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
                 className={`-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm ${FOCUS} disabled:opacity-50 ${
                   active ? 'border-primary font-semibold text-content' : 'border-transparent text-content-muted hover:text-content'}`}>
                 {item.label}
-                {count !== undefined && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                {count !== undefined && <span className={`rounded-sm px-2 py-0.5 text-xs font-semibold tabular-nums ${
                   needsOwner ? 'bg-status-warning-bg text-status-warning' : 'bg-surface-muted text-content-muted'}`}>
                   <span className="sr-only">: </span>{count}<span className="sr-only"> phiếu</span>
                 </span>}
@@ -465,7 +465,7 @@ function QueueRow({ row, selected, canClaim, busy, disabled, onPreview, onClaim 
       selected ? 'bg-state-selected' : 'hover:bg-state-hover'}`}>
       <div className="col-span-2 min-w-0 @3xl:col-span-1">
         <button type="button" aria-expanded={selected} aria-controls="queue-preview" onClick={event => onPreview(ticket, event.currentTarget)}
-          className={`block max-w-full rounded-sm text-left text-sm font-semibold text-content hover:text-[var(--color-primary-ink)] hover:underline ${FOCUS}`}>
+          className={`block max-w-full rounded-sm text-left text-sm font-semibold text-content hover:text-primary-ink hover:underline ${FOCUS}`}>
           <span className="break-words">{ticket.title}</span>
         </button>
         <p className="mt-0.5 truncate text-xs text-content-muted">

@@ -41,6 +41,8 @@ export function requireAssistantProof(
     throw new ForbiddenException('Chữ ký trợ lý không hợp lệ.');
 }
 
+const EXPIRED_TURN_MESSAGE = 'Phiên trả lời đã bị gián đoạn. Bạn có thể gửi tiếp tin nhắn.';
+
 async function lockSession(client: PoolClient, id: string) {
   const session = (
     await client.query('SELECT * FROM private.assistant_sessions WHERE id=$1 FOR UPDATE', [id])
@@ -48,9 +50,9 @@ async function lockSession(client: PoolClient, id: string) {
   if (!session) throw new NotFoundException('Cuộc trò chuyện không tồn tại.');
   await client.query(
     `UPDATE private.assistant_turns SET status='interrupted',finished_at=now(),
-    metadata=jsonb_build_object('error','Phiên trả lời đã bị gián đoạn. Bạn có thể gửi tiếp tin nhắn.')
+    metadata=jsonb_build_object('error',$2::text)
     WHERE session_id=$1 AND status='pending' AND lease_until<=now()`,
-    [id],
+    [id, EXPIRED_TURN_MESSAGE],
   );
   return session;
 }
@@ -107,6 +109,10 @@ export class AssistantSessionsController {
           [id],
         )
       ).rows[0];
+      if (row?.proposal.status === 'applied') {
+        return { id, session_id: row.session_id, tool: row.proposal.tool, args: row.proposal.fields,
+          status: 'applied', result: row.proposal.result };
+      }
       if (!row || row.proposal.status !== 'pending' || Date.parse(row.proposal.expires_at) <= Date.now()) {
         throw new NotFoundException('Đề xuất đã hết hạn hoặc đã được xử lý.');
       }
@@ -147,12 +153,19 @@ export class AssistantSessionsController {
   ) {
     if (before && !/^\d{1,18}$/.test(before)) throw new BadRequestException('Mốc lịch sử không hợp lệ.');
     return this.db.asUser(request.claims, async (client) => {
-      const session = await lockSession(client, id);
+      const session = (await client.query(
+        'SELECT id,title,created_at,updated_at FROM private.assistant_sessions WHERE id=$1', [id],
+      )).rows[0];
+      if (!session) throw new NotFoundException('Cuộc trò chuyện không tồn tại.');
       const rows = (
         await client.query(
-          `SELECT id,ordinal,question,answer,status,metadata,created_at FROM private.assistant_turns
+          `SELECT id,ordinal,question,answer,created_at,
+          CASE WHEN status='pending' AND lease_until<=now() THEN 'interrupted' ELSE status END AS status,
+          CASE WHEN status='pending' AND lease_until<=now()
+            THEN jsonb_build_object('error',$3::text) ELSE metadata END AS metadata
+        FROM private.assistant_turns
         WHERE session_id=$1 AND ($2::bigint IS NULL OR ordinal<$2) ORDER BY ordinal DESC LIMIT 41`,
-          [id, before ?? null],
+          [id, before ?? null, EXPIRED_TURN_MESSAGE],
         )
       ).rows;
       return {

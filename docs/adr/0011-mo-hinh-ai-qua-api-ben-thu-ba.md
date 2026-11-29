@@ -43,6 +43,7 @@ Mô hình phải tải tay; khi chưa tải, trợ lý chỉ báo "Trợ lý ch�
   phiếu tương tự) và tiêu đề/mô tả phiếu khi gợi ý phân loại được gửi tới nhà cung cấp.
   Chỉ dùng dữ liệu tổng hợp/synthetic khi demo; xem lại điều khoản dữ liệu của gói API trước
   khi dùng dữ liệu thật.
+- **Bổ sung 29/11/2026 — hội thoại và giọng nói.** Lịch sử các lượt gần đây và bản tóm tắt hội thoại được đưa vào ngữ cảnh gửi tới nhà cung cấp mô hình; yêu cầu tạo bản tóm tắt cũng gửi nội dung hội thoại ra ngoài. Nhập giọng nói dùng SpeechRecognition của trình duyệt, có thể chuyển âm thanh tới dịch vụ trực tuyến do trình duyệt cung cấp; không đồng nghĩa xử lý âm thanh hoàn toàn cục bộ. Đọc câu trả lời dùng speechSynthesis, việc xử lý cục bộ hay trực tuyến tùy giọng và trình duyệt. Không đọc/nói dữ liệu nhạy cảm khi chưa được tổ chức cho phép; kiểm điều khoản của cả nhà cung cấp mô hình lẫn dịch vụ giọng nói trước khi dùng dữ liệu thật.
 - **Bí mật.** `AI_API_KEY` chỉ đặt trong `.env` (đã ignore). Lỗi từ nhà cung cấp chỉ ghi mã HTTP,
   không ghi nội dung phản hồi.
 - **Thiếu khóa hoặc hết hạn mức**: trợ lý và gợi ý AI báo lỗi chung; phần còn lại của DX-Desk
@@ -55,5 +56,6 @@ Mô hình phải tải tay; khi chưa tải, trợ lý chỉ báo "Trợ lý ch�
   Google AI Studio hoặc chọn model có hạn mức phù hợp.
 - **Gemini 3 bắt buộc thought signature**: tool call trả về có `extra_content.google.thought_signature`
   và phải gửi lại nguyên vẹn ở lượt sau, nếu không API trả 400; `llm.mjs`/`chat.mjs` giữ trường này.
-- **Việc tiếp:** `tools/testing/week6-evaluate.mjs` vẫn gọi trực tiếp API Ollama (`/api/tags`,
-  `/api/chat`) để đánh giá chất lượng; cần chuyển sang API mới trước khi chạy lại đánh giá W6.
+- **Công cụ đánh giá W6** (`tools/testing/week6-evaluate.mjs`) đã chuyển sang API tương thích OpenAI
+  (`/models`, `/chat/completions`). Nhà cung cấp không công bố digest trọng số nên báo cáo chỉ ghi tên
+  model và không loại trừ được việc model đổi ngầm. Chưa chạy lại đánh giá với API thật.

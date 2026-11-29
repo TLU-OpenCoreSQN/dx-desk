@@ -3,11 +3,13 @@
 
 import React from 'react';
 import { AttachmentPanel } from '../common/AttachmentPanel';
+import type { Ticket } from '../../types/api';
 
 export interface TicketAttachmentSectionProps {
   ticketId: string;
+  status: Ticket['status'];
 }
 
-export const TicketAttachmentSection: React.FC<TicketAttachmentSectionProps> = ({ ticketId }) => {
-  return <AttachmentPanel ticketId={ticketId} />;
+export const TicketAttachmentSection: React.FC<TicketAttachmentSectionProps> = ({ ticketId, status }) => {
+  return <AttachmentPanel ticketId={ticketId} canUpload={status !== 'closed' && status !== 'cancelled'} />;
 };

@@ -70,6 +70,9 @@ Metadata kiểm tại dependency đã cài ngày 21/10/2026:
   với web; không thêm thư viện runtime mới. Build cũng tạo `dist/THIRD-PARTY-LICENSES.txt`.
 - jsonld 9.0.0 (Digital Bazaar): BSD-3-Clause; chỉ là devDependency của API để kiểm
   thử JSON-LD W5-04, không nằm trong image runtime.
+- Playwright và @playwright/test 1.62.1 (Microsoft): Apache-2.0; devDependency kiểm thử trình duyệt
+  trong `tools/testing`, không đóng gói vào runtime. Phiên bản và dependency bắc cầu được ghim trong
+  `tools/testing/package-lock.json`; LICENSE/NOTICE được giữ trong các gói đã cài.
 - Ajv 8.20.0: MIT; công cụ kiểm JSON Schema cho cấu hình doanh nghiệp W6-12,
   được ghim trong `tools/testing/package-lock.json`, không thêm vào runtime API/web.
 - react-markdown 10.1.0 và remark-gfm 4.0.1: MIT; hiển thị Markdown trong hội thoại AI.

@@ -147,10 +147,11 @@ node tools/testing/week6-evaluate.mjs --help
 node tools/testing/week6-evaluate.mjs --timeout-ms 3000
 ```
 
-> Công cụ này vẫn gọi API Ollama và chưa chuyển sang API bên thứ ba của [ADR 0011](adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md);
-> chưa dùng được cho tới khi cập nhật.
+> Công cụ dùng API bên thứ ba của [ADR 0011](adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md). Đặt `AI_API_KEY`
+> bằng biến môi trường (không truyền trên dòng lệnh). Chạy sinh câu trả lời sẽ gửi dữ liệu giả lập
+> ra ngoài và tốn hạn mức.
 
-Mặc định chỉ preflight GET: kiểm gateway, role token và model đã có trong Ollama; không pull model,
+Mặc định chỉ preflight GET: kiểm gateway, role token và model có trong danh sách `/models` của API;
 không sinh câu trả lời hoặc xác nhận hành động. Runtime/token thiếu trả exit khác 0 và
 `completed:false`, không coi thiếu máy là kết quả đạt. Token của ba người dùng thử nhập từ biến môi
 trường `WEEK6_EMPLOYEE_TOKEN`, `WEEK6_AGENT_TOKEN`, `WEEK6_MANAGER_TOKEN`, không đặt trong command line,

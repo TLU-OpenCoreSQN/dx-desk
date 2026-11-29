@@ -55,6 +55,10 @@ export function assistantServer(dependencies, proposals = proposalStore()) {
           Object.keys(body).length !== 2) throw errorWith(400, 'Xác nhận không hợp lệ.');
         const offer = proposals.take(id, caller.id) ?? await dependencies.pendingProposal?.(id, token);
         if (!offer) throw errorWith(404, 'Đề xuất đã hết hạn hoặc đã được xử lý.');
+        if (offer.status === 'applied') {
+          if (!body.approve) throw errorWith(409, 'Đề xuất đã được thực hiện nên không hủy được.');
+          return json(response, 200, { status: 'applied', result: offer.result });
+        }
         if (!body.approve) {
           if (offer.session_id) await dependencies.cancelProposal(id, token);
           return json(response, 200, { status: 'cancelled' });

@@ -8,7 +8,6 @@ import {
   Check,
   RotateCw,
   Sliders,
-  Sparkles,
   X,
 } from 'lucide-react';
 
@@ -96,18 +95,18 @@ export const AiTriageDiff: React.FC<AiTriageDiffProps> = ({
   return (
     <section
       aria-label="So sánh đề xuất phân loại AI"
-      className={`rounded-lg border border-edge bg-surface p-4 shadow-2xs sm:p-5 ${className}`}
+      className={`rounded-lg border border-edge bg-surface p-4 sm:p-5 ${className}`}
     >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle pb-3">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-tint text-[var(--color-primary-text)]">
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-tint text-primary-text">
             <Bot className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-content flex items-center gap-1.5">
               <span>ĐỀ XUẤT PHÂN LOẠI & GÁN NHÓM TỰ ĐỘNG TỪ AI TRỢ LÝ</span>
-              <Sparkles className="h-3.5 w-3.5 text-status-warning-solid" />
+              <Bot className="h-3.5 w-3.5 text-status-warning-solid" />
             </h3>
             <p className="text-[11px] text-content-muted">
               Đề xuất do AI tạo, cần người xử lý xác nhận trước khi áp dụng
@@ -115,7 +114,7 @@ export const AiTriageDiff: React.FC<AiTriageDiffProps> = ({
           </div>
         </div>
         {confidenceScore !== undefined && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-primary-border bg-primary-tint px-2.5 py-0.5 tabular-nums text-xs font-bold text-[var(--color-primary-text)]">
+          <span className="inline-flex items-center gap-1 rounded-sm border border-primary-border bg-primary-tint px-2.5 py-0.5 tabular-nums text-xs font-bold text-primary-text">
             Độ tin cậy: {confidenceScore}%
           </span>
         )}
@@ -148,7 +147,7 @@ export const AiTriageDiff: React.FC<AiTriageDiffProps> = ({
                     <span
                       className={`rounded-xs px-2 py-1 tabular-nums text-[11px] font-semibold transition-colors ${
                         item.isChanged
-                          ? 'border border-primary-border bg-primary-tint text-[var(--color-primary-ink)]'
+                          ? 'border border-primary-border bg-primary-tint text-primary-ink'
                           : 'border border-edge bg-surface text-content'
                       }`}
                     >
@@ -194,7 +193,7 @@ export const AiTriageDiff: React.FC<AiTriageDiffProps> = ({
           type="button"
           disabled={isBusy}
           onClick={() => void onAccept()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60 transition-colors"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover active:bg-primary-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60 transition-colors"
         >
           {isBusy ? (
             <RotateCw className="h-3.5 w-3.5 animate-spin" />
@@ -209,7 +208,7 @@ export const AiTriageDiff: React.FC<AiTriageDiffProps> = ({
             type="button"
             disabled={isBusy}
             onClick={onCustomize}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-edge bg-surface px-3.5 py-1.5 text-xs font-semibold text-content shadow-2xs hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60 transition-colors"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-edge bg-surface px-3.5 py-1.5 text-xs font-semibold text-content hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60 transition-colors"
           >
             <Sliders className="h-3.5 w-3.5" />
             <span>{customizeLabel}</span>

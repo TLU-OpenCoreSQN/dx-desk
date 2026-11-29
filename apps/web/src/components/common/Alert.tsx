@@ -41,7 +41,7 @@ export const Alert: React.FC<AlertProps> = ({
   return (
     <div
       role="alert"
-      className={`border rounded-md p-4 flex items-start gap-3 text-xs sm:text-sm shadow-2xs ${styles.bg} ${className}`}
+      className={`border rounded-md p-4 flex items-start gap-3 text-xs sm:text-sm ${styles.bg} ${className}`}
     >
       {styles.icon}
       <div className="flex-1 min-w-0">

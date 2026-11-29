@@ -251,3 +251,16 @@ test('stopping before the first stream event releases the newly started turn', a
   assert.equal(result.status, 'interrupted');
   assert.equal(result.answer, '');
 });
+
+test('#80: two maximal recent turns stay bounded and survive two failed summaries', async () => {
+  // Largest stored turn: 8000-character question and 16000-character answer.
+  const history = Array.from({ length: 4 }, (_, i) => ({ ordinal: String(i + 1), question: 'q'.repeat(8000), answer: 'a'.repeat(16000), status: 'complete' }));
+  for (let turn = 0; turn < 2; turn++) {
+    const context = await conversationContext({ history, summary: 'm'.repeat(12000) },
+      async function* () { throw new Error('provider unavailable'); }, new AbortController().signal, () => {});
+    assert.equal(context.messages.length, 5, 'memory plus the two newest turns');
+    const characters = context.messages.reduce((sum, message) => sum + message.content.length, 0);
+    assert.ok(characters <= 60000 + 100, `context is ${characters} characters`);
+    assert.equal(context.summarized_through, '0');
+  }
+});

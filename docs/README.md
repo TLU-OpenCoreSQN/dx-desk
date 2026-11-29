@@ -29,10 +29,18 @@ Thư mục này chứa tài liệu kỹ thuật dài hơn [README](../README.md)
 - [Các bản sửa sau review source](sec-dev-fixes.md).
 - ADR tuần 3: [0007 vị trí quét ClamAV](adr/0007-vi-tri-quet-clamav.md), [0008 SSO cho ứng dụng có sẵn](adr/0008-sso-keycloak-cho-ung-dung-co-san.md), [0009 JWT tại gateway và URL tải tệp](adr/0009-gateway-jwt-va-url-tai-tep.md).
 
+## Kế hoạch tuần 2–4 (lịch sử)
+
+- [Kế hoạch hợp nhất: đóng nợ tuần 2–3 trước, sau đó triển khai tuần 4](ke-hoach-tuan-4.md).
+- Giai đoạn A: 12 ticket C23, có checklist/bằng chứng và hướng làm để đóng 100% W2–W3.
+- Giai đoạn B: 17 ticket ánh xạ W4-01…09; chỉ mở khi C23-11 DONE. Có contract đề xuất, ownership nhiều agent, test và gate M3.
+- Checklist/journal cũ của tuần 2–3 giữ nguyên làm lịch sử; không tự tick công việc mới chỉ vì đã viết kế hoạch.
+
 ## Tài liệu tuần 5
 
 - Wiki.js tri thức với SSO Keycloak, bài gợi ý theo danh mục và lượt tự phục vụ: [cài đặt](cai-dat.md#wikijs-tri-thức-w5-08), [bài nguồn](wiki/), [ADR 0008](adr/0008-sso-keycloak-cho-ung-dung-co-san.md) (W5-08).
 - [ADR 0010 — nơi chạy bản Internet](adr/0010-noi-chay-ban-internet.md) (QĐ-7, đề xuất).
+- [Bản nháp phát hành v1.0.0](phat-hanh-v1.0.0.md) (#93).
 - [Chuẩn bị phát hành v0.5.0 và bảng mốc M4](phat-hanh-v0.5.0.md) (W5-09).
 
 ## Tài liệu tuần 4
