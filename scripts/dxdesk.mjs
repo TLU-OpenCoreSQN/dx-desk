@@ -6,6 +6,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { checkSecrets, effectiveEnvironment } from './check-secrets.mjs';
 import { renderGateway } from './render-gateway.mjs';
 import { demoSeedIdentities, prepareAutomation, setupIdentity, setupChannelsAndRoster } from './setup-automation.mjs';
 import { seedMain } from './seed-synthetic.mjs';
@@ -98,6 +99,17 @@ async function syncKeys() {
   ));
 }
 if (action === 'up') {
+  try {
+    const example = parseEnv(await readFile(resolve(root, '.env.example'), 'utf8'));
+    env = effectiveEnvironment(env, example, process.env);
+    const result = checkSecrets(env, example);
+    if (result.deployment === 'public') {
+      throw new Error('Public deployment is blocked: localDemo bootstrap is not public-safe. Passing secret preflight is NOT deploy-ready; public identity/proxy hardening requires team decisions.');
+    }
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
   await validateWorkflowDirectory(resolve(root, 'config/doanh-nghiep/workflows'));
   await prepareAutomation(root, env);
   await prepareWiki(root, env);
