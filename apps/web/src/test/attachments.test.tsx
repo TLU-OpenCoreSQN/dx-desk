@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AttachmentPanel } from '../components/common/AttachmentPanel';
+import { TicketAttachmentSection } from '../components/ticket-detail/TicketAttachmentSection';
 import { CreateTicketPage } from '../modules/desk/pages/CreateTicketPage';
 import { fileError, formatFileSize, MAX_ATTACHMENT_BYTES } from '../lib/attachments';
 import * as api from '../services/api';
@@ -64,6 +65,61 @@ describe('ticket attachments', () => {
     fireEvent.click(await screen.findByRole('button',{name:'Tải tệp lên phiếu này'}));
     await waitFor(() => expect(upload).toHaveBeenCalledWith('ticket', good));
     expect(await screen.findByText('Đã tải lên man-hinh.png.')).toBeInTheDocument();
+  });
+  it('canUpload=false hides upload controls but retains existing downloads', async () => {
+    vi.spyOn(api, 'getAttachments').mockResolvedValue({ data: [{
+      id: 'old', ticket_id: 'ticket', file_name: 'old.txt', content_type: 'text/plain',
+      size_bytes: 5, scan_status: 'clean', created_at: '2026-10-30T00:00:00Z',
+    }] });
+    const download = vi.spyOn(api, 'getAttachmentDownload').mockResolvedValue({ url: '/signed', expires_at: 'later' });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<AttachmentPanel ticketId="ticket" canUpload={false} />);
+    await screen.findByText('old.txt');
+    expect(screen.queryByLabelText(/Bổ sung tệp/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Phiếu đã đóng hoặc đã hủy/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tải xuống old.txt' }));
+    await waitFor(() => expect(click).toHaveBeenCalledOnce());
+    expect(download).toHaveBeenCalledWith('old');
+  });
+  it('rerender from allowed to blocked prevents uploading a selected file', async () => {
+    vi.spyOn(api, 'getAttachments').mockResolvedValue({ data: [] });
+    const upload = vi.spyOn(api, 'uploadAttachment');
+    const { rerender } = render(<AttachmentPanel ticketId="ticket" canUpload />);
+    await screen.findByText('Chưa có tệp đính kèm.');
+    fireEvent.change(screen.getByLabelText(/Bổ sung tệp/), {
+      target: { files: [new File(['x'], 'selected.txt', { type: 'text/plain' })] },
+    });
+    expect(screen.getByRole('button', { name: 'Tải tệp lên phiếu này' })).toBeInTheDocument();
+    rerender(<AttachmentPanel ticketId="ticket" canUpload={false} />);
+    expect(screen.queryByRole('button', { name: 'Tải tệp lên phiếu này' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bỏ tệp đã chọn' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Bổ sung tệp/)).not.toBeInTheDocument();
+    expect(upload).not.toHaveBeenCalled();
+  });
+  it.each(['closed', 'cancelled'])('blocks uploads for ticket status %s', async (status) => {
+    vi.spyOn(api, 'getAttachments').mockResolvedValue({ data: [] });
+    render(<TicketAttachmentSection ticketId="ticket" status={status} />);
+    await screen.findByText('Chưa có tệp đính kèm.');
+    expect(screen.queryByLabelText(/Bổ sung tệp/)).not.toBeInTheDocument();
+  });
+  it.each(['new', 'triaged', 'assigned', 'in_progress', 'waiting_user', 'pending_approval', 'resolved'])('allows uploads for ticket status %s', async (status) => {
+    vi.spyOn(api, 'getAttachments').mockResolvedValue({ data: [] });
+    render(<TicketAttachmentSection ticketId="ticket" status={status} />);
+    await screen.findByText('Chưa có tệp đính kèm.');
+    expect(screen.getByLabelText(/Bổ sung tệp/)).toBeEnabled();
+  });
+  it('displays an HTTP 409 upload conflict without reporting success', async () => {
+    vi.spyOn(api, 'getAttachments').mockResolvedValue({ data: [] });
+    const message = 'Phiếu đã đóng hoặc đã hủy, không thể bổ sung tệp đính kèm.';
+    vi.spyOn(api, 'uploadAttachment').mockRejectedValue(new api.ApiClientError(409, message));
+    render(<AttachmentPanel ticketId="ticket" />);
+    await screen.findByText('Chưa có tệp đính kèm.');
+    fireEvent.change(screen.getByLabelText(/Bổ sung tệp/), {
+      target: { files: [new File(['x'], 'conflict.txt', { type: 'text/plain' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tải tệp lên phiếu này' }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText('Đã tải lên conflict.txt.')).not.toBeInTheDocument();
   });
   it('upload failure retries the existing ticket without creating another ticket', async () => {
     vi.spyOn(auth,'useAuth').mockReturnValue({roles:['Employee']} as ReturnType<typeof auth.useAuth>);

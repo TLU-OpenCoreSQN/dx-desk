@@ -228,7 +228,7 @@ export const TicketDetailPage: React.FC = () => {
             )}
           </section>
 
-          <TicketAttachmentSection ticketId={ticket.id} />
+          <TicketAttachmentSection ticketId={ticket.id} status={ticket.status} />
 
           <TicketTimeline events={events} />
 

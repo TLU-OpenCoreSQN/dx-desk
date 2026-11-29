@@ -27,7 +27,7 @@ const FileIcon: React.FC<{ type: string }> = ({ type }) => {
   );
 };
 
-export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) => {
+export const AttachmentPanel: React.FC<{ ticketId: string; canUpload?: boolean }> = ({ ticketId, canUpload = true }) => {
   const [items, setItems] = useState<Attachment[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -78,7 +78,7 @@ export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) =>
   };
 
   const upload = async () => {
-    if (!file || isUploading) return;
+    if (!canUpload || !file || isUploading) return;
     setIsUploading(true);
     setError(null);
     try {
@@ -177,6 +177,7 @@ export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) =>
           )
         )}
 
+        {canUpload ? (
         <div className="space-y-2">
           <label
             htmlFor="attachment-upload"
@@ -265,6 +266,11 @@ export const AttachmentPanel: React.FC<{ ticketId: string }> = ({ ticketId }) =>
             </div>
           )}
         </div>
+        ) : (
+          <p className="text-sm text-content-muted">
+            Phiếu đã đóng hoặc đã hủy, không thể bổ sung tệp đính kèm. Bạn vẫn có thể tải xuống các tệp an toàn đã có.
+          </p>
+        )}
 
         <p className="sr-only" role="status" aria-live="polite">
           {announcement}

@@ -102,7 +102,7 @@ test('full 9x9 transition matrix: legal edges pass with an authorized role, ever
     for (const to of TICKET_STATUSES) {
       const legal = TRANSITIONS[from].includes(to);
       const result = validateTransition(from, to, {
-        roles: ['Manager'], isRequester: true, resolutionNote: 'Đã xử lý xong, kiểm tra lại hoạt động.',
+        roles: ['Manager'], isRequester: true, note: 'Valid workflow reason', resolutionNote: 'Đã xử lý xong, kiểm tra lại hoạt động.',
       });
       if (legal) {
         // Manager + requester đi được mọi cạnh của đồ thị (pending_approval->new cần Manager).
@@ -185,7 +185,7 @@ test('role enforcement per edge: Employee limited, Agent per contract, Manager =
     ['in_progress', 'waiting_user'], ['in_progress', 'pending_approval'],
     ['waiting_user', 'in_progress'], ['pending_approval', 'assigned'],
     ['resolved', 'in_progress'],
-  ]) assert.equal(validateTransition(from, to, { ...agent, resolutionNote: note.resolutionNote }).ok, true, `Agent ${from}->${to}`);
+  ]) assert.equal(validateTransition(from, to, { ...agent, note: 'Please provide details', resolutionNote: note.resolutionNote }).ok, true, `Agent ${from}->${to}`);
   // Agent KHÔNG được từ chối (pending_approval->new) — chỉ Manager.
   const reject = validateTransition('pending_approval', 'new', agent);
   assert.equal(reject.ok, false);
@@ -196,7 +196,7 @@ test('role enforcement per edge: Employee limited, Agent per contract, Manager =
   for (const key of legalEdges().map(([f, t]) => edgeKey(f, t))) {
     const [from, to] = key.split('->');
     const result = validateTransition(from, to, {
-      roles: ['Manager'], isRequester: true, resolutionNote: 'Kết quả xử lý hoàn tất, đã xác nhận.',
+      roles: ['Manager'], isRequester: true, note: 'Valid workflow reason', resolutionNote: 'Kết quả xử lý hoàn tất, đã xác nhận.',
     });
     assert.equal(result.ok, true, `Manager ${key}`);
   }
@@ -229,6 +229,28 @@ test('requester reopen requires a bounded reason and never grants another employ
   assert.match(workflowExceptionForCode('45007').message, /7 ngày/);
 });
 
+test('#84: required reasons use trimmed 5..2000 bounds after edge and role checks', () => {
+  const edges = legalEdges().filter(([, to]) => to === 'cancelled').flatMap(([from, to]) =>
+    ['Employee', 'Agent', 'Manager'].map(role => [from, to, role]));
+  edges.push(['in_progress', 'waiting_user', 'Agent'], ['in_progress', 'waiting_user', 'Manager'],
+    ['waiting_user', 'in_progress', 'Employee']);
+  for (const [from, to, role] of edges) {
+    for (const note of [undefined, null, '', '   ', ' abcd ', 'x'.repeat(2001)]) {
+      const result = validateTransition(from, to, { roles: [role], isRequester: true, note });
+      assert.equal(result.kind, 'reason_note', `${from}->${to} ${role}`);
+      assert.equal(result.status, 422);
+    }
+    for (const note of [' abcde ', 'x'.repeat(2000)])
+      assert.equal(validateTransition(from, to, { roles: [role], isRequester: true, note }).ok, true);
+  }
+  for (const role of STAFF) for (const isRequester of [true, false])
+    assert.equal(validateTransition('waiting_user', 'in_progress', { roles: ['Employee', role], isRequester }).ok, true);
+  assert.equal(validateTransition('in_progress', 'cancelled', { roles: STAFF, isRequester: true }).kind, 'no_edge');
+  assert.equal(validateTransition('in_progress', 'waiting_user', { roles: ['Employee'], isRequester: true }).kind, 'role');
+  assert.deepEqual(workflowExceptionForCode('45008'), { status: 422,
+    message: 'Cần ghi lý do hoặc nội dung trao đổi từ 5 đến 2000 ký tự.' });
+});
+
 test('transition to resolved requires resolution_note of 5..2000 characters (422 otherwise)', () => {
   const staff = { roles: ['Agent'], isRequester: false };
   for (const bad of [undefined, null, '', '    ', 'abcd', 'x'.repeat(2001)]) {
@@ -241,14 +263,14 @@ test('transition to resolved requires resolution_note of 5..2000 characters (422
     assert.equal(validateTransition('in_progress', 'resolved', { ...staff, resolutionNote: good }).ok, true);
   }
   // Các cạnh khác không cần note.
-  assert.equal(validateTransition('in_progress', 'waiting_user', staff).ok, true);
+  assert.equal(validateTransition('waiting_user', 'in_progress', staff).ok, true);
 });
 
 test('multi-role tokens get the union of edge permissions and unknown roles are ignored', () => {
   const dual = { roles: ['Employee', 'Manager'], isRequester: false };
   assert.equal(validateTransition('pending_approval', 'new', dual).ok, true);
   assert.equal(validateTransition('new', 'triaged', { roles: ['Employee', 'hacker', 'Agent'], isRequester: false }).ok, true);
-  const onlyUnknown = { roles: ['hacker'], isRequester: true };
+  const onlyUnknown = { roles: ['hacker'], isRequester: true, note: 'Valid cancellation reason' };
   assert.equal(validateTransition('new', 'cancelled', onlyUnknown).ok, true); // requester path
   assert.equal(validateTransition('new', 'triaged', onlyUnknown).status, 403);
 });

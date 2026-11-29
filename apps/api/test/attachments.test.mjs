@@ -11,7 +11,7 @@ import { once } from 'node:events';
 import { ValidationPipe } from '@nestjs/common';
 import { parseClamdAddr, parseClamdReply, scanWithClamd } from '../dist/clamd.js';
 import { deleteObject, putObject } from '../dist/seaweedfs.js';
-import { AttachmentsController } from '../dist/controllers.js';
+import { AttachmentsController, workflowExceptionForCode } from '../dist/controllers.js';
 import { MAX_ATTACHMENT_BYTES, UploadAttachment } from '../dist/dto.js';
 
 const PAYLOAD = Buffer.from('DX-DESK attachment payload: 0123456789', 'utf8');
@@ -77,7 +77,7 @@ async function startFakeSeaweed() {
 }
 
 /** Database giả: asUser chạy callback với client giả ghi lại mọi câu query. */
-function fakeDatabase({ ticketVisible = true, failBegin = false, failFinish = false } = {}) {
+function fakeDatabase({ ticketVisible = true, status = 'new', failBegin = false, failFinish = false } = {}) {
   const calls = [];
   let attachment;
   const client = {
@@ -85,7 +85,7 @@ function fakeDatabase({ ticketVisible = true, failBegin = false, failFinish = fa
       calls.push({ sql, params });
       if (sql.includes('FROM public.tickets')) {
         return Promise.resolve(ticketVisible
-          ? { rows: [{ '?column?': 1 }], rowCount: 1 } : { rows: [], rowCount: 0 });
+          ? { rows: [{ status }], rowCount: 1 } : { rows: [], rowCount: 0 });
       }
       if (sql.includes('private.begin_attachment') && failBegin) return Promise.reject(new Error('metadata unavailable'));
       if (sql.includes('private.finish_attachment')) {
@@ -255,6 +255,37 @@ test('controller clean: quét -> PUT SeaweedFS -> 201 kèm hình dạng bản gh
     assert.equal(row.file_name, 'note.txt');
     assert.equal(row.content_type, 'text/plain');
     assert.ok(row.id && row.ticket_id && row.created_at);
+  });
+});
+
+for (const status of ['closed', 'cancelled']) {
+  test(`controller ${status}: rejects before scan, storage or metadata writes`, async () => {
+    await withServices('clean', async ({ clamd, swfs }) => {
+      const db = fakeDatabase({ status });
+      await assert.rejects(new AttachmentsController(db).uploadAttachment(
+        request, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', body('note.txt')),
+      error => error.getStatus() === 409 && error.message === 'Phiếu đã đóng hoặc đã hủy nên không thêm tệp được.');
+      assert.equal(clamd.state.connections, 0);
+      assert.equal(swfs.puts.length, 0);
+      assert.equal(swfs.deletes.length, 0);
+      assert.equal(db.calls.length, 1);
+    });
+  });
+}
+
+test('controller resolved: still scans and stores clean uploads', async () => {
+  await withServices('clean', async ({ clamd, swfs }) => {
+    const row = await new AttachmentsController(fakeDatabase({ status: 'resolved' })).uploadAttachment(
+      request, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', body('note.txt'));
+    assert.equal(row.scan_status, 'clean');
+    assert.equal(clamd.state.connections, 1);
+    assert.equal(swfs.puts.length, 1);
+  });
+});
+
+test('attachment ticket-state SQLSTATE maps to a Vietnamese conflict', () => {
+  assert.deepEqual(workflowExceptionForCode('45009'), {
+    status: 409, message: 'Phiếu đã đóng hoặc đã hủy nên không thêm tệp được.',
   });
 });
 
