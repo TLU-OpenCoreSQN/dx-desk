@@ -18,7 +18,6 @@ import {
   X,
 } from 'lucide-react';
 import { Modal } from '../../components/common/Modal';
-import { ApiClientError } from '../../services/api';
 import { AssistantTurn } from './AssistantTurn';
 import { useAssistantVoice } from './useAssistantVoice';
 import {
@@ -335,7 +334,8 @@ export function AssistantPage() {
     async (turn: Turn, approve: boolean) => {
       const proposal = turn.metadata.proposal;
       if (!proposal || busy || mutating) return;
-      turnRevision.current++;
+      const revision = ++turnRevision.current;
+      const id = selection.current;
       const request = new AbortController();
       stream.current = request;
       setBusy(true);
@@ -356,15 +356,29 @@ export function AssistantPage() {
         }));
       } catch (failure) {
         if (!request.signal.aborted) {
-          const expired = failure instanceof ApiClientError && [404, 409, 410].includes(failure.statusCode);
-          update(turn.id, (item) => ({
-            ...item,
-            metadata: {
-              ...item.metadata,
-              error: (failure as Error).message,
-              proposal: expired ? { ...proposal, expires_at: new Date(0).toISOString() } : proposal,
-            },
-          }));
+          const message = (failure as Error).message;
+          update(turn.id, (item) => ({ ...item, metadata: { ...item.metadata, error: message } }));
+          try {
+            if (!id) return;
+            const detail = await getAssistantSession(id, request.signal);
+            let authoritative = detail.turns.find(item => item.id === turn.id);
+            // A loaded offer can be older than the latest 40 turns. Fetch its page directly.
+            if (!authoritative && turn.ordinal) {
+              const page = await getAssistantSession(id, request.signal, (BigInt(turn.ordinal) + 1n).toString());
+              authoritative = page.turns.find(item => item.id === turn.id);
+            }
+            if (request.signal.aborted || selection.current !== id || turnRevision.current !== revision) return;
+            const refreshed = new Map(detail.turns.map(item => [item.id, item]));
+            if (authoritative) refreshed.set(authoritative.id, authoritative);
+            // The server does not store this request's failure. Keep it while the offer is still undecided.
+            const target = refreshed.get(turn.id);
+            if (target?.metadata.proposal?.status === 'pending') {
+              refreshed.set(turn.id, { ...target, metadata: { ...target.metadata, error: message } });
+            }
+            setTurns(items => items.map(item => refreshed.get(item.id) ?? item));
+          } catch {
+            // A failed reconciliation is not evidence of expiry. Keep the offer retryable.
+          }
         }
       } finally {
         if (stream.current === request) {

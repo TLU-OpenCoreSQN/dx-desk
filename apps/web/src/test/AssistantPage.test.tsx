@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { AssistantPage } from '../modules/desk/AssistantPage';
 import * as api from '../modules/desk/assistantApi';
+import { ApiClientError } from '../services/api';
 
 vi.mock('../modules/desk/assistantApi', () => ({
   streamAssistant: vi.fn(),
@@ -183,6 +184,58 @@ it.each([
     expect(api.decideAssistantProposal).toHaveBeenCalledWith('proposal-1', approve, expect.any(AbortSignal));
   },
 );
+
+it.each([false, true])('#79: reloads an applied proposal after a lost response (older=%s)', async older => {
+  const proposal = { id: 'proposal-retry', label: 'Tạo phiếu', fields: { title: 'VPN' }, status: 'pending' as const,
+    expires_at: new Date(Date.now() + 300000).toISOString() };
+  const turn: api.AssistantTurn = { id: 'offer-turn', ordinal: '1', question: 'Tạo phiếu VPN', answer: 'Đề xuất',
+    status: 'complete', metadata: { steps: [], sources: [], proposal }, created_at: sessions[0].created_at };
+  histories[original] = [turn];
+  mount(original);
+  await screen.findByRole('button', { name: 'Xác nhận' });
+  const applied = { ...turn, metadata: { ...turn.metadata, proposal: { ...proposal, status: 'applied' as const, result: { id: proposal.id, ticket_id: created } } } };
+  vi.mocked(api.decideAssistantProposal).mockRejectedValueOnce(new Error('Lost response'));
+  if (older) {
+    vi.mocked(api.getAssistantSession).mockResolvedValueOnce({ session: sessions[0], turns: [], has_more: true })
+      .mockResolvedValueOnce({ session: sessions[0], turns: [applied], has_more: false });
+  } else histories[original] = [applied];
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+  expect(await screen.findByRole('link', { name: 'Xem phiếu vừa tạo' })).toHaveAttribute('href', '/tickets/' + created);
+  if (older) expect(api.getAssistantSession).toHaveBeenLastCalledWith(original, expect.any(AbortSignal), '2');
+});
+
+it('#79: keeps the error visible when the reloaded offer is still pending, until a retry succeeds', async () => {
+  const proposal = { id: 'proposal', label: 'Tạo phiếu', fields: {}, status: 'pending' as const,
+    expires_at: new Date(Date.now() + 300000).toISOString() };
+  histories[original] = [{ id: 'offer', question: 'VPN', answer: 'Đề xuất', status: 'complete',
+    created_at: sessions[0].created_at, metadata: { steps: [], sources: [], proposal } }];
+  mount(original);
+  await screen.findByRole('button', { name: 'Xác nhận' });
+  vi.mocked(api.decideAssistantProposal).mockRejectedValueOnce(new ApiClientError(503, 'Dịch vụ tạm gián đoạn'))
+    .mockResolvedValueOnce({ status: 'applied', result: { id: proposal.id, ticket_id: created } });
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+  await waitFor(() => expect(api.getAssistantSession).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeEnabled());
+  expect(screen.getByText('Dịch vụ tạm gián đoạn')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+  expect(await screen.findByRole('link', { name: 'Xem phiếu vừa tạo' })).toBeInTheDocument();
+  expect(screen.queryByText('Dịch vụ tạm gián đoạn')).not.toBeInTheDocument();
+});
+
+it('#79: a 409 and failed reload keep the offer retryable', async () => {
+  histories[original] = [{ id: 'offer', question: 'VPN', answer: 'Đề xuất', status: 'complete',
+    created_at: sessions[0].created_at, metadata: { steps: [], sources: [], proposal: {
+      id: 'proposal', label: 'Tạo phiếu', fields: {}, status: 'pending', expires_at: new Date(Date.now() + 300000).toISOString(),
+    } } }];
+  mount(original);
+  await screen.findByRole('button', { name: 'Xác nhận' });
+  vi.mocked(api.decideAssistantProposal).mockRejectedValueOnce(new ApiClientError(409, 'Conflict'));
+  vi.mocked(api.getAssistantSession).mockRejectedValueOnce(new Error('Offline'));
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+  await waitFor(() => expect(api.getAssistantSession).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeEnabled());
+  expect(screen.queryByText('Đề xuất đã hết hạn.')).not.toBeInTheDocument();
+});
 
 it('aborts the live stream when switching conversations and ignores its late output', async () => {
   let signal: AbortSignal | undefined;
