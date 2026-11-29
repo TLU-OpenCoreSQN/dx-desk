@@ -137,6 +137,12 @@ Giữ `accessTokenLifespan=900` giây. Đề xuất ghi nhận rủi ro: khóa t
 đã cấp vẫn có thể dùng tới khi hết hạn (tối đa 15 phút), vì gateway và PostgREST kiểm chữ ký cục bộ.
 Không giảm khi lượt trợ lý (tối đa 240 giây) chưa làm mới token giữa lượt. Nhóm quyết định cuối cùng.
 
+## Hồi quy trước phát hành (#92)
+
+`node tools/testing/regression.mjs --allow-demo-writes` chạy tuần tự trên stack demo, yêu cầu cây Git sạch.
+Bài `e2e` (#79, #84, #85) cần hồ sơ `full` và biến môi trường `DEMO_USER_PASSWORD`; chạy riêng bằng
+`--only=e2e`. #82 được kiểm ở tầng integration. Chỉ chạy trên stack demo vì các bài ghi dữ liệu.
+
 ## Cấu hình doanh nghiệp và workflow
 
 ```sh

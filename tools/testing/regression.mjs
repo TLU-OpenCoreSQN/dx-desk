@@ -9,10 +9,10 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
-const allowed = ['verify', 'week4-stack', 'week4-browser', 'week5-wiki', 'week5-metabase', 'stack-browser', 'week5-device', 'csv-import-live', 'assistant-conversations', 'week6-assistant', 'requester-reopen', 'assistant-topics'];
+const allowed = ['verify', 'week4-stack', 'week4-browser', 'week5-wiki', 'week5-metabase', 'stack-browser', 'week5-device', 'csv-import-live', 'assistant-conversations', 'week6-assistant', 'requester-reopen', 'assistant-topics', 'e2e'];
 if (args.includes('--help')) {
   console.log('node tools/testing/regression.mjs --allow-demo-writes [--only=verify,week4-stack,...]\n' +
-    'Runs sequentially on the configured demo stack. Requires a clean Git checkout. Creates synthetic records; some checks restart n8n or temporarily change SLA policy.\nChecks: ' + allowed.join(', '));
+    'Runs sequentially on the configured demo stack. Requires a clean Git checkout. Creates synthetic records; some checks restart n8n or temporarily change SLA policy.\ne2e (#79, #84, #85) needs the full profile and DEMO_USER_PASSWORD in the environment.\nChecks: ' + allowed.join(', '));
   process.exit(0);
 }
 if (!args.includes('--allow-demo-writes')) throw new Error('Pass --allow-demo-writes only for a demo stack; read --help first.');
@@ -39,11 +39,17 @@ await writeFile(resolve(directory, 'report.json'), JSON.stringify(report, null, 
 let exitCode = 0;
 for (const id of only) {
   if (git('rev-parse', 'HEAD') !== report.sha || git('status', '--porcelain')) throw new Error('Source changed during acceptance.');
-  const scriptArgs = id === 'verify' ? ['scripts/dxdesk.mjs', 'verify'] : ['tools/testing/' + id + '.mjs'];
+  const scriptArgs = id === 'verify' ? ['scripts/dxdesk.mjs', 'verify']
+    : id === 'e2e' ? ['tools/testing/node_modules/@playwright/test/cli.js', 'test', '--config=tools/testing/playwright.config.mjs']
+      : ['tools/testing/' + id + '.mjs'];
+  // The specs read no .env themselves and refuse non-loopback origins.
+  const childEnv = id !== 'e2e' ? process.env : { ...process.env, E2E_ALLOW_DEMO_WRITES: 'true',
+    E2E_BASE_URL: 'http://localhost:' + env.APISIX_PORT, KEYCLOAK_PUBLIC_URL: env.KEYCLOAK_PUBLIC_URL,
+    KEYCLOAK_REALM: env.KEYCLOAK_REALM, AUTOMATION_ENABLED: env.AUTOMATION_ENABLED, ASSISTANT_ACTION_KEY: env.ASSISTANT_ACTION_KEY };
   const started = Date.now();
   console.log('RUN ' + id);
   const result = await new Promise(done => {
-    const child = spawn(process.execPath, scriptArgs, { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, scriptArgs, { cwd: root, env: childEnv, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '', timedOut = false, spawnError;
     const capture = chunk => { output += chunk; if (output.length > 16 * 1024 * 1024) output = '[Earlier output truncated]\n' + output.slice(-8 * 1024 * 1024); };
     child.stdout.on('data', capture); child.stderr.on('data', capture);
