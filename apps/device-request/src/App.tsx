@@ -8,6 +8,7 @@ import { RequestCard } from './RequestCard';
 import type { CurrentUser, DeviceRequest } from './workflow';
 import { ArrowLeft, LogOut, RefreshCw } from 'lucide-react';
 import { alertClass, buttonClass } from './ui';
+import { ThemeToggle } from './ThemeToggle';
 
 const ROLE_LABELS: Record<string, string> = { Employee: 'Nhân viên', Agent: 'Kỹ thuật viên', Manager: 'Quản lý' };
 
@@ -79,6 +80,7 @@ export function Workspace({ user }: { user: CurrentUser }) {
                 )}
               </span>
             </div>
+            <ThemeToggle />
             <a
               href="/"
               className={buttonClass('secondary')}

@@ -19,9 +19,9 @@ const variantStyles: Record<NonNullable<ButtonProps['variant']>, string> = {
   secondary:
     'border border-[var(--color-edge-strong)] bg-[var(--color-surface)] text-[var(--color-content)] hover:bg-[var(--color-surface-muted)] focus-visible:ring-[var(--color-primary)]',
   success:
-    'border border-[var(--color-status-success)] bg-[var(--color-status-success)] text-white hover:bg-[var(--color-status-success-solid)] focus-visible:ring-[var(--color-status-success)]',
+    'border border-[var(--color-status-success)] bg-[var(--color-status-success)] text-on-status hover:bg-[var(--color-status-success-solid)] focus-visible:ring-[var(--color-status-success)]',
   danger:
-    'border border-[var(--color-status-danger)] bg-[var(--color-status-danger)] text-white hover:bg-[var(--color-status-danger-solid)] focus-visible:ring-[var(--color-status-danger)]',
+    'border border-[var(--color-status-danger)] bg-[var(--color-status-danger)] text-on-status hover:bg-[var(--color-status-danger-solid)] focus-visible:ring-[var(--color-status-danger)]',
   dangerOutline:
     'border border-[var(--color-status-danger-border)] bg-[var(--color-surface)] text-[var(--color-status-danger)] hover:bg-[var(--color-status-danger-bg)] focus-visible:ring-[var(--color-status-danger)]',
   ghost:

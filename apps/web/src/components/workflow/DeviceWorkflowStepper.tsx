@@ -113,7 +113,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
 
             let nodeClass = 'border-2 border-edge bg-surface-muted text-content-subtle';
             if (isCompleted) {
-              nodeClass = 'border-2 border-status-success bg-status-success text-white';
+              nodeClass = 'border-2 border-status-success bg-status-success text-on-status';
             } else if (isCurrent) {
               nodeClass = 'border-2 border-primary bg-primary text-white ring-4 ring-primary-tint';
             }
@@ -183,7 +183,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-danger text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-danger text-on-status">
                 <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <h4 className="text-[0.8125rem] font-semibold">
@@ -214,7 +214,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-success text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-success text-on-status">
                 <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
               </span>
               <h4 className="text-[0.8125rem] font-semibold">

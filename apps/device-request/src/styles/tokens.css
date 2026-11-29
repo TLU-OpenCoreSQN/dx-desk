@@ -164,6 +164,82 @@
   --color-status-neutral-bg: #f1f5f9;
   --color-status-neutral-border: #cbd5e1;
   --color-status-neutral-solid: #64748b;
+
+  /* Chữ/biểu tượng trên nền đặc bg-status-* (màu chữ trạng thái dùng làm nền): ≥ 7:1 trên mọi màu. */
+  --color-on-status: #ffffff;
+}
+
+/* === LAYER 2b: SEMANTIC TOKENS (DARK THEME) === */
+/* Bật bằng lớp .dark trên <html> (public/theme-init.js đặt trước lần vẽ đầu, ThemeToggle đổi khi bấm).
+   Cùng tên token với chế độ sáng nên thành phần không cần biến thể dark:. Tương phản ghi kèm là so với
+   --color-surface tối (#111827). Màu chủ đạo giữ #2563eb để chữ trắng trên nút vẫn 5,2:1; khi làm chữ
+   trên nền tối thì dùng --color-primary-ink (#93c5fd). */
+:root.dark {
+  color-scheme: dark;
+
+  --color-background: #0b0f17;
+  --color-surface: #111827;
+  --color-surface-muted: #172033;   /* đầu bảng, vùng phụ: sáng hơn bề mặt một bậc */
+  --color-surface-hover: #1e293b;
+  --color-surface-card: #111827;
+  --color-surface-sidebar: #111827;
+
+  --color-content: #f1f5f9;         /* 16,2:1 */
+  --color-content-muted: #a3afc0;   /* 8,0:1 */
+  --color-content-subtle: #8794a8;  /* 5,8:1 (5,3:1 trên nền phụ #172033) */
+
+  --color-edge: #243041;
+  --color-edge-subtle: #1e293b;
+  --color-edge-strong: #334155;
+  --color-edge-control: #64748b;    /* viền ô nhập 3,7:1 */
+
+  --color-primary: #2563eb;         /* chữ trắng 5,2:1; viền/vòng 3,4:1 */
+  --color-primary-hover: #1d4ed8;
+  --color-primary-active: #1e40af;
+  --color-primary-tint: rgba(37, 99, 235, 0.18);
+  --color-primary-border: rgba(96, 165, 250, 0.45);
+  --color-primary-text: #93c5fd;    /* 9,8:1 (9,0:1 trên nền phụ) */
+  --color-primary-ink: var(--color-primary-text);
+  --color-ring: #60a5fa;            /* 7,5:1 trên nền ứng dụng */
+
+  --color-state-hover: rgba(148, 163, 184, 0.08);
+  --color-state-selected: rgba(37, 99, 235, 0.18);
+  --color-state-selected-edge: rgba(96, 165, 250, 0.55);
+  --color-state-disabled-bg: #1e293b;
+  --color-state-disabled-text: #64748b;
+
+  --color-status-success: #6ee7b7;
+  --color-status-success-bg: rgba(5, 150, 105, 0.16);
+  --color-status-success-border: rgba(52, 211, 153, 0.40);
+  --color-status-success-solid: #34d399;
+
+  --color-status-warning: #fcd34d;
+  --color-status-warning-bg: rgba(217, 119, 6, 0.16);
+  --color-status-warning-border: rgba(251, 191, 36, 0.40);
+  --color-status-warning-solid: #fbbf24;
+
+  --color-status-danger: #fca5a5;
+  --color-status-danger-bg: rgba(220, 38, 38, 0.16);
+  --color-status-danger-border: rgba(248, 113, 113, 0.45);
+  --color-status-danger-solid: #f87171;
+
+  --color-status-info: #93c5fd;
+  --color-status-info-bg: rgba(37, 99, 235, 0.16);
+  --color-status-info-border: rgba(96, 165, 250, 0.40);
+  --color-status-info-solid: #60a5fa;
+
+  --color-status-pending: #c4b5fd;
+  --color-status-pending-bg: rgba(124, 58, 237, 0.16);
+  --color-status-pending-border: rgba(167, 139, 250, 0.40);
+  --color-status-pending-solid: #a78bfa;
+
+  --color-status-neutral: #cbd5e1;
+  --color-status-neutral-bg: rgba(51, 65, 85, 0.45);
+  --color-status-neutral-border: rgba(100, 116, 139, 0.50);
+  --color-status-neutral-solid: #94a3b8;
+
+  /* Màu trạng thái ở chế độ tối là màu sáng: chữ trên nền đặc phải là màu đậm. */
+  --color-on-status: #0b0f17;
 }
 
 /* === LAYER 3: COMPONENT TOKENS === */

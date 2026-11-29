@@ -103,7 +103,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             isCompact ? 'justify-center px-2' : ''
           } ${
             isActive
-              ? 'border-primary bg-state-selected text-primary font-semibold'
+              ? 'border-primary bg-state-selected text-primary-ink font-semibold'
               : 'border-transparent text-content-muted hover:bg-state-hover hover:text-content'
           }`
         }

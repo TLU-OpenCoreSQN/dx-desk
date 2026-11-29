@@ -9,6 +9,7 @@ import { useModules } from '../../modules/ModuleContext';
 import { breadcrumbsFor } from '../../modules/registry';
 import { RoleBadge } from '../common/Badge';
 import { Button } from '../common/Button';
+import { ThemeToggle } from '../common/ThemeToggle';
 import { getHealth } from '../../services/api';
 import { HealthResponse } from '../../types/api';
 
@@ -75,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
               DX
             </div>
             <div className="hidden sm:flex flex-col">
-              <span className="text-base font-semibold tracking-tight text-content leading-tight group-hover:text-primary transition-colors">
+              <span className="text-base font-semibold tracking-tight text-content leading-tight group-hover:text-primary-ink transition-colors">
                 DX-Desk
               </span>
               <span className="text-xs text-content-muted hidden lg:block leading-none">
@@ -101,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
                   ) : (
                     <Link
                       to={crumb.to}
-                      className="hover:text-primary hover:bg-surface-muted px-1.5 py-0.5 rounded-sm transition-colors truncate"
+                      className="hover:text-primary-ink hover:bg-surface-muted px-1.5 py-0.5 rounded-sm transition-colors truncate"
                     >
                       {crumb.label}
                     </Link>
@@ -146,6 +147,9 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
               )}
             </span>
           </div>
+
+          {/* Có cả khi chưa đăng nhập: trang chủ công khai và danh mục dữ liệu cũng theo chế độ tối. */}
+          <ThemeToggle />
 
           {/* User authentication info */}
           {isAuthenticated ? (

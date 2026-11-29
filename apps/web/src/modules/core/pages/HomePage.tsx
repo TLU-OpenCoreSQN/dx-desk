@@ -62,8 +62,8 @@ function ShortcutGrid({ items }: { items: { to: string; icon: LucideIcon; shortc
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-content group-hover:text-primary">{shortcut.title}</h3>
-                <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-content-subtle group-hover:text-primary" />
+                <h3 className="text-sm font-semibold text-content group-hover:text-primary-ink">{shortcut.title}</h3>
+                <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-content-subtle group-hover:text-primary-ink" />
               </div>
               <p className="mt-1 text-[0.8125rem] leading-relaxed text-content-muted">{shortcut.text}</p>
             </div>

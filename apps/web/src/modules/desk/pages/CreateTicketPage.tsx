@@ -413,7 +413,7 @@ export const CreateTicketPage: React.FC = () => {
       {/* Luôn về danh sách phiếu: trang có thể được mở trực tiếp, không có lịch sử để quay lại. */}
       <Link
         to="/tickets"
-        className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-1 text-[0.8125rem] font-medium text-content-muted transition-colors duration-150 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
+        className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-1 text-[0.8125rem] font-medium text-content-muted transition-colors duration-150 hover:text-primary-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Về danh sách phiếu

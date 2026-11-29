@@ -172,11 +172,11 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
 
             let nodeClass = 'border-2 border-edge bg-surface-muted text-content-muted';
             if (isCompleted) {
-              nodeClass = 'border-2 border-status-success bg-status-success text-white';
+              nodeClass = 'border-2 border-status-success bg-status-success text-on-status';
             } else if (isBranchPoint) {
               nodeClass = isBranchWaiting
-                ? 'border-2 border-status-warning bg-status-warning text-white ring-4 ring-status-warning-bg'
-                : 'border-2 border-status-pending bg-status-pending text-white ring-4 ring-status-pending-bg';
+                ? 'border-2 border-status-warning bg-status-warning text-on-status ring-4 ring-status-warning-bg'
+                : 'border-2 border-status-pending bg-status-pending text-on-status ring-4 ring-status-pending-bg';
             } else if (isCurrent) {
               nodeClass = 'border-2 border-primary bg-primary text-white ring-4 ring-primary-tint';
             }

@@ -236,7 +236,7 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
                       <CardHeading className="mt-1.5 text-[0.8125rem] font-semibold leading-snug text-content">
                         <Link
                           to={ticketHref(ticket)}
-                          className="line-clamp-2 rounded-sm hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          className="line-clamp-2 rounded-sm hover:text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                         >
                           {ticket.title}
                         </Link>

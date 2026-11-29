@@ -142,7 +142,7 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
         className={`rounded-lg border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
       >
         <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-white">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-on-status">
             <Pause className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
           <h2 className="text-[0.8125rem] font-semibold">Đang chờ bạn phản hồi</h2>
@@ -164,7 +164,7 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-on-status">
               <Pause className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <h2 className="text-[0.8125rem] font-semibold">
@@ -199,7 +199,7 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
           className={`rounded-lg border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
         >
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-on-status">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <h2 className="text-[0.8125rem] font-semibold">Phiếu đang chậm hơn dự kiến</h2>
@@ -220,7 +220,7 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-danger text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-danger text-on-status">
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <h2 className="text-[0.8125rem] font-semibold">

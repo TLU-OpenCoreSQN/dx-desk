@@ -476,7 +476,7 @@ function QueueRow({ row, approvals, selected, canClaim, busy, disabled, onPrevie
       <td className={`${cellClass()} order-2 @3xl:order-none`}><TicketCode id={ticket.id} /></td>
       <td className={`${cellClass({ span: true })} order-1 @3xl:order-none`}>
         <button type="button" aria-expanded={selected} aria-controls="queue-preview" onClick={event => onPreview(ticket, event.currentTarget)}
-          className="block max-w-full rounded-sm text-left text-sm font-semibold text-content hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          className="block max-w-full rounded-sm text-left text-sm font-semibold text-content hover:text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <span className="break-words">{ticket.title}</span>
         </button>
         <p className="mt-0.5 truncate text-xs text-content-muted">{ticket.requester_name || 'Người yêu cầu chưa có tên'}</p>

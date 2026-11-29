@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
 // SPDX-License-Identifier: Apache-2.0
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CurrentUser, DeviceRequest } from '../workflow';
 
@@ -187,7 +187,16 @@ describe('IT', () => {
     expect(identity).toHaveTextContent('Nhân viên');
     expect(identity).toHaveTextContent('đơn vị phong-hanh-chinh');
 
-    expect(screen.queryByRole('button', { name: 'Chuyển chế độ giao diện sáng/tối' })).not.toBeInTheDocument();
+    // Chế độ tối dùng chung khóa lưu với DX-Desk (cùng origin); không có bộ tùy biến màu.
+    const themeToggle = screen.getByRole('button', { name: 'Chế độ tối' });
+    expect(themeToggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(themeToggle);
+    expect(themeToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveClass('dark');
+    expect(JSON.parse(localStorage.getItem('dx-desk-theme') ?? '{}')).toEqual({ mode: 'dark' });
+    fireEvent.click(themeToggle);
+    expect(document.documentElement).not.toHaveClass('dark');
+    localStorage.removeItem('dx-desk-theme');
 
     const backLink = screen.getByRole('link', { name: 'Về DX-Desk' });
     expect(backLink).toBeInTheDocument();

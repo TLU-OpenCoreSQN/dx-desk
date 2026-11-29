@@ -3,6 +3,9 @@
 
 /** @type {import('tailwindcss').Config} */
 export default {
+  // Chế độ tối do lớp .dark trên <html> quyết định (người dùng chọn, mặc định theo hệ điều hành),
+  // không phải media query: biến thể dark: phải khớp với token :root.dark trong tokens.css.
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -36,7 +39,11 @@ export default {
           tint: 'var(--color-primary-tint)',
           border: 'var(--color-primary-border)',
           text: 'var(--color-primary-text)',
+          // Màu chủ đạo khi làm CHỮ/biểu tượng trên nền thường: sáng = primary, tối = xanh nhạt đủ tương phản.
+          ink: 'var(--color-primary-ink)',
         },
+        // Chữ/biểu tượng đặt trên nền đặc bg-status-* (chấm bước, nút xác nhận): trắng ở sáng, đậm ở tối.
+        'on-status': 'var(--color-on-status)',
         state: {
           hover: 'var(--color-state-hover)',
           selected: 'var(--color-state-selected)',

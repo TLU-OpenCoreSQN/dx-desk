@@ -280,7 +280,7 @@ export const TicketListPage: React.FC = () => {
               <td className={`${cellClass({ span: true })} order-1 @3xl:order-none`}>
                 <Link
                   to={`/tickets/${encodeURIComponent(ticket.id)}`}
-                  className="block max-w-full rounded-sm text-sm font-semibold text-content hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="block max-w-full rounded-sm text-sm font-semibold text-content hover:text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <span className="line-clamp-2 break-words">{ticket.title}</span>
                 </Link>
