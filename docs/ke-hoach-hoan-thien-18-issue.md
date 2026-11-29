@@ -16,10 +16,11 @@ Cập nhật ngày 29/11/2026, sau khi [PR #101](https://github.com/TLU-OpenCore
 | Nhánh giao diện | `origin/feature/enterprise-ui-lockdown`, commit `4c81fdc` |
 | Issue | Trong 18 issue: 10 đã đóng, **8 còn mở**: #79, #82, #83, #84, #85, #90, #92, #93 |
 
-**Cách đọc.** Nhận định về mã dựa trên việc đọc code. Khi lập và cập nhật kế hoạch này **chưa chạy bộ test nào** và chưa tái hiện lỗi trên stack thật. Riêng `npm audit --omit=dev --audit-level=high` đã chạy ngày 29/11 trên `fafadd0`. Đoạn mã trong tài liệu là **mã đề xuất, chưa chạy thật**. Số ngày công là ước lượng.
+**Cách đọc.** [Mục 0](#0-trạng-thái-thực-hiện) là trạng thái mới nhất. Các mục 1–9 là kế hoạch lập **trước khi triển khai**: phần "hiện trạng", "nguyên nhân" và đoạn mã mẫu mô tả mã tại `496a1a4`, không phải mã bây giờ. Chỗ nào khác với mục 0 thì lấy mục 0. Số ngày công là ước lượng ban đầu.
 
 ## Mục lục
 
+0. [Trạng thái thực hiện](#0-trạng-thái-thực-hiện)
 1. [Tổng quan](#1-tổng-quan)
 2. [Lộ trình và thứ tự phụ thuộc](#2-lộ-trình-và-thứ-tự-phụ-thuộc)
 3. [Quy ước chung](#3-quy-ước-chung)
@@ -30,6 +31,64 @@ Cập nhật ngày 29/11/2026, sau khi [PR #101](https://github.com/TLU-OpenCore
 8. [Ma trận kiểm thử](#8-ma-trận-kiểm-thử)
 9. [Rủi ro và quyết định cần chốt](#9-rủi-ro-và-quyết-định-cần-chốt)
 10. [Checklist tổng](#10-checklist-tổng)
+
+---
+
+## 0. Trạng thái thực hiện
+
+Cập nhật cuối ngày 29/11/2026. Mã ở `develop-quyennnv`, commit `5856c53` (trước commit cập nhật tài liệu này).
+**Đã commit trên máy, chưa push, chưa có PR, chưa có CI trên GitHub, chưa nghiệm thu trên stack thật** (máy chưa có Docker).
+Vì vậy **chưa issue nào trong 8 issue còn mở đủ điều kiện đóng**.
+
+### 0.1. Theo issue
+
+| Issue | Trạng thái | Đã làm | Còn lại |
+|---|---|---|---|
+| #79 | Xong ở local | Xác nhận lại trả kết quả cũ; web đồng bộ trạng thái; sửa lỗi mất thông báo khi đề xuất vẫn chờ | E2E trên stack, PR, review |
+| #82 | Xong ở local | GET không khóa, không ghi | Index 032 (không bắt buộc) chưa làm vì chưa kiểm `EXPLAIN`; PR, review |
+| #84 | Xong ở local | API, migration 031, test, tài liệu; sửa mã mong đợi trong spec E2E (400 cho rỗng, 422 cho thiếu hoặc ngắn) | E2E và n8n trên stack, PR, review |
+| #85 | Xong ở local | API, migration 030, web, test | E2E trên stack, PR, review. Sau 409 web chưa tự tải lại phiếu |
+| #90 | Phần lớn đã làm, **chưa nghiệm thu trên hạ tầng thật** | Chặn secret mẫu; header gateway; `/rest` bỏ `details`/`hint`; tạo realm công khai; mẫu proxy HTTPS; kiểm cổng và ảnh tự động | Chạy APISIX và Keycloak thật; quét cổng từ máy ngoài; chuyển CSP sang chặn; `up` vẫn từ chối `public`; nhóm chốt token và rủi ro `/rest` |
+| #83 | Làm ở local, **làm riêng với nhánh của Enrique** | Token, bỏ trang trí, `DESIGN.md`, công cụ rà, sửa lỗi tương phản và cuộn ngang | Duyệt thiết kế; kiểm bàn phím; chụp lại ảnh hướng dẫn; browser trên stack; giải quyết xung đột (xem 0.3) |
+| #92 | **Chưa chạy** | Thêm bài `e2e` vào `regression.mjs` | Toàn bộ hồi quy trên SHA phát hành và cài máy sạch |
+| #93 | **Chưa phát hành** | [Bản nháp](phat-hanh-v1.0.0.md) | Version, CHANGELOG, tag, Release, milestone, theo quyết định của đội |
+
+Ngoài 8 issue trên:
+
+- **Công cụ đánh giá W6** đã chuyển từ Ollama sang API tương thích OpenAI; ca test fail trước đây đã hết. Chưa chạy với API thật.
+- **Hậu kiểm #81:** vòng hỏi lại giờ dừng khi gặp 401 hoặc 404 (test fail trước khi sửa, đạt sau khi sửa).
+- **Hậu kiểm #80, #88:** thêm ca hai lượt dài tối đa (ngữ cảnh không quá khoảng 60.000 ký tự) và ca giải quyết lần hai. Cả hai đạt, không cần sửa mã.
+
+### 0.2. Kết quả kiểm trên `5856c53`
+
+| Bài | Kết quả |
+|---|---|
+| Unit API / web / thiết bị / trợ lý | 86/86, 272/272, 30/30, 35/35 |
+| `node --test tests/*.test.mjs` | 166/166 |
+| Integration (PostgreSQL 17 và PostgREST thật; ClamAV, SeaweedFS giả lập) | 49/49 |
+| Migration runner | 6/6 |
+| Trình duyệt với dữ liệu giả | 15/15 |
+| `ui-audit` (dữ liệu giả) | 158 lượt: 0 lỗi tương phản chữ, 0 cuộn ngang trang, 0 nút không tên, 0 lỗi trang |
+| Build web và thiết bị, `npm run check`, `config validate` | Đạt |
+| REUSE | 396/396 file |
+| `npm audit` mức high (api, web, device-request, tools/testing) | 0 lỗ hổng |
+| E2E Playwright | **Chỉ liệt kê được 3 ca, chưa chạy** |
+| `gateway-test`, `check-apisix.sh`, mọi script nghiệm thu stack | **Chưa chạy** (cần Docker) |
+
+**Rủi ro lớn nhất khi push:** cấu hình `global_rules` của APISIX và các spec E2E chưa từng chạy trên dịch vụ thật. Nếu CI đỏ, xem hai chỗ này trước.
+
+### 0.3. Việc cần người, hạ tầng hoặc quyết định
+
+| # | Việc | Ai | Vì sao chưa làm được |
+|---|---|---|---|
+| 1 | Báo `Enrique-Nguyen` và chốt bản giao diện nào được giữ | Cả đội | Gộp thử với `origin/feature/enterprise-ui-lockdown` (`4c81fdc`) giờ cho **47 file xung đột** (riêng `main` với nhánh đó là 4). Theo lựa chọn ngày 29/11, #83 được làm trên nhánh hiện tại, không lấy mã của Enrique |
+| 2 | Cài WSL2 và Docker Desktop (mục [7.4](#74-cài-docker-cho-tầng-3)), hoặc push để CI chạy | `itsthquyen` | Cần quyền quản trị; push chưa được yêu cầu |
+| 3 | Push, mở PR, review, CI | `itsthquyen` | Việc công khai |
+| 4 | Duyệt `DESIGN.md`; kiểm bàn phím và trình đọc màn hình; chụp lại ảnh trong `huong-dan-su-dung.md` trên stack thật | Nhóm | Cần người duyệt và stack |
+| 5 | Chốt: token 900 giây; chấp nhận thông báo lỗi `/rest`; bản Internet có thuộc v1.0.0 | Cả đội | Quyết định của nhóm |
+| 6 | Walkthrough tài liệu (#91) và thử giọng thật (#97) | Người không viết tài liệu, thiết bị thật | Không tự động được |
+| 7 | Cài máy sạch độc lập (#92) | Thành viên khác, máy khác | Gate yêu cầu người và máy khác |
+| 8 | Gắn thẻ và phát hành (#93) | Cả đội đồng ý | Công khai, khó hoàn tác |
 
 ---
 
@@ -734,15 +793,17 @@ Lịch sử nhánh có commit khóa giao diện sáng và commit khôi phục ch
 
 #### Tiêu chí xong (đối chiếu issue)
 
-- [ ] Có tài liệu hướng thiết kế (token, kiểu chữ, quy tắc màu và bo góc) được nhóm duyệt.
-- [ ] Không còn gradient, kính mờ hay icon trang trí không mang thông tin; **bo góc và đổ bóng theo token**.
-- [ ] Màu đi qua token trong theme Tailwind, không còn `[var(--...)]` rải rác trong component.
-- [ ] Đạt WCAG 2.1 AA ở cả hai chế độ; giữ nguyên điều hướng bằng bàn phím.
-- [ ] `npm test --prefix apps/web`, `stack-browser.mjs`, `week4-browser.mjs` xanh, đã cập nhật theo giao diện mới. Chạy thêm test và build của `device-request`, và `browser-smoke.mjs`.
-- [ ] Mã gộp vào `main` qua pull request được duyệt, CI xanh.
-- [ ] File mới có header SPDX hoặc khai báo trong `REUSE.toml`; ảnh mới được khai báo.
-- [ ] **README**, `docs/` và **CHANGELOG** được cập nhật nếu có ảnh chụp hoặc hướng dẫn giao diện; ảnh trong `huong-dan-su-dung.md` được chụp lại.
-- [ ] Có ảnh trước và sau của từng trang.
+- [ ] Có tài liệu hướng thiết kế (token, kiểu chữ, quy tắc màu và bo góc) được nhóm duyệt. *Đã viết [DESIGN.md](../DESIGN.md), chờ duyệt.*
+- [x] Không còn gradient, kính mờ hay icon trang trí không mang thông tin; bo góc và đổ bóng theo token. *`npm run check` chặn tái phát.*
+- [x] Màu đi qua token trong theme Tailwind, không còn `[var(--color-...)]` trong component.
+- [ ] Đạt WCAG 2.1 AA ở cả hai chế độ; giữ nguyên điều hướng bằng bàn phím. *Mới đo tự động tương phản chữ (dữ liệu giả, 10 preset trên 4 trang). Chưa kiểm viền, icon, hover, focus, bàn phím, trình đọc màn hình.*
+- [ ] Test và browser xanh. *Web 272/272, thiết bị 30/30, `browser-smoke` 15/15. `stack-browser`, `week4-browser` chưa chạy.*
+- [ ] Gộp vào `main` qua pull request được duyệt, CI xanh.
+- [x] File mới có header SPDX (REUSE 396/396). Ảnh chụp để trong `.local/`, không commit.
+- [ ] README, `docs/`, CHANGELOG được cập nhật. *README và CHANGELOG đã cập nhật; ảnh trong `huong-dan-su-dung.md` chưa chụp lại.*
+- [ ] Có ảnh trước và sau của từng trang. *Có ở `.local/reports/ui-before` và `ui-after`, chỉ trên máy này; ảnh "trước" không có ứng dụng thiết bị và cỡ ngang 812×375.*
+
+Khác với kế hoạch: không chia PR UI-1 đến UI-6 (hiện là một commit chính và một commit sửa), chưa gộp phần lọc phiếu phía máy chủ.
 
 ### #90 — Siết cấu hình trước v1.0.0
 
@@ -826,18 +887,18 @@ Hai file realm đặt `accessTokenLifespan=900` (15 phút). Không thấy khai b
 
 Mỗi dòng ghi một trong ba kết quả vào PR hoặc tài liệu: **đạt / đã sửa / chấp nhận rủi ro kèm lý do**.
 
-| # | Mục | Bằng chứng cần có | Kết quả |
+| # | Mục | Bằng chứng cần có | Kết quả 29/11 |
 |---|---|---|---|
-| 1 | Không dùng secret mặc định trên bản Internet; `up` từ chối hồ sơ công khai còn secret mặc định | Test `check-secrets` và log `up` bị từ chối | |
-| 2 | Chỉ APISIX và HTTPS mở ra ngoài; PostgreSQL, PostgREST, n8n, SeaweedFS, ClamAV, Keycloak admin không phơi trực tiếp | Danh sách `ports`, kết quả quét từ máy ngoài | |
-| 3 | Giới hạn tần suất cho `/api`, `/rest`, `/webhook` | `gateway-test` nhận 429 | |
-| 4 | Header CSP, HSTS, `X-Content-Type-Options`, `frame-ancestors` | Header trả về qua HTTPS, không còn vi phạm CSP | |
-| 5 | Tắt tự đăng ký, có chính sách mật khẩu, thời hạn token hợp lý | Xuất cấu hình realm, quyết định về token | |
-| 6 | Tài khoản demo tách khỏi tài khoản thật | Danh sách user bản công khai | |
-| 7 | Mọi ảnh Docker ghim phiên bản, không `latest` | Kết quả tìm kiếm, CI | |
-| 8 | `npm audit` mức high sạch cho `api`, `web`, `device-request`, `assistant` | Log trên SHA phát hành; ghi rõ `assistant` không có `package.json` | |
-| 9 | Lỗi trả client không lộ thông báo PostgreSQL hay SQL | Test gồm cả mã 45006–45009 | |
-| 10 | ADR 0011 và tài liệu ghi rõ dữ liệu phiếu gửi ra API bên thứ ba | Link tới đoạn tài liệu | |
+| 1 | Không dùng secret mặc định trên bản Internet; `up` từ chối hồ sơ công khai còn secret mặc định | Test `check-secrets` và log `up` bị từ chối | **Đã sửa** (local, 43 test, Docker giả). `up` hiện từ chối mọi trường hợp `public` |
+| 2 | Chỉ APISIX và HTTPS mở ra ngoài; PostgreSQL, PostgREST, n8n, SeaweedFS, ClamAV, Keycloak admin không phơi trực tiếp | Danh sách `ports`, kết quả quét từ máy ngoài | **Một phần:** mọi cổng Compose gắn loopback (kiểm tự động); mẫu proxy chặn `/admin`. Chưa quét từ máy ngoài |
+| 3 | Giới hạn tần suất cho `/api`, `/rest`, `/webhook` | `gateway-test` nhận 429 | **Có sẵn**, chưa chạy lại (cần Docker). `real-ip` sau proxy chưa cấu hình |
+| 4 | Header CSP, HSTS, `X-Content-Type-Options`, `frame-ancestors` | Header trả về qua HTTPS, không còn vi phạm CSP | **Đã viết, chưa chạy trên APISIX thật.** CSP còn report-only; HSTS chỉ ở mẫu proxy |
+| 5 | Tắt tự đăng ký, có chính sách mật khẩu, thời hạn token hợp lý | Xuất cấu hình realm, quyết định về token | **Đã viết** công cụ tạo realm công khai (có test), chưa nhập vào Keycloak thật. Giữ token 900 giây: **chờ nhóm** |
+| 6 | Tài khoản demo tách khỏi tài khoản thật | Danh sách user bản công khai | Realm công khai không có user nào. Chưa có bản công khai để đối chiếu |
+| 7 | Mọi ảnh Docker ghim phiên bản, không `latest` | Kết quả tìm kiếm, CI | **Đạt** ở local (`npm run check`) |
+| 8 | `npm audit` mức high sạch cho `api`, `web`, `device-request`, `assistant` | Log trên SHA phát hành; ghi rõ `assistant` không có `package.json` | **Đạt trên `5856c53`** (thêm `tools/testing`); `assistant` không có `package.json`. Chạy lại trên SHA phát hành |
+| 9 | Lỗi trả client không lộ thông báo PostgreSQL hay SQL | Test gồm cả mã 45006–45009 | `/api` **đạt** (integration). `/rest` đã bỏ `details`/`hint`; `message` gốc vẫn nêu tên cột, bảng: **đề xuất chấp nhận rủi ro, chờ nhóm** |
+| 10 | ADR 0011 và tài liệu ghi rõ dữ liệu phiếu gửi ra API bên thứ ba | Link tới đoạn tài liệu | **Đã sửa**: [ADR 0011](adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md) |
 
 **Tiêu chí xong:**
 
@@ -1434,6 +1495,26 @@ Ký hiệu: ● bắt buộc, ○ nên có, — không áp dụng.
 ---
 
 ## 10. Checklist tổng
+
+Dấu `[x]` ở danh sách này nghĩa là **xong ở local**, chưa phải đã gộp hay đã đóng issue.
+
+- [x] #85, #84, #82, #79: mã, test, tài liệu
+- [ ] #85, #84, #82, #79: E2E trên stack, PR, review, CI
+- [x] #90: secret, header gateway, lỗi `/rest`, realm công khai, mẫu proxy, kiểm cổng và ảnh, audit, ADR 0011
+- [ ] #90: nghiệm thu trên APISIX, Keycloak, máy chủ thật; các quyết định của nhóm
+- [x] #83: token, bỏ trang trí, `DESIGN.md`, đo tương phản chữ tự động
+- [ ] #83: duyệt thiết kế, bàn phím, ảnh hướng dẫn, browser trên stack, xử lý nhánh của Enrique
+- [x] Hậu kiểm phần local của #78, #80, #81, #88, #98 (migration), #99 (bố cục 812×375), #102 (`backup.test`)
+- [ ] Hậu kiểm trên stack: #78, #81, #88, #98, #99, #100, #102
+- [ ] Walkthrough #91 và thử giọng thật #97
+- [x] Công cụ đánh giá W6 chuyển sang API tương thích OpenAI
+- [ ] #92: hồi quy trên SHA phát hành, máy sạch, biên bản
+- [x] #93: bản nháp tài liệu phát hành
+- [ ] #93: version, CHANGELOG, tag, Release, đóng milestone
+
+### Nhật ký trong ngày
+
+Phần dưới giữ nguyên làm lịch sử; số liệu và trạng thái trong đó là tại thời điểm ghi. Trạng thái mới nhất ở [mục 0](#0-trạng-thái-thực-hiện).
 
 ### Đợt 0 — Môi trường và baseline
 
