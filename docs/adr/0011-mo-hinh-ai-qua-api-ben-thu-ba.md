@@ -56,5 +56,6 @@ Mô hình phải tải tay; khi chưa tải, trợ lý chỉ báo "Trợ lý ch�
   Google AI Studio hoặc chọn model có hạn mức phù hợp.
 - **Gemini 3 bắt buộc thought signature**: tool call trả về có `extra_content.google.thought_signature`
   và phải gửi lại nguyên vẹn ở lượt sau, nếu không API trả 400; `llm.mjs`/`chat.mjs` giữ trường này.
-- **Việc tiếp:** `tools/testing/week6-evaluate.mjs` vẫn gọi trực tiếp API Ollama (`/api/tags`,
-  `/api/chat`) để đánh giá chất lượng; cần chuyển sang API mới trước khi chạy lại đánh giá W6.
+- **Công cụ đánh giá W6** (`tools/testing/week6-evaluate.mjs`) đã chuyển sang API tương thích OpenAI
+  (`/models`, `/chat/completions`). Nhà cung cấp không công bố digest trọng số nên báo cáo chỉ ghi tên
+  model và không loại trừ được việc model đổi ngầm. Chưa chạy lại đánh giá với API thật.

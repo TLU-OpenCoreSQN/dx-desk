@@ -15,6 +15,7 @@
 - #82: GET hội thoại không lấy khóa ghi hoặc cập nhật lượt hết lease; chỉ hiển thị interrupted, giữ khóa cho các đường ghi.
 - #79: xác nhận lại đề xuất hội thoại đã áp dụng trả kết quả cũ kể cả quá hạn, không tạo thêm phiếu/outbox; hủy trả 409. Web đồng bộ trạng thái sau lỗi xác nhận, kể cả lượt cũ ngoài trang đầu, và giữ đề xuất nếu tải lại thất bại.
 - #85: ẩn và chặn thao tác tải tệp mới khi phiếu `closed`/`cancelled`, giữ upload cho `resolved` và tải xuống tệp cũ theo quyền/trạng thái quét. Hiển thị lỗi HTTP 409 khi phiếu đã khép lại; upload đã đặt chỗ metadata thành công trước khi đóng/hủy vẫn có thể hoàn tất sau đó.
+- Công cụ đánh giá W6 chuyển từ Ollama sang API tương thích OpenAI (ADR 0011): tùy chọn `--ai-base-url` thay `--ollama`, khóa chỉ đọc từ `AI_API_KEY`.
 - #102: backup chỉ báo hoàn tất sau khi writer phục hồi và APISIX nạp lại upstream; tránh API trả 502 do gateway giữ IP cũ. Lỗi phục hồi được ghi riêng, giữ archive đã hoàn chỉnh và trả mã lỗi thay vì báo OK sớm.
 - #100: `up` dừng n8n trước import/publish để nạp lại workflow đã kích hoạt; `n8n-reload`/nghiệm thu restart không chạy lặp dependency. Nghiệm thu OTP làm mới token admin, ghi trạng thái dọn tài khoản thử và báo mã HTTP khi upstream không trả JSON.
 - #99: tab hàng đợi có số đếm không còn kéo rộng trang trên điện thoại; giữ vùng cuộn tab riêng và tên truy cập cho trình đọc màn hình, kiểm sau khi số đếm tải xong.

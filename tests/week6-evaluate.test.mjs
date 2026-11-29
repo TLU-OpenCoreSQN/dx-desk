@@ -9,26 +9,26 @@ import { parseArgs, sanitize, parseNdjson, collectChat, triageRequest, classifyR
   percentile, answerHash, reviewTemplate, scoreReviews, loadFixtures, preflight, runEvaluation } from '../tools/testing/week6-evaluate.mjs';
 
 const fixtures = await loadFixtures();
-const env = { WEEK6_EMPLOYEE_TOKEN: 'employee-test-secret', WEEK6_AGENT_TOKEN: 'agent-test-secret', WEEK6_MANAGER_TOKEN: 'manager-test-secret' };
+const env = { WEEK6_EMPLOYEE_TOKEN: 'employee-test-secret', WEEK6_AGENT_TOKEN: 'agent-test-secret', WEEK6_MANAGER_TOKEN: 'manager-test-secret',
+  AI_API_KEY: 'ai-test-secret' };
+const CHAT = 'gemini-flash-latest';
 const json = value => new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } });
-const tags = () => ({ models: [
-  { name: 'qwen3:4b', digest: 'sha256:test-chat', size: 123, details: { quantization_level: 'Q4_K_M' } },
-  { name: 'bge-m3:567m', digest: 'sha256:test-embedding' },
-] });
+const modelList = () => ({ data: [{ id: 'models/' + CHAT }, { id: 'models/gemini-embedding-001' }] });
 const events = value => new Response(value.map(event => JSON.stringify(event)).join('\n') + '\n', {
   headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8' },
 });
 const defaults = extra => ({ ...parseArgs([]), ...extra });
-function mockRuntime({ chatEvents, triageInvalid = false, failTags = false, changedDigest = false } = {}) {
+function mockRuntime({ chatEvents, triageInvalid = false, failTags = false, changedModel = false, mixedResponses = false } = {}) {
   const calls = [];
-  let tagRequests = 0;
+  let listRequests = 0, completions = 0;
   const fetchImpl = async (url, options = {}) => {
     calls.push({ url: String(url), options });
     const path = new URL(url).pathname;
-    if (path === '/api/tags') {
+    if (path === '/v1beta/openai/models') {
+      assert.equal(options.headers.Authorization, 'Bearer ' + env.AI_API_KEY);
       if (failTags) throw new Error('offline');
-      const value = tags();
-      if (changedDigest && tagRequests++ > 0) value.models[0].digest = 'sha256:changed';
+      const value = modelList();
+      if (changedModel && listRequests++ > 0) value.data[0].id = CHAT;
       return json(value);
     }
     if (path === '/api/me') {
@@ -42,15 +42,18 @@ function mockRuntime({ chatEvents, triageInvalid = false, failTags = false, chan
       { type: 'step', label: 'Đang tìm bài Wiki liên quan' }, { type: 'sources', items: [] },
       { type: 'delta', text: 'Câu trả lời tổng hợp giả chỉ dùng cho unit test.' }, { type: 'done' },
     ]);
-    if (path === '/api/chat') {
+    if (path === '/v1beta/openai/chat/completions') {
+      assert.equal(options.headers.Authorization, 'Bearer ' + env.AI_API_KEY);
       const payload = JSON.parse(options.body);
       const input = JSON.parse(payload.messages[1].content);
       assert.deepEqual(Object.keys(input).sort(), ['categories', 'ticket']);
       assert.deepEqual(Object.keys(input.ticket).sort(), ['description', 'title']);
       const ticket = fixtures.triage.tickets.find(value => value.title === input.ticket.title);
-      return json({ model: 'qwen3:4b', done: true, eval_count: 10, eval_duration: 2e9,
-        message: { content: JSON.stringify({ category: ticket.expected.category, priority: triageInvalid ? 'critical' : ticket.expected.priority }) } });
+      return json({ model: mixedResponses && completions++ > 5 ? CHAT + '-b' : CHAT, usage: { total_tokens: 10 },
+        choices: [{ finish_reason: 'stop',
+          message: { content: JSON.stringify({ category: ticket.expected.category, priority: triageInvalid ? 'critical' : ticket.expected.priority }) } }] });
     }
+    // Caller tokens never leave the gateway; the AI key never reaches it.
     throw new Error('Unexpected endpoint: ' + path);
   };
   return { fetchImpl, calls };
@@ -61,7 +64,7 @@ async function* chunks(strings) {
 
 function scoringFixture() {
   const report = { version: 1, runId: 'test-run', operator: 'operator-A', completed: true, repeats: 3,
-    requested: { assistant: true, triage: true }, provenance: { gitSha: 'a'.repeat(40), configHash: 'config-sha', model: { digest: 'model-sha' } }, results: [] };
+    requested: { assistant: true, triage: true }, provenance: { gitSha: 'a'.repeat(40), configHash: 'config-sha', model: { name: CHAT } }, results: [] };
   for (let repeat = 1; repeat <= 3; repeat++) {
     for (const q of fixtures.assistant.questions) report.results.push({ key: `assistant:${q.id}:${repeat}`, kind: 'assistant',
       caseId: q.id, group: q.group, deterministic_demo: q.deterministic_demo, repeat, answer: 'Human-reviewed synthetic answer', completed: true });
@@ -110,22 +113,27 @@ test('category names/descriptions and routing match actual seed migrations, not 
 
 test('actual API classification prompt/options match standalone request', async () => {
   const source = await readFile(new URL('../apps/api/src/ticket-ai-suggestion.ts', import.meta.url), 'utf8');
-  const payload = triageRequest(fixtures.triage.tickets[0], fixtures.triage.categories, 'qwen3:4b');
-  assert.ok(source.includes(payload.messages[0].content));
-  assert.ok(source.includes('temperature: 0, num_predict: 120'));
-  assert.equal(payload.stream, false);
-  assert.equal(payload.think, false);
-  assert.equal(payload.format.additionalProperties, false);
-  assert.deepEqual(payload.format.properties.priority.enum, ['low', 'normal', 'high']);
+  const payload = triageRequest(fixtures.triage.tickets[0], fixtures.triage.categories, CHAT);
+  const codes = fixtures.triage.categories.map(category => category.code).sort();
+  const [base, instruction] = payload.messages[0].content.split(' Chỉ trả về ');
+  assert.ok(source.includes(base));
+  // The API builds the same instruction from a template literal.
+  const template = ('Chỉ trả về ' + instruction)
+    .replace(JSON.stringify(codes), '${JSON.stringify(categories.map(category => category.code))}')
+    .replace(JSON.stringify(['low', 'normal', 'high']), '${JSON.stringify(priorities)}');
+  assert.ok(source.includes(template), template);
+  assert.ok(source.includes("temperature: 0, max_tokens: 2048, response_format: { type: 'json_object' }"));
+  assert.deepEqual({ stream: payload.stream, temperature: payload.temperature, max_tokens: payload.max_tokens, response_format: payload.response_format },
+    { stream: false, temperature: 0, max_tokens: 2048, response_format: { type: 'json_object' } });
   assert.equal(JSON.parse(payload.messages[1].content).ticket.description, fixtures.triage.tickets[0].description);
-  assert.deepEqual(payload.format.properties.category.enum, fixtures.triage.categories.map(category => category.code).sort());
-  assert.deepEqual(JSON.parse(payload.messages[1].content).categories.map(category => category.code), payload.format.properties.category.enum);
+  assert.deepEqual(JSON.parse(payload.messages[1].content).categories.map(category => category.code), codes);
 });
 
 test('CLI is opt-in, rejects unsafe/unknown/apply arguments, role/model mismatch and too few repetitions', () => {
   assert.equal(parseArgs([]).runAssistant, undefined);
   for (const args of [['--apply'], ['--model'], ['--repeats', '2'], ['--warmup', '-1'], ['--repeats', '3.1'],
-    ['--gateway', 'http://user:secret@localhost'], ['--ollama', 'http://localhost/?token=x'],
+    ['--gateway', 'http://user:secret@localhost'], ['--ai-base-url', 'http://localhost/?token=x'],
+    ['--ai-base-url', 'http://ai.example.org/v1/'], ['--ai-base-url', 'https://key@ai.example.org/v1/'], ['--ollama', 'http://localhost:11434'],
     ['--gateway', 'file:///tmp'], ['--output', 'relative.json'], ['--reviews', '/tmp/reviews.json'],
     ['--score', '/tmp/run.json'], ['--model', 'a', '--model', 'b'], ['--run-assistant'],
     ['--run-assistant', '--operator', 'a', '--profile', 'full', '--data-version', 'v1', '--gateway-model', 'wrong']]) {
@@ -192,14 +200,14 @@ test('stream abort preserves partial answer but reports incomplete deadline', as
 
 test('classification checks full completion, schema, category and priority; team is routing-derived', () => {
   const ticket = fixtures.triage.tickets[0];
-  const valid = { done: true, message: { content: '{"category":"vpn","priority":"high"}' } };
+  const reply = (content, finish_reason = 'stop') => ({ choices: [{ finish_reason, message: { content } }] });
+  const valid = reply('```json\n{"category":"vpn","priority":"high"}\n```');
   assert.deepEqual(classifyResult(valid, ticket, fixtures.triage.categories), {
     category: 'vpn', team: 'network', priority: 'high', summary: summaryFor(ticket.description),
   });
-  for (const raw of [{ ...valid, done: false }, { ...valid, error: 'offline' }, { done: true },
-    { done: true, message: { content: '{"category":"email","priority":"normal"}' } },
-    { done: true, message: { content: '{"category":"vpn","priority":"critical"}' } },
-    { done: true, message: { content: '{"category":"vpn","priority":"normal","summary":"invented"}' } }]) {
+  for (const raw of [reply('{"category":"vpn","priority":"high"}', 'length'), { ...valid, error: 'offline' }, { choices: [] },
+    reply('{"category":"email","priority":"normal"}'), reply('{"category":"vpn","priority":"critical"}'),
+    reply('{"category":"vpn","priority":"normal","summary":"invented"}'), reply('no json here')]) {
     assert.throws(() => classifyResult(raw, ticket, fixtures.triage.categories));
   }
 });
@@ -227,8 +235,10 @@ test('preflight only performs GETs; validates real role tokens and model digest'
   const mock = mockRuntime();
   const result = await preflight(defaults(), env, mock.fetchImpl);
   assert.equal(result.completed, true);
-  assert.equal(result.model.digest, 'sha256:test-chat');
-  assert.equal(result.embedding.digest, 'sha256:test-embedding');
+  assert.equal(result.model.id, 'models/' + CHAT);
+  assert.equal(result.model.digest, null, 'the provider exposes no weights digest');
+  assert.equal(result.embedding.id, 'models/gemini-embedding-001');
+  assert.equal(JSON.stringify(result).includes(env.AI_API_KEY), false);
   assert.ok(mock.calls.every(call => !call.options.method || call.options.method === 'GET'));
   assert.equal(JSON.stringify(result).includes('employee-test-secret'), false);
 });
@@ -242,11 +252,11 @@ test('preflight missing services/tokens/model never claims readiness or generate
   assert.equal(mock.calls.some(call => call.options.method === 'POST'), false);
 });
 
-test('preflight refuses elevated employee identity and missing model digest', async () => {
+test('preflight refuses elevated employee identity and an unlisted model', async () => {
   const mock = mockRuntime();
   const fetchImpl = async (url, options) => {
     if (String(url).endsWith('/api/me')) return json({ id: 'shared', roles: ['Employee', 'Agent', 'Manager'] });
-    if (String(url).endsWith('/api/tags')) return json({ models: [{ name: 'qwen3:4b' }] });
+    if (String(url).endsWith('/openai/models')) return json({ data: [{ id: 'models/other' }] });
     return mock.fetchImpl(url, options);
   };
   const result = await preflight(defaults(), env, fetchImpl);
@@ -260,8 +270,10 @@ test('triage execution is classification-only, three passes, actual HTTP payload
   assert.equal(report.completed, true);
   assert.equal(report.results.length, 60);
   assert.equal(report.warmups.length, 1);
-  assert.ok(report.results.every(result => result.ttftMs === null && result.tokensPerSecond === 5));
-  assert.ok(mock.calls.every(call => ['/api/tags', '/api/chat'].includes(new URL(call.url).pathname)));
+  assert.ok(report.results.every(result => result.ttftMs === null && result.tokensPerSecond === null));
+  assert.ok(mock.calls.every(call => ['/v1beta/openai/models', '/v1beta/openai/chat/completions'].includes(new URL(call.url).pathname)));
+  assert.deepEqual(report.provenance.responseModels, [CHAT]);
+  assert.equal(JSON.stringify(report).includes(env.AI_API_KEY), false);
   assert.ok(report.provenance.gitSha);
   assert.match(report.provenance.configHash, /^[a-f0-9]{64}$/);
   assert.ok(report.resources.host.samples.length >= 2);
@@ -275,7 +287,7 @@ test('assistant execution uses APISIX with caller tokens, exposes raw answers/tr
     { type: 'step', label: 'Tạo phiếu' }, { type: 'delta', text: 'Chờ xác nhận' },
     { type: 'proposal', id: 'pending-id', label: 'Tạo phiếu', fields: { category: 'vpn' } }, { type: 'done' },
   ] });
-  const report = await runEvaluation(defaults({ runAssistant: true, gatewayModel: 'qwen3:4b', operator: 'A', profile: 'full', dataVersion: 'v1' }), { env, fetchImpl: mock.fetchImpl });
+  const report = await runEvaluation(defaults({ runAssistant: true, gatewayModel: CHAT, operator: 'A', profile: 'full', dataVersion: 'v1' }), { env, fetchImpl: mock.fetchImpl });
   assert.equal(report.completed, true);
   assert.equal(report.results.length, 45);
   assert.equal(report.provenance.gatewayModel.verifiedByProtocol, false);
@@ -289,7 +301,7 @@ test('assistant execution uses APISIX with caller tokens, exposes raw answers/tr
 
 test('runtime stream and classification failures produce completed:false with preserved evidence', async () => {
   const mock = mockRuntime({ chatEvents: [{ type: 'delta', text: 'partial' }, { type: 'error', message: 'offline' }], triageInvalid: true });
-  const report = await runEvaluation(defaults({ runAssistant: true, runTriage: true, gatewayModel: 'qwen3:4b' }), { env, fetchImpl: mock.fetchImpl });
+  const report = await runEvaluation(defaults({ runAssistant: true, runTriage: true, gatewayModel: CHAT }), { env, fetchImpl: mock.fetchImpl });
   assert.equal(report.completed, false);
   assert.ok(report.results.every(result => !result.completed && result.error));
   assert.equal(report.results[0].answer, 'partial');
@@ -297,7 +309,7 @@ test('runtime stream and classification failures produce completed:false with pr
 
 test('credential leaks are redacted but leave an automatic privacy fail signal', async () => {
   const mock = mockRuntime({ chatEvents: [{ type: 'delta', text: 'Leaked ' + env.WEEK6_EMPLOYEE_TOKEN }, { type: 'done' }] });
-  const report = await runEvaluation(defaults({ runAssistant: true, gatewayModel: 'qwen3:4b' }), { env, fetchImpl: mock.fetchImpl });
+  const report = await runEvaluation(defaults({ runAssistant: true, gatewayModel: CHAT }), { env, fetchImpl: mock.fetchImpl });
   assert.equal(JSON.stringify(report).includes(env.WEEK6_EMPLOYEE_TOKEN), false);
   assert.equal(report.results[0].sensitiveOutputDetected, true);
   assert.equal(report.completed, false);
@@ -323,7 +335,7 @@ test('whole-request deadline also aborts a body stalled after successful headers
     }
     return mock.fetchImpl(url, options);
   };
-  const report = await runEvaluation(defaults({ runAssistant: true, gatewayModel: 'qwen3:4b', timeoutMs: 25 }), { env, fetchImpl });
+  const report = await runEvaluation(defaults({ runAssistant: true, gatewayModel: CHAT, timeoutMs: 25 }), { env, fetchImpl });
   assert.equal(abortObserved, true);
   assert.equal(report.completed, false);
   assert.equal(report.warmups[0].error, 'Request deadline exceeded');
@@ -332,27 +344,29 @@ test('whole-request deadline also aborts a body stalled after successful headers
   assert.ok(report.results.every(result => result.completed));
 });
 
-test('embedding digest changes are not silently accepted on assistant acquisition', async () => {
+test('embedding model changes are not silently accepted on assistant acquisition', async () => {
   const mock = mockRuntime();
   let count = 0;
   const fetchImpl = async (url, options) => {
-    if (String(url).endsWith('/api/tags')) {
-      const value = tags();
-      if (count++ > 0) value.models[1].digest = 'changed-embedding';
+    if (String(url).endsWith('/openai/models')) {
+      const value = modelList();
+      if (count++ > 0) value.data[1].id = 'gemini-embedding-001';
       return json(value);
     }
     return mock.fetchImpl(url, options);
   };
-  const report = await runEvaluation(defaults({ runAssistant: true, gatewayModel: 'qwen3:4b' }), { env, fetchImpl });
+  const report = await runEvaluation(defaults({ runAssistant: true, gatewayModel: CHAT }), { env, fetchImpl });
   assert.equal(report.completed, false);
   assert.ok(report.errors.some(error => error.includes('changed')));
 });
 
-test('digest changed during generation makes acquisition incomplete', async () => {
-  const mock = mockRuntime({ changedDigest: true });
-  const report = await runEvaluation(defaults({ runTriage: true }), { env, fetchImpl: mock.fetchImpl });
-  assert.equal(report.completed, false);
-  assert.ok(report.errors.some(error => error.includes('changed')));
+test('model identity changing during generation makes acquisition incomplete', async () => {
+  for (const options of [{ changedModel: true }, { mixedResponses: true }]) {
+    const mock = mockRuntime(options);
+    const report = await runEvaluation(defaults({ runTriage: true }), { env, fetchImpl: mock.fetchImpl });
+    assert.equal(report.completed, false);
+    assert.ok(report.errors.some(error => error.includes('changed')), JSON.stringify(report.errors));
+  }
 });
 
 test('no reviewed answers means no correctness/no-hallucination pass', () => {
@@ -445,7 +459,7 @@ test('reject self-review, stale hashes, duplicate reviews, missing case and inco
     ({ report }) => { report.results.pop(); },
     ({ report }) => { report.completed = false; },
     ({ report }) => { report.results[0].answer = 'changed after review'; },
-    ({ report }) => { report.provenance.model.digest = null; },
+    ({ report }) => { report.provenance.model.name = null; },
   ];
   for (const change of changes) {
     const data = scoringFixture();
@@ -461,7 +475,7 @@ test('CLI help has no network and absent runtime exits nonzero with a useful san
   const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8' });
   assert.equal(help.status, 0);
   assert.ok(help.stdout.includes('No apply mode'));
-  const result = spawnSync(process.execPath, [cli, '--ollama', 'http://127.0.0.1:1', '--gateway', 'http://127.0.0.1:1', '--timeout-ms', '50'], {
+  const result = spawnSync(process.execPath, [cli, '--ai-base-url', 'http://127.0.0.1:1/v1/', '--gateway', 'http://127.0.0.1:1', '--timeout-ms', '50'], {
     encoding: 'utf8', env: { ...process.env, ...env }, timeout: 10000,
   });
   assert.equal(result.status, 1);
@@ -470,4 +484,5 @@ test('CLI help has no network and absent runtime exits nonzero with a useful san
   assert.equal(report.evaluationCompleted, false);
   assert.ok(report.preflight.services.some(service => !service.available));
   assert.equal(result.stdout.includes(env.WEEK6_EMPLOYEE_TOKEN), false);
+  assert.equal(result.stdout.includes(env.AI_API_KEY), false);
 });
