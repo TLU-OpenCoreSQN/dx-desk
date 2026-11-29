@@ -274,7 +274,7 @@ export const TicketListPage: React.FC = () => {
   return (
     <div className="w-full space-y-5">
       {/* Page title & primary actions */}
-      <div className="flex flex-col gap-3 border-b border-edge-subtle pb-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-edge-subtle pb-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="dx-page-title">
@@ -290,7 +290,7 @@ export const TicketListPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap shrink-0 items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div role="group" aria-label="Chế độ xem" className="inline-flex rounded-md border border-edge bg-surface p-0.5 ">
             <button
               type="button"
