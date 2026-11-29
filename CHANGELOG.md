@@ -7,6 +7,8 @@
 ### Thay đổi
 - #84 (không tương thích client cũ): bắt buộc lý do/nội dung trao đổi sau trim dài 5–2000 ký tự khi hủy theo cạnh hợp lệ, yêu cầu bổ sung và người tạo không phải staff trả lời. Staff tiếp tục xử lý được miễn. API trả 422 cho thiếu/null hoặc lý do quá ngắn; DTO vẫn trả 400 cho rỗng/quá dài. PostgREST trả 400/45008. Giữ lỗi từ chối 45004 và mở lại 45006; tiếng Việt dùng JSON `note`, header `X-Status-Note` không giải mã percent-encoding/Base64.
 - ADR 0011: bỏ Ollama cục bộ, mô hình AI (chat có công cụ của trợ lý, gợi ý phân loại phiếu, nhúng bài Wiki) gọi qua API bên thứ ba chuẩn OpenAI-compatible, mặc định Google Gemini (`gemini-flash-latest`, `gemini-embedding-001`). Cấu hình bằng `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`, `ASSISTANT_EMBED_MODEL`; client `apps/assistant/llm.mjs`.
+- `GET /api/tickets` nhận `q`, `priority`, `sla=breached|at_risk`, `sort=newest|sla_due`; tìm kiếm, lọc và "việc gấp trước" chạy phía máy chủ trên toàn bộ dữ liệu (trước đây chỉ trong 25 phiếu của trang đang xem), `total` đếm sau khi lọc. Mới có ở API: giao diện web hiện tại chưa gửi các tham số này.
+- Gộp nhánh `feature/enterprise-ui-lockdown`: lấy API tìm kiếm, lọc và hai tài liệu đánh giá giao diện; **không lấy mã giao diện** của nhánh đó vì giao diện trên `main` mới hơn (#83, [DESIGN.md](DESIGN.md)).
 
 ### Gỡ bỏ
 - Dịch vụ `ollama`, volume `ollama-data`, biến `OLLAMA_VERSION`/`OLLAMA_PORT`/`ASSISTANT_OLLAMA_URL` và `scripts/benchmark.mjs` (chỉ đo Ollama).
