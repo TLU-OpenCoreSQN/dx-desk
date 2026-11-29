@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
 // SPDX-License-Identifier: Apache-2.0
 // #83 UI audit with synthetic API/auth fixtures (not stack acceptance): every web route and
-// the device app in light and dark at desktop and phone sizes. Measures text contrast (WCAG 2.1 AA), page
+// the device app in light and dark at desktop, phone and landscape-phone sizes. Measures text contrast (WCAG 2.1 AA), page
 // level horizontal overflow, unnamed controls and page errors; saves screenshots.
 // This does not replace keyboard, screen reader or real-browser review.
 // Usage: node tools/testing/ui-audit.mjs [report-folder-name]
@@ -71,7 +71,7 @@ const routes = [
   ['devices', '/device-requests'], ['data', '/du-lieu'], ['analytics', '/bao-cao'], ['not-found', '/khong-ton-tai'],
 ];
 const accents = ['corporate-blue', 'gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'];
-const sizes = [['desktop', 1440, 1000], ['phone', 375, 812]];
+const sizes = [['desktop', 1440, 1000], ['phone', 375, 812], ['landscape', 812, 375]];
 
 async function freePort() {
   const probe = createServer();

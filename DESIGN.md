@@ -77,7 +77,7 @@ Không dùng icon "lấp lánh". Nút chỉ có icon phải có tên truy cập;
 | Kiểm | Lệnh | Phạm vi |
 |---|---|---|
 | Token chung, không có style bị cấm | `npm run check --prefix tools/testing` | Mã nguồn hai ứng dụng |
-| Tương phản AA, cuộn ngang, nút không tên | `npm run ui-audit --prefix tools/testing` | Dữ liệu giả: mọi route, sáng/tối, 1440 và 375 px, 10 preset màu nhấn trên 4 trang |
+| Tương phản AA, cuộn ngang, nút không tên | `npm run ui-audit --prefix tools/testing` | Dữ liệu giả: mọi route, sáng/tối, 1440×1000, 375×812, 812×375, 10 preset màu nhấn trên 4 trang |
 
 Công cụ rà **không** thay thế kiểm bàn phím, trình đọc màn hình, tương phản của viền và icon,
 trạng thái hover/focus, hay duyệt trên stack thật.

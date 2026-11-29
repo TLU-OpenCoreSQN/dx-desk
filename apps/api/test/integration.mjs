@@ -1844,3 +1844,14 @@ test('#90: SQL errors reach clients without row data, SQL text or stack traces',
     assert.ok(!JSON.stringify(result.body).includes(marker));
   }
 });
+
+test('#88: after a second resolution the seven-day window counts from the latest one', async () => {
+  const ticket = await seedState('resolved');
+  await admin.query("UPDATE public.ticket_events SET created_at=now()-interval '30 days' WHERE ticket_id=$1 AND payload->>'to'='resolved'", [ticket.id]);
+  const change = (actor, body) => patch(apiUrl, `/api/tickets/${ticket.id}/status`, actor, body);
+  assert.equal((await change('a', { to: 'in_progress', note: 'Still broken after a month' })).status, 422);
+  assert.equal((await change('agent', { to: 'in_progress' })).status, 200);
+  assert.equal((await change('agent', { to: 'resolved', resolution_note: 'Fixed a second time' })).status, 200);
+  const reopened = await change('a', { to: 'in_progress', note: 'Broke again today' });
+  assert.equal(reopened.status, 200, JSON.stringify(reopened.body));
+});

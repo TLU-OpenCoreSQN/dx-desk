@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { Modal } from '../../components/common/Modal';
+import { ApiClientError } from '../../services/api';
 import { AssistantTurn } from './AssistantTurn';
 import { useAssistantVoice } from './useAssistantVoice';
 import {
@@ -192,6 +193,8 @@ export function AssistantPage() {
         pollingError = (failure as Error).message;
         setError(pollingError);
         failures = Math.min(failures + 1, 3);
+        // A lost session or a deleted conversation will not recover by asking again.
+        if (failure instanceof ApiClientError && [401, 404].includes(failure.statusCode)) again = false;
       } finally {
         if (!stopped && again) timer = window.setTimeout(poll, Math.min(12000, 1500 * 2 ** failures));
       }

@@ -381,3 +381,19 @@ it('can stop during initial conversation creation without losing the prompt or s
   expect(api.streamAssistant).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Câu hỏi hỗ trợ IT')).toHaveValue('Prompt đang chuẩn bị gửi.');
 });
+
+it.each([401, 404])('#81: stops polling a pending turn after a permanent HTTP %s', async (status) => {
+  histories[original] = [{ id: 'pending', question: 'VPN', answer: '', status: 'pending',
+    created_at: sessions[0].created_at, metadata: { steps: [], sources: [] } }];
+  vi.useFakeTimers();
+  try {
+    mount(original);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    vi.mocked(api.getAssistantSession).mockRejectedValue(new ApiClientError(status, 'Không còn truy cập được'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    const calls = vi.mocked(api.getAssistantSession).mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(120000); });
+    expect(api.getAssistantSession).toHaveBeenCalledTimes(calls);
+    expect(screen.getByText('Không còn truy cập được')).toBeInTheDocument();
+  } finally { vi.useRealTimers(); }
+});
