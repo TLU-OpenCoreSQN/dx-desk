@@ -2,6 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # Template rendered by dxdesk.mjs after syncing Keycloak's public signing key.
 # No private keys or client secrets. See ADR 0009 for key rotation.
+# #90: security headers for everything the gateway serves. CSP stays Report-Only until a
+# real browser run shows no violations. HSTS belongs to the HTTPS proxy, not this HTTP port.
+global_rules:
+  - id: security-headers
+    plugins:
+      response-rewrite:
+        headers:
+          set:
+            X-Content-Type-Options: nosniff
+            Referrer-Policy: strict-origin-when-cross-origin
+            X-Frame-Options: DENY
+            Permissions-Policy: "camera=(), geolocation=(), microphone=(self)"
+            Content-Security-Policy-Report-Only: __DXDESK_CSP__
 routes:
   - id: healthz
     uri: /healthz

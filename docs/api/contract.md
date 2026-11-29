@@ -246,6 +246,7 @@ lưu `fields` đã kiểm tra theo danh mục).
 | RLS từ chối ghi (spoof trạng thái khởi tạo khác `new`/`pending_approval`-access) | 403 | Bạn không có quyền thực hiện thao tác này. |
 | Không thấy ticket theo RLS | 404 | Không tìm thấy yêu cầu. |
 | Upload mới vào phiếu `closed`/`cancelled` | 409 | Phiếu đã đóng hoặc đã hủy nên không thêm tệp được. |
+| Lỗi từ `/rest` (PostgREST) | tùy lỗi | JSON chỉ có `code` và `message`; `details`, `hint` bị bỏ (#90). |
 | Tệp đính kèm quá cỡ (> 10 MiB) hoặc rỗng | 422 | Tệp đính kèm rỗng hoặc vượt trần 10 MiB. |
 | `content_type` ngoài allow-list (tệp đính kèm) | 400 | Loại tệp không được phép tải lên. |
 | clamd báo tệp nhiễm mã độc | 422 | Tệp đính kèm bị đánh dấu mã độc nên đã bị chặn. |

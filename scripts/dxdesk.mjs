@@ -95,7 +95,7 @@ async function syncKeys() {
   await writeFile(resolve(root, 'infra/apisix/runtime.yaml'), renderGateway(
     await readFile(resolve(root, 'infra/apisix/apisix.yaml'), 'utf8'), jwks,
     `${env.KEYCLOAK_PUBLIC_URL}/realms/${env.KEYCLOAK_REALM}`, env.OIDC_AUDIENCE,
-    env.GATEWAY_SIGNING_KID,
+    env.GATEWAY_SIGNING_KID, env.METABASE_PUBLIC_URL || undefined,
   ));
 }
 if (action === 'up') {

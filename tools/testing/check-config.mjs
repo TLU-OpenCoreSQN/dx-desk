@@ -8,6 +8,8 @@ import { parse } from 'yaml';
 import { loadConfig } from '../../scripts/enterprise-config.mjs';
 import { validateWorkflowDirectory } from '../../infra/n8n/validate-workflows.mjs';
 import { supportPolicy } from '../../apps/assistant/policy.mjs';
+import { contentSecurityPolicy, renderGateway } from '../../scripts/render-gateway.mjs';
+import { generateKeyPairSync } from 'node:crypto';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = path => readFile(resolve(root, path), 'utf8');
 const compose = parse(await read('infra/compose/docker-compose.yml'));
@@ -130,4 +132,42 @@ for (const item of evaluation) {
   assert.ok(typeof item.id === 'string' && item.id && typeof item.question === 'string' && item.question.trim() && topicIds.has(item.topic), 'Invalid assistant evaluation case');
 }
 assert.ok(compose.services.assistant.volumes.includes('../../config/doanh-nghiep/assistant.json:/config/doanh-nghiep/assistant.json:ro'));
+// #90: only loopback ports are published, images are pinned and the gateway sets security headers.
+for (const path of ['infra/compose/docker-compose.yml', 'infra/compose/tn04.yml', 'infra/keycloak/compose-otp.yml']) {
+  for (const [name, service] of Object.entries(parse(await read(path), { merge: true }).services)) {
+    for (const port of service.ports ?? []) {
+      assert.ok(String(port).startsWith('127.0.0.1:'), `${path}: ${name} publishes ${port} beyond loopback`);
+    }
+    assert.ok(!service.network_mode, `${path}: ${name} must not use host networking`);
+    if (!service.image) continue;
+    // "${VAR}" needs a value in .env.example; "${VAR:-default}" and literal tags are checked directly.
+    const image = service.image.replace(/\$\{([A-Z0-9_]+)(?::-([^}]*))?\}/g,
+      (_, key, fallback) => new RegExp(`^${key}=([^\\r\\n#]+)`, 'm').exec(env)?.[1].trim() ?? fallback ?? '');
+    const tag = image.includes('@sha256:') ? 'digest' : /:([^/:]+)$/.exec(image)?.[1] ?? '';
+    assert.ok(tag && tag !== 'latest' && /\d|digest/.test(tag), `${path}: ${name} image is not pinned (${image})`);
+  }
+}
+for (const app of ['api', 'web', 'device-request']) {
+  const dockerfile = await read(`apps/${app}/Dockerfile`);
+  const stages = new Set([...dockerfile.matchAll(/^FROM\s+\S+\s+AS\s+(\S+)/gim)].map(match => match[1]));
+  for (const [, base] of dockerfile.matchAll(/^FROM\s+(\S+)/gim)) {
+    assert.ok(stages.has(base) || /:(?!latest)[^:/]*\d/.test(base), `apps/${app}/Dockerfile: unpinned base ${base}`);
+  }
+}
+{
+  const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const rendered = parse(renderGateway(await read('infra/apisix/apisix.yaml'),
+    { keys: [{ ...publicKey.export({ format: 'jwk' }), use: 'sig', alg: 'RS256' }] },
+    'https://id.example.test/realms/dxdesk', 'dxdesk-api', undefined, 'https://bi.example.test/embed'), { merge: true });
+  const headers = rendered.global_rules[0].plugins['response-rewrite'].headers.set;
+  assert.equal(headers['X-Content-Type-Options'], 'nosniff');
+  assert.equal(headers['X-Frame-Options'], 'DENY');
+  assert.match(headers['Permissions-Policy'], /microphone=\(self\)/, 'voice input (#97) needs the microphone');
+  assert.equal(headers['Content-Security-Policy-Report-Only'],
+    contentSecurityPolicy('https://id.example.test/realms/dxdesk', 'https://bi.example.test'));
+  assert.match(headers['Content-Security-Policy-Report-Only'], /frame-ancestors 'none'/);
+  assert.ok(!('Strict-Transport-Security' in headers), 'HSTS is set by the HTTPS proxy only');
+  assert.equal(compose.services.postgrest.environment.PGRST_CLIENT_ERROR_VERBOSITY, 'minimal');
+}
+console.log('PASS loopback-only ports, pinned images, gateway security headers, minimal REST errors');
 console.log('PASS config references, enterprise schema/projection/workflows, assistant topics, env completeness, Keycloak audiences, YAML and package locks');

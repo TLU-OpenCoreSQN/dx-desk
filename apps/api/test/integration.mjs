@@ -200,6 +200,7 @@ before(async () => {
       PGRST_JWT_SECRET: JSON.stringify({ keys: [jwk] }), PGRST_JWT_AUD: 'dxdesk-api',
       PGRST_DB_PRE_REQUEST: 'private.check_request', PGRST_APP_SETTINGS_JWT_ISSUER: issuer,
       PGRST_SERVER_HOST: '127.0.0.1', PGRST_SERVER_PORT: String(restPort),
+      PGRST_CLIENT_ERROR_VERBOSITY: 'minimal',
     },
   });
   restProcess.on('error', error => { restLogs += error.message; });
@@ -1822,4 +1823,24 @@ test('conversation proposals survive reload, require confirmation and cannot exe
   await sessionRequest('/' + id, 'DELETE');
   assert.equal((await approve()).status, 404);
   assert.equal((await call(apiUrl, '/api/tickets/' + result.ticket_id)).status, 200);
+});
+
+test('#90: SQL errors reach clients without row data, SQL text or stack traces', async () => {
+  const marker = 'ZZMARKER-private-row-value';
+  // A violated table constraint is where PostgreSQL echoes the whole failing row in "details".
+  const ticket = await seedState('new');
+  const rest = await patch(restUrl, `/tickets?id=eq.${ticket.id}`, 'manager', { title: 'x', description: marker });
+  assert.ok(rest.status >= 400 && rest.status < 500, JSON.stringify(rest.body));
+  assert.deepEqual(Object.keys(rest.body).sort(), ['code', 'message']);
+  assert.ok(!JSON.stringify(rest.body).includes(marker), JSON.stringify(rest.body));
+  const leak = /select |insert |update |constraint|relation|private\.|public\.|\n\s+at /i;
+  for (const [path, body] of [
+    ['/api/tickets/not-a-uuid', undefined],
+    ['/api/tickets', { category_id: randomUUID(), title: 'Danh mục không tồn tại', description: marker, fields: {} }],
+  ]) {
+    const result = await call(apiUrl, path, 'a', body);
+    assert.ok(result.status >= 400 && result.status < 500, JSON.stringify(result.body));
+    assert.doesNotMatch(JSON.stringify(result.body), leak);
+    assert.ok(!JSON.stringify(result.body).includes(marker));
+  }
 });
