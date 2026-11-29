@@ -9,6 +9,7 @@
     "check": "node check-config.mjs",
     "assistant-topics": "node assistant-topics.mjs",
     "browser": "node browser-smoke.mjs",
+    "e2e": "playwright test",
     "native-sso": "node native-sso.mjs",
     "migrations": "node migration-test.mjs"
   },
@@ -18,6 +19,7 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.62.1",
     "playwright": "1.62.1"
   }
 }

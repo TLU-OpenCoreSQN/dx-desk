@@ -97,7 +97,7 @@ try {
     SELECT length(requirement_fields->1->>'hint')>0 FROM public.categories WHERE code='vpn';
     ROLLBACK;`);
   assert.match(enriched, /CUSTOM ENTERPRISE VALUE/);
-  assert.match(enriched, /\nt\n/);
+  assert.match(enriched, /\r?\nt\r?\n/);
   report.checks.push('Form-help migration supplies defaults while preserving enterprise placeholders');
   report.passed = true;
   for (const check of report.checks) console.log(`PASS ${check}`);
