@@ -43,6 +43,7 @@ Mô hình phải tải tay; khi chưa tải, trợ lý chỉ báo "Trợ lý ch�
   phiếu tương tự) và tiêu đề/mô tả phiếu khi gợi ý phân loại được gửi tới nhà cung cấp.
   Chỉ dùng dữ liệu tổng hợp/synthetic khi demo; xem lại điều khoản dữ liệu của gói API trước
   khi dùng dữ liệu thật.
+- **Bổ sung 29/11/2026 — hội thoại và giọng nói.** Lịch sử các lượt gần đây và bản tóm tắt hội thoại được đưa vào ngữ cảnh gửi tới nhà cung cấp mô hình; yêu cầu tạo bản tóm tắt cũng gửi nội dung hội thoại ra ngoài. Nhập giọng nói dùng SpeechRecognition của trình duyệt, có thể chuyển âm thanh tới dịch vụ trực tuyến do trình duyệt cung cấp; không đồng nghĩa xử lý âm thanh hoàn toàn cục bộ. Đọc câu trả lời dùng speechSynthesis, việc xử lý cục bộ hay trực tuyến tùy giọng và trình duyệt. Không đọc/nói dữ liệu nhạy cảm khi chưa được tổ chức cho phép; kiểm điều khoản của cả nhà cung cấp mô hình lẫn dịch vụ giọng nói trước khi dùng dữ liệu thật.
 - **Bí mật.** `AI_API_KEY` chỉ đặt trong `.env` (đã ignore). Lỗi từ nhà cung cấp chỉ ghi mã HTTP,
   không ghi nội dung phản hồi.
 - **Thiếu khóa hoặc hết hạn mức**: trợ lý và gợi ý AI báo lỗi chung; phần còn lại của DX-Desk

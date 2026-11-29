@@ -5,12 +5,16 @@
 ## [Chưa phát hành]
 
 ### Thay đổi
+- #84 (không tương thích client cũ): bắt buộc lý do/nội dung trao đổi sau trim dài 5–2000 ký tự khi hủy theo cạnh hợp lệ, yêu cầu bổ sung và người tạo không phải staff trả lời. Staff tiếp tục xử lý được miễn. API trả 422 cho thiếu/null hoặc lý do quá ngắn; DTO vẫn trả 400 cho rỗng/quá dài. PostgREST trả 400/45008. Giữ lỗi từ chối 45004 và mở lại 45006; tiếng Việt dùng JSON `note`, header `X-Status-Note` không giải mã percent-encoding/Base64.
 - ADR 0011: bỏ Ollama cục bộ, mô hình AI (chat có công cụ của trợ lý, gợi ý phân loại phiếu, nhúng bài Wiki) gọi qua API bên thứ ba chuẩn OpenAI-compatible, mặc định Google Gemini (`gemini-flash-latest`, `gemini-embedding-001`). Cấu hình bằng `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`, `ASSISTANT_EMBED_MODEL`; client `apps/assistant/llm.mjs`.
 
 ### Gỡ bỏ
 - Dịch vụ `ollama`, volume `ollama-data`, biến `OLLAMA_VERSION`/`OLLAMA_PORT`/`ASSISTANT_OLLAMA_URL` và `scripts/benchmark.mjs` (chỉ đo Ollama).
 
 ### Sửa
+- #82: GET hội thoại không lấy khóa ghi hoặc cập nhật lượt hết lease; chỉ hiển thị interrupted, giữ khóa cho các đường ghi.
+- #79: xác nhận lại đề xuất hội thoại đã áp dụng trả kết quả cũ kể cả quá hạn, không tạo thêm phiếu/outbox; hủy trả 409. Web đồng bộ trạng thái sau lỗi xác nhận, kể cả lượt cũ ngoài trang đầu, và giữ đề xuất nếu tải lại thất bại.
+- #85: ẩn và chặn thao tác tải tệp mới khi phiếu `closed`/`cancelled`, giữ upload cho `resolved` và tải xuống tệp cũ theo quyền/trạng thái quét. Hiển thị lỗi HTTP 409 khi phiếu đã khép lại; upload đã đặt chỗ metadata thành công trước khi đóng/hủy vẫn có thể hoàn tất sau đó.
 - #102: backup chỉ báo hoàn tất sau khi writer phục hồi và APISIX nạp lại upstream; tránh API trả 502 do gateway giữ IP cũ. Lỗi phục hồi được ghi riêng, giữ archive đã hoàn chỉnh và trả mã lỗi thay vì báo OK sớm.
 - #100: `up` dừng n8n trước import/publish để nạp lại workflow đã kích hoạt; `n8n-reload`/nghiệm thu restart không chạy lặp dependency. Nghiệm thu OTP làm mới token admin, ghi trạng thái dọn tài khoản thử và báo mã HTTP khi upstream không trả JSON.
 - #99: tab hàng đợi có số đếm không còn kéo rộng trang trên điện thoại; giữ vùng cuộn tab riêng và tên truy cập cho trình đọc màn hình, kiểm sau khi số đếm tải xong.
@@ -25,6 +29,7 @@
 - #87: preset màu nhấn đạt WCAG 2.1 AA ở cả chế độ sáng và tối: nút chính cam/vàng/xanh lá/nâu đậm hơn để chữ trắng ≥ 4,5:1, mỗi preset có màu chữ nhấn riêng (trước đây chữ trên nền tint vẫn dùng xanh dương mặc định), hover ở chế độ tối đậm hơn thay vì sáng hơn.
 
 ### Thêm
+- #90 (chỉ secret preflight): `DXDESK_DEPLOYMENT=local|public`, kiểm secret/URL và ưu tiên biến shell trước ghi bootstrap/Docker trong `up`; kiểm thử guard và runner cô lập. Public vẫn bị chặn dù secret hợp lệ vì bootstrap localDemo chưa public-safe; hardening Internet còn chờ nhóm. Không tự xoay mật khẩu volume cũ. CI chạy thêm kiểm thử này.
 - W7-03/04 (#91, #92): hướng dẫn theo vai trò với ảnh demo, vận hành và kiến trúc; runner hồi quy tuần tự ghi SHA/host/kết quả và lọc bí mật; CI cài mới `full`/`demo-light`, kiểm mở lại phiếu và Wiki; nghiệm thu nhập CSV trên Keycloak bằng người dùng dùng một lần. Chưa gắn thẻ v1.0.0.
 - #88: người tạo phiếu có thể báo “Chưa khắc phục được” trong 7 ngày kể từ lần giải quyết gần nhất, kèm lý do 5–2000 ký tự; giữ kỹ thuật viên và SLA, ghi timeline/outbox, kiểm quy tắc ở API lẫn PostgreSQL qua migration 028.
 - #97: lớp định hướng Trợ lý AI theo 6 chủ đề IT với cấu hình/ví dụ và bộ đánh giá độc lập; hỏi tiếp theo ngữ cảnh, phản hồi ngoài phạm vi có kiểm soát.

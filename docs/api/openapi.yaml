@@ -127,6 +127,7 @@ paths:
     get:
       operationId: readAssistantSession
       summary: Đọc 40 lượt chat gần nhất và tải lịch sử cũ
+      description: Chỉ SELECT dưới owner RLS, không khóa hàng hoặc ghi dữ liệu. Pending hết lease hiển thị interrupted với metadata lỗi cố định; đường ghi vẫn thu hồi lease dưới khóa.
       parameters:
         - { name: before, in: query, schema: { type: string, pattern: "^[0-9]{1,18}$" } }
       responses:
@@ -222,7 +223,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        "200": { description: Đề xuất còn hiệu lực thuộc hội thoại của tài khoản }
+        "200": { description: Đề xuất pending còn hạn hoặc applied kèm result đã lưu kể cả quá hạn; chỉ chủ hội thoại đọc được }
         "404": { $ref: "#/components/responses/Error" }
   /assistant-sessions/proposals/{id}/cancel:
     post:
@@ -269,8 +270,9 @@ paths:
                 id: { type: string, format: uuid }
                 approve: { type: boolean }
       responses:
-        "200": { description: Quyết định và mã phiếu hoặc task nếu được tạo }
+        "200": { description: Quyết định và mã phiếu hoặc task; xác nhận lại đề xuất hội thoại applied trả kết quả cũ không gọi công cụ }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { description: Không thể hủy đề xuất đã applied }
   /assistant-tools:
     get:
       operationId: listAssistantTools
@@ -567,7 +569,17 @@ paths:
   /tickets/{id}/status:
     patch:
       operationId: updateTicketStatus
-      description: Người tạo có thể gửi resolved về in_progress trong 7 ngày từ lần giải quyết gần nhất với note 5–2000 ký tự; giữ kỹ thuật viên và SLA. PostgreSQL kiểm cùng quy tắc với API. Phiếu closed không mở lại.
+      description: >-
+        Người tạo có thể gửi resolved về in_progress trong 7 ngày từ lần giải quyết gần nhất với note 5–2000 ký tự;
+        giữ kỹ thuật viên và SLA. Phiếu closed không mở lại. Thay đổi không tương thích #84:
+        note sau trim bắt buộc 5–2000 ký tự cho mọi cạnh hợp lệ sang cancelled, in_progress sang waiting_user,
+        và waiting_user sang in_progress khi người tạo không phải Agent/Manager trả lời.
+        Staff tiếp tục xử lý được miễn kể cả khi là người tạo. Thiếu/null hoặc 1–4 ký tự trả 422;
+        DTO chặn rỗng/toàn khoảng trắng hoặc quá 2000 ký tự bằng 400. PostgreSQL kiểm cùng quy tắc,
+        direct PostgREST trả 400 với SQLSTATE 45008; giữ nguyên 45004 và 45006/45007.
+        PostgREST nhận X-Status-Note nguyên văn, không giải mã percent-encoding/Base64.
+        Header nên dùng ASCII; tiếng Việt gửi qua JSON note của API vì Fetch header dùng ByteString.
+        Lỗi không đổi trạng thái/phiên bản/timeline; note hợp lệ được lưu trong ticket_events.payload.note.
       parameters:
         - { $ref: "#/components/parameters/Id" }
       requestBody:
@@ -584,7 +596,11 @@ paths:
                     type: string,
                     enum: [ new, triaged, assigned, in_progress, waiting_user, pending_approval, resolved, closed, cancelled ]
                   }
-                note: { type: string, maxLength: 2000 }
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: Sau trim cần 5–2000 ký tự cho hủy, yêu cầu bổ sung và trả lời của người tạo không phải staff; các điều kiện khác xem mô tả thao tác.
                 resolution_note: { type: string, minLength: 5, maxLength: 2000 }
                 expected_version:
                   type: integer
@@ -645,6 +661,9 @@ paths:
         intent pending rồi PUT object lên SeaweedFS Filer khi sạch và hoàn tất metadata; infected => 422 (không ghi
         SeaweedFS, metadata scan_status='infected'); clamd lỗi/timeout => 503 (scan_status='failed'). file_name chỉ lưu
         vào cột, không dùng làm object key (server sinh key).
+        Phiếu closed/cancelled không nhận upload mới (HTTP 409); resolved vẫn được bổ sung tệp.
+        Upload đã đặt chỗ metadata thành công (begin_attachment đã commit) trước khi phiếu khép lại có thể hoàn tất sau đó.
+        Danh sách và tải xuống tệp cũ vẫn giữ nguyên kiểm tra RLS và trạng thái quét.
       parameters:
         - { $ref: "#/components/parameters/Id" }
       requestBody:
@@ -676,6 +695,8 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404":
           description: "Ticket không nhìn thấy theo RLS (không quét, không lưu)"
+        "409":
+          description: "Phiếu đã đóng hoặc đã hủy, không thể bổ sung tệp đính kèm."
         "422":
           description: "Tệp quá cỡ/rỗng, hoặc clamd báo nhiễm (không ghi SeaweedFS, ghi metadata infected)"
         "503":

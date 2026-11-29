@@ -36,6 +36,53 @@ Trước pull/build: xác định nhánh và cây làm việc sạch, review tha
 Sau pull chạy `up` rồi `verify`; không sửa migration đã áp dụng. Checksum lệch thì dừng và đối chiếu Git,
 không xóa ledger hoặc sửa checksum bằng tay để bỏ qua kiểm tra.
 
+## Secret preflight (#90)
+
+`make up` và `node scripts/dxdesk.mjs up` kiểm trước mọi ghi chuẩn bị và lệnh Docker.
+`DXDESK_DEPLOYMENT` chỉ nhận `local|public`, thiếu biến thì dùng `local`. URL trình duyệt
+`KEYCLOAK_PUBLIC_URL`, `WEB_KEYCLOAK_URL` luôn được kiểm; `WIKI_PUBLIC_URL` khi bật
+`demo-light`/`full`, `METABASE_PUBLIC_URL` khi bật `full`. Local yêu cầu loopback;
+public yêu cầu HTTPS cho host ngoài loopback. URL sai định dạng hoặc có userinfo bị từ chối.
+
+Public chặn secret không rỗng trùng mẫu (không phân biệt hoa thường), chứa `_dev_`,
+`change_me`, `change_before_deploy`. Nhận diện theo đoạn tên `PASSWORD`, `SECRET`, `KEY`,
+`TOKEN`, không coi `KEYCLOAK_VERSION` hay `GATEWAY_SIGNING_KID` là secret.
+Bắt buộc có `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `N8N_DB_PASSWORD`,
+`AUTHENTICATOR_PASSWORD`, `API_DB_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`, `S3_ACCESS_KEY`,
+`S3_SECRET_KEY`, `N8N_ENCRYPTION_KEY`, `ATTACHMENT_SIGNING_KEY`.
+Thông báo lỗi chỉ nêu tên biến/quy tắc, không in giá trị.
+
+Ranh giới: secret automation/Mattermost, Wiki và Metabase cùng token dịch vụ được phép
+trống trước bootstrap vì runner sinh chúng; giá trị không rỗng vẫn bị kiểm mẫu.
+`AI_API_KEY` là tùy chọn, không được runner sinh; bỏ trống không chứng minh AI hoạt động.
+Biến shell (kể cả chuỗi rỗng) ghi đè `.env`, giống ưu tiên Compose. Preflight từ chối
+shell override rỗng/chỉ khoảng trắng của các secret do bước prepare sinh:
+`AUTOMATION_CLIENT_SECRET`, `AUTOMATION_WEBHOOK_KEY`, `MATTERMOST_ADMIN_PASSWORD`,
+`MATTERMOST_DEMO_PASSWORD`, `WIKI_DB_PASSWORD`, `WIKI_ADMIN_PASSWORD`, `WIKI_CLIENT_SECRET`,
+`ASSISTANT_ACTION_KEY`, `METABASE_DB_PASSWORD`, `METABASE_REPORTING_PASSWORD`,
+`METABASE_ADMIN_PASSWORD`, `METABASE_EMBED_SECRET`. Hãy bỏ export các biến này để runner
+sinh vào `.env`, hoặc đặt giá trị shell hợp lệ; mặc định rỗng trong `.env` vẫn được phép.
+`COMPOSE_PROFILES` chứa phần tử `*` bị từ chối trước mọi ghi/Docker vì bootstrap chỉ nhận
+profile theo tên; dùng `full`, `demo-light` hoặc lựa chọn standard không có wildcard.
+Không dùng nội suy `$VAR`, `${VAR}` hay `$$` trong secret: preflight từ chối thay vì đoán
+kết quả khác nhau giữa Node và Compose. Profile/URL có nội suy cũng bị từ chối.
+
+**Public vẫn bị chặn trước mọi tác dụng phụ dù secret hợp lệ.** Đây chỉ là preflight,
+không phải chứng nhận triển khai Internet, không kiểm các lệnh Docker chạy trực tiếp.
+Còn chờ nhóm quyết định bootstrap thay `localDemo`, loại tài khoản demo, realm/SSO public
+(password policy, SSL, brute-force, password grant, redirect/origin và phiên/token),
+HTTPS/reverse proxy, chặn admin/master, cổng/tường lửa, trusted proxy và header bảo mật.
+Các phần hardening còn lại của #90 chưa được triển khai/nghiệm thu ở đây.
+
+**Volume cũ:** sửa mật khẩu trong `.env` không tự thay mật khẩu đã lưu của PostgreSQL,
+Keycloak hoặc dịch vụ khác. Cài mới trên môi trường riêng, hoặc sao lưu rồi xoay từng dịch vụ
+bằng cơ chế quản trị của dịch vụ, cập nhật các bên dùng secret và kiểm đăng nhập/kết nối.
+Không xóa volume để sửa mật khẩu; khóa mã hóa n8n phải có kế hoạch chuyển credentials,
+không thay tùy tiện làm mất khả năng giải mã. Preflight không thực hiện xoay khóa.
+
+Kiểm thử: `node --test tests/check-secrets.test.mjs` (guard thuần và runner trong thư mục
+thử tạm, Docker giả; không đọc/ghi `.env` thật). CI chạy kiểm thử này trong job `rls-integration`.
+
 ## Cấu hình doanh nghiệp và workflow
 
 ```sh
