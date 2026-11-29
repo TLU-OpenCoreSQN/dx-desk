@@ -10,6 +10,7 @@
     "assistant-topics": "node assistant-topics.mjs",
     "browser": "node browser-smoke.mjs",
     "e2e": "playwright test",
+    "ui-audit": "node ui-audit.mjs",
     "native-sso": "node native-sso.mjs",
     "migrations": "node migration-test.mjs"
   },

@@ -108,8 +108,8 @@ export const ThemeSwitcher: React.FC = () => {
         title="Tùy biến giao diện và màu sắc"
         className={`h-9 w-9 rounded-md border flex items-center justify-center transition-all ${
           isOpen
-            ? 'border-primary bg-primary-tint text-[var(--color-primary-ink)] shadow-xs'
-            : 'border-edge bg-surface text-content-muted hover:bg-surface-muted hover:text-content shadow-2xs'
+            ? 'border-primary bg-primary-tint text-primary-ink '
+            : 'border-edge bg-surface text-content-muted hover:bg-surface-muted hover:text-content '
         }`}
       >
         <Palette className="w-4 h-4" />
@@ -121,7 +121,7 @@ export const ThemeSwitcher: React.FC = () => {
           id={panelId}
           role="dialog"
           aria-label="Tùy biến giao diện"
-          className="fixed left-4 right-4 top-16 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-lg border border-edge bg-surface p-2.5 text-xs text-content shadow-lg z-50 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80"
+          className="fixed left-4 right-4 top-16 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-lg border border-edge bg-surface p-2.5 text-xs text-content shadow-raised z-50 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80"
         >
           {/* Section: Kiểu giao diện */}
           <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-content-subtle">
@@ -148,7 +148,7 @@ export const ThemeSwitcher: React.FC = () => {
                       {preset.description}
                     </div>
                   </div>
-                  {selected && <Check className="w-4 h-4 text-[var(--color-primary-ink)] shrink-0" />}
+                  {selected && <Check className="w-4 h-4 text-primary-ink shrink-0" />}
                 </button>
               );
             })}
@@ -177,7 +177,7 @@ export const ThemeSwitcher: React.FC = () => {
                 >
                   <SwatchSquare color={preset.swatch} bg={preset.swatchBg} />
                   <span className="flex-1 text-xs">{preset.label}</span>
-                  {selected && <Check className="w-4 h-4 text-[var(--color-primary-ink)] shrink-0" />}
+                  {selected && <Check className="w-4 h-4 text-primary-ink shrink-0" />}
                 </button>
               );
             })}
@@ -198,7 +198,7 @@ export const ThemeSwitcher: React.FC = () => {
               <SwatchSquare color={customAccentHex} bg={customAccentBgHex} />
               <Pipette className="w-3.5 h-3.5 text-content-subtle" />
               <span className="flex-1 text-xs">Tùy chỉnh</span>
-              {accent === 'custom' && <Check className="w-4 h-4 text-[var(--color-primary-ink)] shrink-0" />}
+              {accent === 'custom' && <Check className="w-4 h-4 text-primary-ink shrink-0" />}
             </button>
           </div>
 
@@ -237,7 +237,7 @@ export const ThemeSwitcher: React.FC = () => {
                 <Grid3x3 className="w-4 h-4 text-content-muted" />
                 <span>Viền ô bảng</span>
               </div>
-              <span className="text-[11px] font-semibold text-[var(--color-primary-ink)]">
+              <span className="text-[11px] font-semibold text-primary-ink">
                 {tableGridLines ? 'Có' : 'Không'}
               </span>
             </button>

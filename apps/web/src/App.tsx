@@ -28,8 +28,8 @@ const AccessGuard: React.FC<{ access: ModuleAccess; when?: ModulePage['when']; c
 
   if (!isAuthenticated) {
     return (
-      <div className="max-w-md mx-auto my-12 p-8 bg-surface rounded-lg border border-edge shadow-md text-center transition-all">
-        <div className="w-12 h-12 rounded-lg bg-status-warning-bg text-status-warning flex items-center justify-center mx-auto mb-4 border border-status-warning-border shadow-2xs">
+      <div className="max-w-md mx-auto my-12 p-8 bg-surface rounded-lg border border-edge shadow-raised text-center transition-all">
+        <div className="w-12 h-12 rounded-lg bg-status-warning-bg text-status-warning flex items-center justify-center mx-auto mb-4 border border-status-warning-border ">
           <ShieldAlert className="w-6 h-6 text-status-warning" aria-hidden="true" />
         </div>
         <h2 className="dx-section-title mb-2">
@@ -44,10 +44,10 @@ const AccessGuard: React.FC<{ access: ModuleAccess; when?: ModulePage['when']; c
             type="button"
             onClick={() => void login()}
             disabled={isKeycloakOffline}
-            className={`w-full py-2.5 px-4 rounded-md text-xs font-semibold shadow-xs flex items-center justify-center gap-2 min-h-[44px] transition-all active:scale-[0.98] ${
+            className={`w-full py-2.5 px-4 rounded-md text-xs font-semibold flex items-center justify-center gap-2 min-h-[44px] transition-all active:scale-[0.98] ${
               isKeycloakOffline
                 ? 'bg-surface-muted text-content-subtle border border-edge cursor-not-allowed'
-                : 'bg-primary hover:bg-primary-hover text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary shadow-xs'
+                : 'bg-primary hover:bg-primary-hover text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary '
             }`}
           >
             <LogIn className="w-4 h-4" />
@@ -69,7 +69,7 @@ const AccessGuard: React.FC<{ access: ModuleAccess; when?: ModulePage['when']; c
       <section className="max-w-md mx-auto my-12 rounded-lg border border-edge bg-surface p-6 text-center" role="alert">
         <h1 className="dx-page-title">Không có quyền truy cập</h1>
         <p className="mt-2 text-sm text-content-muted">Trang này dành cho {access === 'Manager' ? 'Quản lý' : access === 'Agent' ? 'kỹ thuật viên và Quản lý' : 'người dùng đã được cấp vai trò trong DX-Desk'}.</p>
-        <Link className="mt-4 inline-block text-[var(--color-primary-ink)] underline" to="/">Về trang chủ</Link>
+        <Link className="mt-4 inline-block text-primary-ink underline" to="/">Về trang chủ</Link>
       </section>
     );
   }

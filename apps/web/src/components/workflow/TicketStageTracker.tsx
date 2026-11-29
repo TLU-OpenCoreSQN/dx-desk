@@ -106,7 +106,7 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
   return (
     <section
       aria-label="Tiến trình xử lý phiếu"
-      className={`@container rounded-lg border border-edge bg-surface p-4 shadow-2xs ${className}`}
+      className={`@container rounded-lg border border-edge bg-surface p-4 ${className}`}
     >
       {/* Header section with ticket title and current status */}
       {/* Trạng thái và mã phiếu đã có ở header; ở đây chỉ còn tên khối. */}
@@ -132,7 +132,7 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
           <button
             type="button"
             onClick={() => setMobileExpanded(!mobileExpanded)}
-            className="-my-3 inline-flex min-h-11 items-center gap-1 rounded-xs px-2 font-semibold text-[var(--color-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="-my-3 inline-flex min-h-11 items-center gap-1 rounded-xs px-2 font-semibold text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-expanded={mobileExpanded}
           >
             <span>{mobileExpanded ? 'Thu gọn' : 'Xem tiến trình'}</span>
@@ -171,11 +171,11 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
 
             let nodeClass = 'border-2 border-edge bg-surface-muted text-content-muted';
             if (isCompleted) {
-              nodeClass = 'border-2 border-status-success bg-status-success text-white shadow-2xs';
+              nodeClass = 'border-2 border-action-success bg-action-success text-white ';
             } else if (isBranchPoint) {
               nodeClass = isBranchWaiting
-                ? 'border-2 border-status-warning bg-status-warning text-white ring-4 ring-status-warning-bg'
-                : 'border-2 border-status-pending bg-status-pending text-white ring-4 ring-status-pending-bg';
+                ? 'border-2 border-action-warning bg-action-warning text-white ring-4 ring-status-warning-bg'
+                : 'border-2 border-action-pending bg-action-pending text-white ring-4 ring-status-pending-bg';
             } else if (isCurrent) {
               nodeClass = 'border-2 border-primary bg-primary text-white ring-4 ring-primary-tint';
             }
@@ -223,7 +223,7 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
                   <span
                     className={`text-xs font-semibold ${
                       isCurrent || isBranchPoint
-                        ? 'text-[var(--color-primary-ink)] font-bold'
+                        ? 'text-primary-ink font-bold'
                         : isCompleted
                         ? 'text-content'
                         : 'text-content-muted'
@@ -259,7 +259,7 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-warning text-white">
                 <Pause className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <h3 className="text-xs font-bold uppercase tracking-wider">
@@ -281,7 +281,7 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
               <button
                 type="button"
                 onClick={() => onActionClick('reply')}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-status-warning px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-warning"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-action-warning px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-warning"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 <span>Phản hồi ngay</span>
@@ -301,7 +301,7 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-pending text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-pending text-white">
                 <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <h3 className="text-xs font-bold uppercase tracking-wider">
@@ -323,7 +323,7 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
           className="mt-4 rounded-md border border-status-danger-border bg-status-danger-bg p-3.5 @2xl:p-4 text-status-danger"
         >
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-danger text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-danger text-white">
               <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <h3 className="text-xs font-bold uppercase tracking-wider">

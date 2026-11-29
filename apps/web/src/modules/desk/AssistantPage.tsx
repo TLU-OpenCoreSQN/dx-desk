@@ -470,7 +470,7 @@ export function AssistantPage() {
   return (
     <section
       aria-label="Trợ lý AI"
-      className="relative flex h-[calc(100dvh-9rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-edge bg-surface text-content shadow-sm"
+      className="relative flex h-[calc(100dvh-9rem)] min-h-[32rem] overflow-hidden rounded-lg border border-edge bg-surface text-content "
     >
       {sidebarOpen && (
         <button
@@ -579,7 +579,7 @@ export function AssistantPage() {
             <button
               onClick={() => void olderSessions()}
               disabled={mutating}
-              className="w-full rounded-lg p-3 text-xs text-[var(--color-primary-ink)]"
+              className="w-full rounded-lg p-3 text-xs text-primary-ink"
             >
               Tải thêm hội thoại
             </button>
@@ -628,14 +628,14 @@ export function AssistantPage() {
                   <button
                     onClick={() => void olderTurns()}
                     disabled={mutating}
-                    className="mx-auto mt-4 block rounded-lg border border-edge px-4 py-2 text-xs text-[var(--color-primary-ink)]"
+                    className="mx-auto mt-4 block rounded-lg border border-edge px-4 py-2 text-xs text-primary-ink"
                   >
                     Tải tin nhắn cũ
                   </button>
                 )}
                 {!turns.length && (
                   <div className="flex min-h-64 flex-col items-center justify-center gap-3 py-12 text-center">
-                    <MessageSquare size={28} className="text-[var(--color-primary-ink)]" />
+                    <MessageSquare size={28} className="text-primary-ink" />
                     <h2 className="text-xl font-semibold">Bạn cần hỗ trợ việc gì?</h2>
                     <p className="max-w-sm text-sm leading-6 text-content-muted">
                       Hỏi về sự cố IT hoặc tiếp tục trao đổi trong cuộc trò chuyện của bạn.
@@ -664,7 +664,7 @@ export function AssistantPage() {
         <div className="border-t border-edge bg-surface px-4 py-3 sm:px-6">
           <form
             onSubmit={(event) => void submit(event)}
-            className="mx-auto max-w-3xl rounded-2xl border border-edge bg-background p-3 focus-within:border-primary"
+            className="mx-auto max-w-3xl rounded-lg border border-edge bg-background p-3 focus-within:border-primary"
           >
             <label htmlFor={inputId} className="sr-only">
               Câu hỏi hỗ trợ IT
@@ -763,7 +763,7 @@ export function AssistantPage() {
           <button
             disabled={mutating}
             onClick={() => void remove()}
-            className="min-h-10 rounded-lg bg-danger px-4 text-sm font-semibold text-white"
+            className="min-h-10 rounded-lg bg-action-danger px-4 text-sm font-semibold text-white"
           >
             Xóa cuộc trò chuyện
           </button>

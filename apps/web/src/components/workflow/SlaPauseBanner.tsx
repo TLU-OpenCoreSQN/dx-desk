@@ -139,10 +139,10 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className={`rounded-md border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning shadow-2xs ${className}`}
+        className={`rounded-md border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
       >
         <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-white">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-warning text-white">
             <Pause className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
           <h2 className="text-xs font-bold uppercase tracking-wider">Đang chờ bạn phản hồi</h2>
@@ -160,11 +160,11 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className={`rounded-md border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning shadow-2xs ${className}`}
+        className={`rounded-md border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-warning text-white">
               <Pause className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <h2 className="text-xs font-bold uppercase tracking-wider">
@@ -201,10 +201,10 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
       return (
         <div
           role="status"
-          className={`rounded-md border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning shadow-2xs ${className}`}
+          className={`rounded-md border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
         >
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-warning text-white">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <h2 className="text-xs font-bold uppercase tracking-wider">Phiếu đang chậm hơn dự kiến</h2>
@@ -221,11 +221,11 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
     return (
       <div
         role="status"
-        className={`rounded-md border border-status-danger-border bg-status-danger-bg p-3.5 text-status-danger shadow-2xs ${className}`}
+        className={`rounded-md border border-status-danger-border bg-status-danger-bg p-3.5 text-status-danger ${className}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-danger text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-danger text-white">
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <h2 className="text-xs font-bold uppercase tracking-wider">
@@ -250,17 +250,17 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
 
   return (
     <div
-      className={`rounded-md border border-edge bg-surface p-3.5 shadow-2xs ${className}`}
+      className={`rounded-md border border-edge bg-surface p-3.5 ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Clock className="h-4 w-4 text-[var(--color-primary-ink)] shrink-0" aria-hidden="true" />
+          <Clock className="h-4 w-4 text-primary-ink shrink-0" aria-hidden="true" />
           <span className="text-xs font-semibold text-content">
             {forRequester ? 'Thời hạn xử lý dự kiến' : 'Cam kết thời hạn xử lý (SLA)'}
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="tabular-nums text-xs font-bold text-[var(--color-primary-ink)]">
+          <span className="tabular-nums text-xs font-bold text-primary-ink">
             {formatDuration(remainingMs)} còn lại
           </span>
           <span className="tabular-nums text-xs text-content-muted">

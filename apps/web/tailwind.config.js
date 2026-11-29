@@ -38,6 +38,16 @@ export default {
           tint: 'var(--color-primary-tint)',
           border: 'var(--color-primary-border)',
           text: 'var(--color-primary-text)',
+          ink: 'var(--color-primary-ink)',
+        },
+        // Solid fills that carry white labels in both light and dark mode.
+        action: {
+          success: 'var(--color-action-success)',
+          'success-hover': 'var(--color-action-success-hover)',
+          danger: 'var(--color-action-danger)',
+          'danger-hover': 'var(--color-action-danger-hover)',
+          warning: 'var(--color-action-warning)',
+          pending: 'var(--color-action-pending)',
         },
         state: {
           hover: 'var(--color-state-hover)',
@@ -76,7 +86,7 @@ export default {
         // Legacy backward compatibility mappings
         success: {
           DEFAULT: 'var(--color-status-success)',
-          hover: 'var(--emerald-600)',
+          hover: 'var(--color-success-hover)',
           tint: 'var(--color-status-success-bg)',
           border: 'var(--color-status-success-border)',
         },
@@ -88,7 +98,7 @@ export default {
         },
         danger: {
           DEFAULT: 'var(--color-status-danger)',
-          hover: 'var(--rose-600)',
+          hover: 'var(--color-danger-hover)',
           tint: 'var(--color-status-danger-bg)',
           border: 'var(--color-status-danger-border)',
         },
@@ -127,6 +137,11 @@ export default {
         xl: 'var(--radius-xl, 12px)',
         '2xl': 'var(--radius-2xl, 16px)',
         full: 'var(--radius-full, 9999px)',
+      },
+      // Two elevation levels only; cards and panels use borders (DESIGN.md).
+      boxShadow: {
+        raised: 'var(--shadow-raised)',
+        overlay: 'var(--shadow-overlay)',
       },
       fontFamily: {
         sans: ['var(--font-sans)'],

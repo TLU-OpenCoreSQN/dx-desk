@@ -108,7 +108,7 @@ export function TicketAiSuggestion({ ticketId, ticketStatus, assignedTo, categor
       )}
 
       {draft && (
-        <section aria-labelledby={heading} className="space-y-3 rounded-lg border border-edge bg-surface p-4 text-sm shadow-2xs">
+        <section aria-labelledby={heading} className="space-y-3 rounded-lg border border-edge bg-surface p-4 text-sm ">
           <h2 id={heading} className="font-semibold text-content">Chỉnh sửa đề xuất của AI</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-semibold text-content">Danh mục

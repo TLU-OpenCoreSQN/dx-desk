@@ -95,7 +95,7 @@ export function RequestCard({ request, user, onChanged }: { request: DeviceReque
             Mã {shortId(request.id)} · gửi {formatTime(request.created_at)} · đơn vị {request.department}
           </p>
         </div>
-        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold shadow-2xs ${STATUS_STYLES[request.status]}`}>
+        <span className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLES[request.status]}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOTS[request.status]}`} aria-hidden="true" />
           {STATUS_LABELS[request.status]}
         </span>
@@ -109,7 +109,7 @@ export function RequestCard({ request, user, onChanged }: { request: DeviceReque
           <textarea id={`note-${request.id}`} rows={2} maxLength={2000} value={note} onChange={event => setNote(event.target.value)}
             aria-invalid={!!noteError} aria-describedby={noteError ? `note-error-${request.id}` : undefined}
             placeholder="Nhập lý do từ chối (tối thiểu 5 ký tự)…"
-            className="mt-1.5 w-full rounded-md border border-edge bg-surface px-3 py-2 text-sm text-content focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all shadow-2xs" />
+            className="mt-1.5 w-full rounded-md border border-edge bg-surface px-3 py-2 text-sm text-content focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all " />
           {noteError && <p id={`note-error-${request.id}`} className="mt-1 text-xs text-danger">{noteError}</p>}
         </div>
       )}
@@ -118,23 +118,23 @@ export function RequestCard({ request, user, onChanged }: { request: DeviceReque
         {actions.filter(action => !rejecting || action.needsNote).map(action => (
           <button key={action.to} type="button" disabled={busy} onClick={() => choose(action)}
             className={action.to === 'rejected'
-              ? 'rounded-md border border-danger-edge bg-surface px-3.5 py-1.5 text-xs font-semibold text-danger hover:bg-danger-tint disabled:opacity-60 transition-all shadow-2xs'
-              : 'rounded-md bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover active:bg-primary-active disabled:opacity-60 transition-all shadow-xs'}>
+              ? 'rounded-md border border-danger-edge bg-surface px-3.5 py-1.5 text-xs font-semibold text-danger hover:bg-danger-tint disabled:opacity-60 transition-all '
+              : 'rounded-md bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover active:bg-primary-active disabled:opacity-60 transition-all '}>
             {rejecting && action.needsNote ? 'Xác nhận từ chối' : action.label}
           </button>
         ))}
         {rejecting && (
           <button type="button" onClick={() => { setRejecting(false); setNoteError(null); }}
-            className="rounded-md border border-edge bg-surface px-3 py-1.5 text-xs font-medium hover:bg-surface-warm transition-all shadow-2xs">Hủy</button>
+            className="rounded-md border border-edge bg-surface px-3 py-1.5 text-xs font-medium hover:bg-surface-warm transition-all ">Hủy</button>
         )}
         {request.status === 'handed_over' && (request.requester_id === user.id || request.decided_by === user.id || user.roles.includes('Agent')) && (
           <button type="button" disabled={busy} onClick={() => void download()}
-            className="rounded-md border border-primary-edge bg-primary-tint px-3.5 py-1.5 text-xs font-semibold text-primary-text hover:bg-surface disabled:opacity-60 transition-all shadow-2xs">
+            className="rounded-md border border-primary-edge bg-primary-tint px-3.5 py-1.5 text-xs font-semibold text-primary-text hover:bg-surface disabled:opacity-60 transition-all ">
             Tải biên bản (PDF)
           </button>
         )}
         <button type="button" disabled={historyBusy} onClick={() => void toggleHistory()} aria-expanded={!!events}
-          className="rounded-md border border-edge bg-surface px-3 py-1.5 text-xs font-medium hover:bg-surface-warm disabled:opacity-60 transition-all shadow-2xs">
+          className="rounded-md border border-edge bg-surface px-3 py-1.5 text-xs font-medium hover:bg-surface-warm disabled:opacity-60 transition-all ">
           {events ? 'Ẩn lịch sử' : historyBusy ? 'Đang tải…' : 'Lịch sử'}
         </button>
       </div>

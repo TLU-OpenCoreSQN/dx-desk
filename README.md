@@ -45,6 +45,8 @@ HTTPS/proxy và hardening còn chờ quyết định nhóm. Secret dịch vụ d
 Đổi `.env` không tự xoay mật khẩu trong volume hiện có; xem [vận hành](docs/van-hanh.md#secret-preflight-90).
 Kiểm thử độc lập, không Docker: `node --test tests/check-secrets.test.mjs`.
 
+Giao diện theo [DESIGN.md](DESIGN.md); rà tương phản và bố cục bằng dữ liệu giả: `npm run ui-audit --prefix tools/testing`.
+
 Các lệnh khác: `make down` (dừng, giữ dữ liệu), `make reset` (xóa dữ liệu và dựng lại từ đầu), `make logs SERVICE=keycloak`,
 `make backup` / `make restore BACKUP=<thư-mục>` (sao lưu và khôi phục, xem [cài đặt](docs/cai-dat.md#sao-lưu-và-khôi-phục-w7-01)).
 Lần đầu ClamAV cần vài phút để tải cơ sở dữ liệu mẫu virus.

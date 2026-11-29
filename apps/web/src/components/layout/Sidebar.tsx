@@ -103,7 +103,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             isCompact ? 'justify-center px-2' : ''
           } ${
             isActive
-              ? 'bg-state-selected text-[var(--color-primary-ink)] font-semibold'
+              ? 'bg-state-selected text-primary-ink font-semibold'
               : 'text-content-muted hover:bg-state-hover hover:text-content'
           }`
         }
@@ -171,9 +171,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         {/* Footer info */}
         <div className="mt-auto border-t border-edge p-3 text-xs text-content-muted">
           {!isCompact ? (
-            <div className="bg-surface/80 p-2.5 rounded-md border border-edge shadow-2xs">
+            <div className="bg-surface/80 p-2.5 rounded-md border border-edge ">
               <div className="flex items-center gap-2 font-semibold text-content">
-                <div className="w-5 h-5 rounded-sm bg-primary-tint flex items-center justify-center text-[var(--color-primary-text)]">
+                <div className="w-5 h-5 rounded-sm bg-primary-tint flex items-center justify-center text-primary-text">
                   <Shield size={13} />
                 </div>
                 <span className="text-xs">TLU-OpenCoreSQN</span>
@@ -184,7 +184,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             </div>
           ) : (
             <div className="flex justify-center py-1" title="TLU-OpenCoreSQN: Hệ thống hỗ trợ IT">
-              <div className="w-7 h-7 rounded-sm bg-surface border border-edge flex items-center justify-center text-[var(--color-primary-ink)] shadow-2xs">
+              <div className="w-7 h-7 rounded-sm bg-surface border border-edge flex items-center justify-center text-primary-ink ">
                 <Shield size={15} />
               </div>
             </div>
@@ -221,11 +221,11 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           <div
             onClick={onClose}
             aria-hidden="true"
-            className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+            className="absolute inset-0 bg-slate-950/60 transition-opacity"
           />
 
           {/* Drawer container */}
-          <div className="absolute inset-y-0 left-0 w-64 max-w-[85vw] shadow-lg dx-drawer-panel">
+          <div className="absolute inset-y-0 left-0 w-64 max-w-[85vw] shadow-raised dx-drawer-panel">
             <button
               type="button"
               aria-label="Đóng menu"

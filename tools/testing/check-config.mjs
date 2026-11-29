@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
 // SPDX-License-Identifier: Apache-2.0
-import { readFile, access } from 'node:fs/promises';
+import { readFile, access, readdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -169,5 +169,33 @@ for (const app of ['api', 'web', 'device-request']) {
   assert.ok(!('Strict-Transport-Security' in headers), 'HSTS is set by the HTTPS proxy only');
   assert.equal(compose.services.postgrest.environment.PGRST_CLIENT_ERROR_VERBOSITY, 'minimal');
 }
+// #83: both apps share the semantic token block, and decorative styles do not come back.
+{
+  const tokens = css => css.replace(/\r\n/g, '\n').split('/* === LAYER 2: SEMANTIC TOKENS (LIGHT THEME) === */')[1]
+    ?.split('/* === LAYER 3: COMPONENT TOKENS === */')[0];
+  const web = tokens(await read('apps/web/src/index.css'));
+  assert.ok(web, 'web token block markers are missing');
+  assert.equal(tokens(await read('apps/device-request/src/index.css')), web, 'device app semantic tokens differ from web');
+  const rules = [
+    ['arbitrary color variable (use a theme class)', /\[(?:color:)?var\(--color-/],
+    ['gradient', /bg-gradient|bg-linear-|linear-gradient|radial-gradient/],
+    ['glass effect', /backdrop-blur|backdrop-filter/],
+    ['large radius', /(?<![\w-])rounded(?:-[trbl]{1,2})?-(?:2xl|3xl)(?![\w-])/],
+    ['shadow outside the two tokens', /(?<![\w-])shadow-(?:2xs|xs|sm|md|lg|xl|2xl|inner|\[)/],
+    ['decorative sparkle icon', /\bSparkles\b/],
+  ];
+  const violations = [];
+  for (const app of ['apps/web/src', 'apps/device-request/src']) {
+    for (const entry of await readdir(resolve(root, app), { recursive: true })) {
+      const file = `${app}/${entry.replaceAll('\\', '/')}`;
+      if (!/\.(tsx?|css)$/.test(file) || file.includes('/test/')) continue;
+      (await read(file)).split('\n').forEach((line, index) => {
+        for (const [name, pattern] of rules) if (pattern.test(line)) violations.push(`${file}:${index + 1} ${name}`);
+      });
+    }
+  }
+  assert.deepEqual(violations, [], 'DESIGN.md violations:\n' + violations.join('\n'));
+}
+console.log('PASS shared design tokens and no decorative styles (#83)');
 console.log('PASS loopback-only ports, pinned images, gateway security headers, minimal REST errors');
 console.log('PASS config references, enterprise schema/projection/workflows, assistant topics, env completeness, Keycloak audiences, YAML and package locks');

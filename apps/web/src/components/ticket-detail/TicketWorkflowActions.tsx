@@ -351,15 +351,15 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
   return (
     <aside aria-label="Thao tác chuyển trạng thái" className="z-10 lg:sticky lg:top-20 lg:self-start">
       <div
-        className={`lg:max-h-[calc(100vh_-_6rem)] lg:overflow-y-auto lg:rounded-[8px] lg:border lg:border-[var(--color-edge-subtle)] lg:bg-surface lg:shadow-2xs ${
+        className={`lg:max-h-[calc(100vh_-_6rem)] lg:overflow-y-auto lg:rounded-[8px] lg:border lg:border-edge-subtle lg:bg-surface ${
           isBottomBar
-            ? 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:max-h-[70vh] max-lg:overflow-y-auto max-lg:border-t max-lg:border-[var(--color-edge-subtle)] max-lg:bg-surface/95 max-lg:px-4 max-lg:pb-3 max-lg:pt-3 max-lg:shadow-[0_-8px_24px_rgba(33,31,27,0.12)] max-lg:backdrop-blur-sm'
+            ? 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:max-h-[70vh] max-lg:overflow-y-auto max-lg:border-t max-lg:border-edge-subtle max-lg:bg-surface max-lg:px-4 max-lg:pb-3 max-lg:pt-3 max-lg:shadow-raised'
             : ''
         }`}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--color-edge-subtle)] px-4 py-3 max-lg:hidden bg-[var(--color-surface-sidebar)]">
+        <div className="flex items-center justify-between gap-2 border-b border-edge-subtle px-4 py-3 max-lg:hidden bg-surface-sidebar">
           <div className="flex min-w-0 items-center gap-2">
-            <GitBranch className="h-4 w-4 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+            <GitBranch className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
             <h2 className="dx-section-title truncate">
               Thao tác
             </h2>
@@ -384,7 +384,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
                 type="button"
                 onClick={() => setSuccessMessage(null)}
                 aria-label="Đóng thông báo chuyển trạng thái"
-                className="-mr-1 -mt-0.5 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[4px] text-[var(--color-content-muted)] transition-colors hover:text-[var(--color-content)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] lg:min-h-8 lg:min-w-8"
+                className="-mr-1 -mt-0.5 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[4px] text-content-muted transition-colors hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:min-h-8 lg:min-w-8"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -412,7 +412,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
                 }
               }}
               aria-labelledby="transition-dialog-title"
-              className="space-y-3 rounded-[4px] border border-[var(--color-primary-border)] bg-surface-warm p-3 sm:p-4"
+              className="space-y-3 rounded-[4px] border border-primary-border bg-surface-warm p-3 sm:p-4"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -420,12 +420,12 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
                     id="transition-dialog-title"
                     ref={formHeadingRef}
                     tabIndex={-1}
-                    className="break-words outline-none text-sm font-bold leading-snug text-[var(--color-content)]"
+                    className="break-words outline-none text-sm font-bold leading-snug text-content"
                   >
                     Chuyển phiếu sang “{statusLabel(activeEdge.to)}”
                   </h3>
                   {activeEdge.hint && (
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--color-content-muted)]">
+                    <p className="mt-1 text-xs leading-relaxed text-content-muted">
                       {activeEdge.hint}
                     </p>
                   )}
@@ -434,7 +434,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
                   type="button"
                   onClick={cancelTransitionForm}
                   aria-label="Đóng form chuyển trạng thái"
-                  className="-mr-1 -mt-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[4px] text-[var(--color-content-muted)] transition-colors hover:text-[var(--color-content)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] lg:min-h-8 lg:min-w-8"
+                  className="-mr-1 -mt-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[4px] text-content-muted transition-colors hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:min-h-8 lg:min-w-8"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -589,23 +589,23 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
             <form onSubmit={sendReply} noValidate aria-labelledby="reply-composer-title" className="space-y-3">
               <h3
                 id="reply-composer-title"
-                className="flex items-center gap-2 text-sm font-bold leading-snug text-[var(--color-content)]"
+                className="flex items-center gap-2 text-sm font-bold leading-snug text-content"
               >
-                <MessageSquare className="h-4 w-4 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+                <MessageSquare className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
                 Trả lời kỹ thuật viên
               </h3>
 
               <figure className="rounded-md border border-status-warning-border bg-status-warning-bg px-3 py-2.5">
-                <figcaption className="text-xs font-semibold text-[var(--color-content)]">
+                <figcaption className="text-xs font-semibold text-content">
                   {infoRequest?.actor_name ? `${infoRequest.actor_name} cần bạn bổ sung` : 'Kỹ thuật viên cần bạn bổ sung'}
                   {infoRequest && (
-                    <span className="font-normal text-[var(--color-content-muted)]">
+                    <span className="font-normal text-content-muted">
                       {' · '}
                       <time dateTime={infoRequest.created_at}>{formatRequestTime(infoRequest.created_at)}</time>
                     </span>
                   )}
                 </figcaption>
-                <blockquote className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--color-content)]">
+                <blockquote className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-content">
                   {infoRequestNote ??
                     'Kỹ thuật viên chưa ghi cụ thể. Hãy mô tả tình trạng hiện tại hoặc thông tin bạn có thể cung cấp.'}
                 </blockquote>
@@ -614,7 +614,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
               <div>
                 <label
                   htmlFor="reply-note"
-                  className="mb-1.5 block text-xs font-semibold text-[var(--color-content)]"
+                  className="mb-1.5 block text-xs font-semibold text-content"
                 >
                   Nội dung phản hồi
                 </label>
@@ -689,7 +689,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
       </div>
 
       {!activeEdge && destructiveTransitions.length > 0 && (
-        <div className="mt-3 flex flex-col gap-2 max-lg:border-t max-lg:border-[var(--color-edge-subtle)] max-lg:pt-4">
+        <div className="mt-3 flex flex-col gap-2 max-lg:border-t max-lg:border-edge-subtle max-lg:pt-4">
           {destructiveTransitions.map((edge) => {
             const Icon = STATUS_ICONS[edge.to];
             return (

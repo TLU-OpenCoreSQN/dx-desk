@@ -34,7 +34,7 @@ const TABLE_GRID = 'lg:grid-cols-[84px_minmax(0,1fr)_104px_140px_120px_116px]';
 const MOBILE_GRID = 'grid-cols-[auto_minmax(0,1fr)_auto]';
 
 const FOCUS_RING =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]';
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 const VALID_PRIORITIES = ['all', 'critical', 'high', 'normal', 'low'];
 const VALID_STATUSES = [
@@ -274,31 +274,31 @@ export const TicketListPage: React.FC = () => {
   return (
     <div className="w-full space-y-5">
       {/* Page title & primary actions */}
-      <div className="flex flex-col gap-3 border-b border-[var(--color-edge-subtle)] pb-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-edge-subtle pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="dx-page-title">
               Danh sách phiếu yêu cầu IT
             </h1>
-            <span className="inline-flex items-center rounded-[4px] border border-[var(--color-primary-border)] bg-[var(--color-primary-tint)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-primary-text)] shadow-2xs">
+            <span className="inline-flex items-center rounded-[4px] border border-primary-border bg-primary-tint px-2.5 py-0.5 text-[11px] font-semibold text-primary-text ">
               {isStaff ? 'Toàn bộ phiếu' : 'Phiếu của tôi'}
             </span>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--color-content-muted)]">
+          <p className="mt-1 text-xs leading-relaxed text-content-muted">
             Mỗi trang hiển thị tối đa {PAGE_SIZE} phiếu. Tìm kiếm và bộ lọc chỉ áp dụng cho
             trang đang xem - dùng phân trang để xem các phiếu còn lại.
           </p>
         </div>
 
         <div className="flex flex-wrap shrink-0 items-center gap-2.5">
-          <div role="group" aria-label="Chế độ xem" className="inline-flex rounded-md border border-edge bg-surface p-0.5 shadow-2xs">
+          <div role="group" aria-label="Chế độ xem" className="inline-flex rounded-md border border-edge bg-surface p-0.5 ">
             <button
               type="button"
               aria-pressed={viewMode === 'table'}
               onClick={() => updateSearchParams({ view: undefined })}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[4px] transition-colors ${
                 viewMode === 'table'
-                  ? 'bg-primary text-white shadow-2xs'
+                  ? 'bg-primary text-white '
                   : 'text-content-muted hover:text-content hover:bg-surface-muted'
               }`}
             >
@@ -311,7 +311,7 @@ export const TicketListPage: React.FC = () => {
               onClick={() => updateSearchParams({ view: 'kanban' })}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[4px] transition-colors ${
                 viewMode === 'kanban'
-                  ? 'bg-primary text-white shadow-2xs'
+                  ? 'bg-primary text-white '
                   : 'text-content-muted hover:text-content hover:bg-surface-muted'
               }`}
             >
@@ -324,11 +324,11 @@ export const TicketListPage: React.FC = () => {
             type="button"
             onClick={() => void loadData(offset)}
             disabled={isLoading}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[6px] border border-[var(--color-edge-subtle)] bg-surface px-3.5 text-xs font-semibold text-[var(--color-content)] shadow-2xs transition-all hover:bg-[var(--color-surface-muted)] hover:border-[var(--color-edge)] disabled:cursor-not-allowed disabled:text-[var(--color-content-subtle)] sm:min-h-[38px] ${FOCUS_RING}`}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[6px] border border-edge-subtle bg-surface px-3.5 text-xs font-semibold text-content transition-all hover:bg-surface-muted hover:border-edge disabled:cursor-not-allowed disabled:text-content-subtle sm:min-h-[38px] ${FOCUS_RING}`}
             title="Làm mới danh sách"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 text-[var(--color-content-muted)] ${isLoading ? 'animate-spin' : ''}`}
+              className={`h-3.5 w-3.5 text-content-muted ${isLoading ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
             <span>Làm mới</span>
@@ -336,7 +336,7 @@ export const TicketListPage: React.FC = () => {
 
           <Link
             to="/tickets/new"
-            className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[6px] bg-primary hover:bg-primary-hover active:bg-primary-active px-4 text-sm font-semibold text-white shadow-xs transition-all active:scale-[0.98] sm:min-h-[38px] ${FOCUS_RING}`}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[6px] bg-primary hover:bg-primary-hover active:bg-primary-active px-4 text-sm font-semibold text-white transition-all active:scale-[0.98] sm:min-h-[38px] ${FOCUS_RING}`}
           >
             <PlusCircle className="h-4 w-4" aria-hidden="true" />
             <span>Tạo phiếu mới</span>
@@ -347,19 +347,19 @@ export const TicketListPage: React.FC = () => {
       {/* Consolidated toolbar: search + filters + clear + result count */}
       <section
         aria-label="Tìm kiếm và lọc phiếu"
-        className="rounded-[8px] border border-[var(--color-edge-subtle)] bg-surface p-4 shadow-2xs transition-all"
+        className="rounded-[8px] border border-edge-subtle bg-surface p-4 transition-all"
       >
         <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
           <div className="min-w-0 flex-1">
             <label
               htmlFor="ticket-search"
-              className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--color-content-muted)]"
+              className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-content-muted"
             >
               Tìm kiếm
             </label>
             <div className="relative">
               <Search
-                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-content-subtle)]"
+                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-subtle"
                 aria-hidden="true"
               />
               <input
@@ -369,14 +369,14 @@ export const TicketListPage: React.FC = () => {
                 placeholder="Tìm theo mã hoặc tiêu đề trong trang này..."
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="min-h-[42px] w-full rounded-[6px] border border-[var(--color-edge-subtle)] bg-[var(--color-surface-sidebar)] py-2 pl-9 pr-10 text-xs text-[var(--color-content)] placeholder:text-[var(--color-content-subtle)] focus:border-[var(--color-primary)] focus:bg-surface focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition-all sm:min-h-[38px]"
+                className="min-h-[42px] w-full rounded-[6px] border border-edge-subtle bg-surface-sidebar py-2 pl-9 pr-10 text-xs text-content placeholder:text-content-subtle focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-primary transition-all sm:min-h-[38px]"
               />
               {searchQuery !== '' && (
                 <button
                   type="button"
                   onClick={() => handleSearchChange('')}
                   aria-label="Xóa từ khóa tìm kiếm"
-                  className={`absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[4px] text-[var(--color-content-subtle)] transition-colors hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-content)] ${FOCUS_RING}`}
+                  className={`absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[4px] text-content-subtle transition-colors hover:bg-surface-muted hover:text-content ${FOCUS_RING}`}
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -388,7 +388,7 @@ export const TicketListPage: React.FC = () => {
             <div className="min-w-0">
               <label
                 htmlFor="ticket-filter-priority"
-                className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--color-content-muted)]"
+                className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-content-muted"
               >
                 Ưu tiên
               </label>
@@ -397,7 +397,7 @@ export const TicketListPage: React.FC = () => {
                 aria-label="Mức ưu tiên"
                 value={filterPriority}
                 onChange={(e) => handlePriorityChange(e.target.value)}
-                className="min-h-[42px] w-full rounded-[6px] border border-[var(--color-edge-subtle)] bg-[var(--color-surface-sidebar)] px-3 py-1.5 text-xs text-[var(--color-content)] focus:border-[var(--color-primary)] focus:bg-surface focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition-all sm:min-h-[38px] sm:w-[168px]"
+                className="min-h-[42px] w-full rounded-[6px] border border-edge-subtle bg-surface-sidebar px-3 py-1.5 text-xs text-content focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-primary transition-all sm:min-h-[38px] sm:w-[168px]"
               >
                 <option value="all">Tất cả ưu tiên</option>
                 <option value="critical">Khẩn cấp</option>
@@ -410,7 +410,7 @@ export const TicketListPage: React.FC = () => {
             <div className="min-w-0">
               <label
                 htmlFor="ticket-filter-status"
-                className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--color-content-muted)]"
+                className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-content-muted"
               >
                 Trạng thái
               </label>
@@ -419,7 +419,7 @@ export const TicketListPage: React.FC = () => {
                 aria-label="Trạng thái"
                 value={filterStatus}
                 onChange={(e) => handleStatusChange(e.target.value)}
-                className="min-h-[42px] w-full rounded-[6px] border border-[var(--color-edge-subtle)] bg-[var(--color-surface-sidebar)] px-3 py-1.5 text-xs text-[var(--color-content)] focus:border-[var(--color-primary)] focus:bg-surface focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition-all sm:min-h-[38px] sm:w-[176px]"
+                className="min-h-[42px] w-full rounded-[6px] border border-edge-subtle bg-surface-sidebar px-3 py-1.5 text-xs text-content focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-primary transition-all sm:min-h-[38px] sm:w-[176px]"
               >
                 <option value="all">Tất cả trạng thái</option>
                 <option value="new">Mới tạo</option>
@@ -439,7 +439,7 @@ export const TicketListPage: React.FC = () => {
             <button
               type="button"
               onClick={resetFilters}
-              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[6px] border border-[var(--color-edge-subtle)] bg-[var(--color-surface-warm)] px-3 text-xs font-semibold text-[var(--color-content)] transition-all hover:bg-[var(--color-surface-muted)] sm:min-h-[38px] ${FOCUS_RING}`}
+              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[6px] border border-edge-subtle bg-surface-warm px-3 text-xs font-semibold text-content transition-all hover:bg-surface-muted sm:min-h-[38px] ${FOCUS_RING}`}
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Bỏ lọc</span>
@@ -447,8 +447,8 @@ export const TicketListPage: React.FC = () => {
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] leading-relaxed border-t border-[var(--color-edge-subtle)] pt-2.5">
-          <p aria-live="polite" className="font-semibold text-[var(--color-content)]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] leading-relaxed border-t border-edge-subtle pt-2.5">
+          <p aria-live="polite" className="font-semibold text-content">
             {isLoading
               ? 'Đang tải dữ liệu...'
               : error
@@ -457,7 +457,7 @@ export const TicketListPage: React.FC = () => {
                   ? resultSummary
                   : 'Không có phiếu nào trên trang này'}
           </p>
-          <p className="text-[var(--color-content-subtle)]">Áp dụng cho trang đang xem.</p>
+          <p className="text-content-subtle">Áp dụng cho trang đang xem.</p>
         </div>
       </section>
 
@@ -477,7 +477,7 @@ export const TicketListPage: React.FC = () => {
             description="Hãy quay lại trang trước để xem các phiếu đã tải."
             actionText="Quay lại trang trước"
             onAction={handlePrevPage}
-            icon={<Inbox className="h-6 w-6 text-[var(--color-content-muted)]" aria-hidden="true" />}
+            icon={<Inbox className="h-6 w-6 text-content-muted" aria-hidden="true" />}
           />
         ) : tickets.length === 0 && !hasActiveFilters ? (
           <EmptyState
@@ -485,7 +485,7 @@ export const TicketListPage: React.FC = () => {
             description="Hệ thống chưa ghi nhận phiếu hỗ trợ IT nào trong danh mục này. Bạn có thể tạo phiếu mới để gửi sự cố tới bộ phận hỗ trợ."
             actionText="Tạo phiếu hỗ trợ ngay"
             onAction={() => navigate('/tickets/new')}
-            icon={<Inbox className="h-6 w-6 text-[var(--color-content-muted)]" aria-hidden="true" />}
+            icon={<Inbox className="h-6 w-6 text-content-muted" aria-hidden="true" />}
           />
         ) : (
           <EmptyState
@@ -497,7 +497,7 @@ export const TicketListPage: React.FC = () => {
             }
             actionText="Xóa bộ lọc"
             onAction={resetFilters}
-            icon={<SearchX className="h-6 w-6 text-[var(--color-content-muted)]" aria-hidden="true" />}
+            icon={<SearchX className="h-6 w-6 text-content-muted" aria-hidden="true" />}
           />
         )
       ) : viewMode === 'kanban' ? (
@@ -521,12 +521,12 @@ export const TicketListPage: React.FC = () => {
         // header sticky, header bị ghim cách mép khung 56px và đè lên phiếu đầu tiên.
         <div
           data-testid="ticket-table"
-          className="rounded-[8px] border border-[var(--color-edge-subtle)] bg-surface shadow-2xs overflow-clip"
+          className="rounded-[8px] border border-edge-subtle bg-surface overflow-clip"
         >
           {/* Sticky column header (desktop only, sticks below the app header) */}
           <div
             aria-hidden="true"
-            className={`dx-ticket-list-header sticky top-14 z-20 hidden border-b border-[var(--color-edge-subtle)] bg-[color-mix(in_srgb,var(--color-primary-tint)_35%,var(--color-surface-warm))] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[var(--color-content-muted)] lg:grid lg:gap-x-4 ${TABLE_GRID}`}
+            className={`dx-ticket-list-header sticky top-14 z-20 hidden border-b border-edge-subtle bg-[color-mix(in_srgb,var(--color-primary-tint)_35%,var(--color-surface-warm))] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-content-muted lg:grid lg:gap-x-4 ${TABLE_GRID}`}
           >
             <span>Mã phiếu</span>
             <span>Tiêu đề</span>
@@ -538,7 +538,7 @@ export const TicketListPage: React.FC = () => {
 
           <ul
             aria-label="Danh sách phiếu yêu cầu"
-            className="dx-ticket-list divide-y divide-[var(--color-edge-subtle)] bg-surface"
+            className="dx-ticket-list divide-y divide-edge-subtle bg-surface"
           >
             {filteredTickets.map((ticket) => {
               const categoryName = categories[ticket.category_id]?.name || 'Chưa xác định';
@@ -550,13 +550,13 @@ export const TicketListPage: React.FC = () => {
                   {/* The whole row is a real link: middle-click / Ctrl+click open a new tab. */}
                   <Link
                     to={ticketHref}
-                    className={`group grid min-h-[44px] items-start gap-x-3 gap-y-1.5 px-4 py-3.5 transition-all hover:bg-state-hover focus-visible:bg-state-selected focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-primary)] lg:min-h-[58px] lg:items-center lg:gap-x-4 lg:gap-y-0 lg:py-0 ${MOBILE_GRID} ${TABLE_GRID}`}
+                    className={`group grid min-h-[44px] items-start gap-x-3 gap-y-1.5 px-4 py-3.5 transition-all hover:bg-state-hover focus-visible:bg-state-selected focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary lg:min-h-[58px] lg:items-center lg:gap-x-4 lg:gap-y-0 lg:py-0 ${MOBILE_GRID} ${TABLE_GRID}`}
                   >
                     {/* Short ticket code */}
                     <div className="col-start-1 row-start-1 lg:col-auto lg:row-auto">
                       <span
                         title={ticket.id}
-                        className="inline-flex items-center rounded-[4px] border border-[var(--color-edge-subtle)] bg-[var(--color-surface-muted)] px-1.5 py-0.5 tabular-nums text-[10px] font-bold tracking-tight text-[var(--color-content-muted)] group-hover:border-[var(--color-primary-border)] group-hover:bg-[var(--color-primary-tint)] group-hover:text-[var(--color-primary-text)] transition-colors"
+                        className="inline-flex items-center rounded-[4px] border border-edge-subtle bg-surface-muted px-1.5 py-0.5 tabular-nums text-[10px] font-bold tracking-tight text-content-muted group-hover:border-primary-border group-hover:bg-primary-tint group-hover:text-primary-text transition-colors"
                       >
                         #{shortTicketId(ticket.id)}
                       </span>
@@ -566,12 +566,12 @@ export const TicketListPage: React.FC = () => {
                     <div className="col-span-3 row-start-2 min-w-0 lg:col-span-1 lg:col-auto lg:row-auto">
                       <p
                         title={ticket.title}
-                        className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--color-content)] transition-colors group-hover:text-[var(--color-primary-ink)]"
+                        className="line-clamp-2 text-sm font-semibold leading-snug text-content transition-colors group-hover:text-primary-ink"
                       >
                         {ticket.title}
                       </p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--color-content-muted)]">
-                        <Tag className="h-3 w-3 shrink-0 text-[var(--color-content-subtle)]" aria-hidden="true" />
+                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-content-muted">
+                        <Tag className="h-3 w-3 shrink-0 text-content-subtle" aria-hidden="true" />
                         <span className="truncate">{categoryName}</span>
                       </p>
                     </div>
@@ -589,20 +589,20 @@ export const TicketListPage: React.FC = () => {
                     {/* Assignee */}
                     <div className="col-start-2 row-start-3 min-w-0 lg:col-auto lg:row-auto">
                       {ticket.assigned_to ? (
-                        <span className="flex items-center gap-1.5 text-[11px] text-[var(--color-content-muted)] lg:text-xs">
+                        <span className="flex items-center gap-1.5 text-[11px] text-content-muted lg:text-xs">
                           <UserCheck
-                            className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary-ink)]"
+                            className="h-3.5 w-3.5 shrink-0 text-primary-ink"
                             aria-hidden="true"
                           />
                           <span
-                            className="truncate font-semibold text-[var(--color-content)]"
+                            className="truncate font-semibold text-content"
                             title={ticket.assignee_name || ticket.assigned_to}
                           >
                             {ticket.assignee_name || ticket.assigned_to}
                           </span>
                         </span>
                       ) : (
-                        <span className="text-[11px] italic text-[var(--color-content-subtle)] lg:text-xs">
+                        <span className="text-[11px] italic text-content-subtle lg:text-xs">
                           Chưa phân công
                         </span>
                       )}
@@ -610,10 +610,10 @@ export const TicketListPage: React.FC = () => {
 
                     {/* Created at */}
                     <div className="col-start-3 row-start-3 justify-self-end text-right lg:col-auto lg:row-auto lg:text-left">
-                      <p className="whitespace-nowrap tabular-nums text-[11px] leading-tight text-[var(--color-content-muted)]">
+                      <p className="whitespace-nowrap tabular-nums text-[11px] leading-tight text-content-muted">
                         {created.date}
                       </p>
-                      <p className="whitespace-nowrap tabular-nums text-[10px] leading-tight text-[var(--color-content-subtle)]">
+                      <p className="whitespace-nowrap tabular-nums text-[10px] leading-tight text-content-subtle">
                         {created.time}
                       </p>
                     </div>
@@ -629,7 +629,7 @@ export const TicketListPage: React.FC = () => {
         <button
           type="button"
           onClick={handlePrevPage}
-          className={`inline-flex min-h-[44px] items-center gap-1 rounded-[6px] border border-[var(--color-edge-subtle)] bg-surface px-3 text-sm font-semibold text-[var(--color-content)] ${FOCUS_RING}`}
+          className={`inline-flex min-h-[44px] items-center gap-1 rounded-[6px] border border-edge-subtle bg-surface px-3 text-sm font-semibold text-content ${FOCUS_RING}`}
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           Trang trước
@@ -640,21 +640,21 @@ export const TicketListPage: React.FC = () => {
       {!isLoading && !error && canPaginate && (
         <nav
           aria-label="Phân trang danh sách phiếu"
-          className="flex flex-col gap-3 rounded-[8px] border border-[var(--color-edge-subtle)] bg-surface px-4 py-3 text-xs text-[var(--color-content-muted)] shadow-2xs sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-[8px] border border-edge-subtle bg-surface px-4 py-3 text-xs text-content-muted sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="leading-relaxed">
             {tickets.length > 0 ? (
               <>
                 Hiển thị{' '}
-                <span className="font-semibold text-[var(--color-content)]">
+                <span className="font-semibold text-content">
                   {offset + 1}–{offset + tickets.length}
                 </span>{' '}
                 phiếu · Trang{' '}
-                <span className="font-semibold text-[var(--color-content)]">{pageParam}</span>
+                <span className="font-semibold text-content">{pageParam}</span>
               </>
             ) : (
               <>
-                Trang <span className="font-semibold text-[var(--color-content)]">{pageParam}</span> · Không
+                Trang <span className="font-semibold text-content">{pageParam}</span> · Không
                 có phiếu nào
               </>
             )}
@@ -667,8 +667,8 @@ export const TicketListPage: React.FC = () => {
               disabled={isFirstPage || isLoading}
               className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-[6px] border px-3 text-xs font-semibold transition-all sm:min-h-[36px] ${FOCUS_RING} ${
                 isFirstPage || isLoading
-                  ? 'cursor-not-allowed border-[var(--color-edge-subtle)] bg-[var(--color-surface-warm)] text-[var(--color-content-subtle)]'
-                  : 'border-[var(--color-edge-subtle)] bg-surface text-[var(--color-content)] hover:bg-[var(--color-surface-muted)] shadow-2xs'
+                  ? 'cursor-not-allowed border-edge-subtle bg-surface-warm text-content-subtle'
+                  : 'border-edge-subtle bg-surface text-content hover:bg-surface-muted '
               }`}
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -681,8 +681,8 @@ export const TicketListPage: React.FC = () => {
               disabled={isLastPage || isLoading}
               className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-[6px] border px-3 text-xs font-semibold transition-all sm:min-h-[36px] ${FOCUS_RING} ${
                 isLastPage || isLoading
-                  ? 'cursor-not-allowed border-[var(--color-edge-subtle)] bg-[var(--color-surface-warm)] text-[var(--color-content-subtle)]'
-                  : 'border-[var(--color-edge-subtle)] bg-surface text-[var(--color-content)] hover:bg-[var(--color-surface-muted)] shadow-2xs'
+                  ? 'cursor-not-allowed border-edge-subtle bg-surface-warm text-content-subtle'
+                  : 'border-edge-subtle bg-surface text-content hover:bg-surface-muted '
               }`}
             >
               <span>Trang sau</span>

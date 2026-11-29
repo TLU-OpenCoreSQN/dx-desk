@@ -46,7 +46,7 @@ const Legend: React.FC<{ step: string; icon: React.ReactNode; children: React.Re
   children,
 }) => (
   <legend className="mb-3 flex w-full items-center gap-2 border-b border-edge-subtle pb-2">
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] bg-primary-tint text-[10px] font-bold text-[var(--color-primary-text)]">
+    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] bg-primary-tint text-[10px] font-bold text-primary-text">
       {step}
     </span>
     {icon}
@@ -404,12 +404,12 @@ export const CreateTicketPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-1 text-xs font-semibold text-content-muted transition-colors hover:text-[var(--color-primary-ink)] focus:outline-none focus:ring-2 focus:ring-primary"
+          className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-1 text-xs font-semibold text-content-muted transition-colors hover:text-primary-ink focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Quay lại</span>
         </button>
-        <span className="hidden items-center gap-1.5 rounded-[4px] border border-edge-subtle bg-primary-subtle px-2 py-1 text-[11px] font-semibold text-[var(--color-primary-ink)] sm:inline-flex">
+        <span className="hidden items-center gap-1.5 rounded-[4px] border border-edge-subtle bg-primary-tint px-2 py-1 text-[11px] font-semibold text-primary-ink sm:inline-flex">
           <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
           Biểu mẫu tiếp nhận IT
         </span>
@@ -427,10 +427,10 @@ export const CreateTicketPage: React.FC = () => {
       {restoredBannerVisible && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-[6px] border border-[var(--color-primary-border)] bg-[var(--color-primary-tint)] px-4 py-2.5 text-xs text-[var(--color-primary-text)]"
+          className="flex items-center justify-between gap-3 rounded-[6px] border border-primary-border bg-primary-tint px-4 py-2.5 text-xs text-primary-text"
         >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
             <span>
               Đã khôi phục nội dung nháp chưa gửi
               {initialDraft?.savedAt
@@ -454,7 +454,7 @@ export const CreateTicketPage: React.FC = () => {
               type="button"
               onClick={() => setRestoredBannerVisible(false)}
               aria-label="Đóng thông báo khôi phục nháp"
-              className="text-[var(--color-content-muted)] hover:text-[var(--color-content)]"
+              className="text-content-muted hover:text-content"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -463,16 +463,16 @@ export const CreateTicketPage: React.FC = () => {
       )}
 
       {successTicketId ? (
-        <div className="mx-auto max-w-2xl space-y-4 rounded-lg border border-status-success-border bg-surface p-6 text-center shadow-xs sm:p-10">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg border border-status-success-border bg-status-success-bg text-status-success shadow-2xs">
+        <div className="mx-auto max-w-2xl space-y-4 rounded-lg border border-status-success-border bg-surface p-6 text-center sm:p-10">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg border border-status-success-border bg-status-success-bg text-status-success ">
             <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
           </div>
           <h2 className="dx-section-title">
             Tạo phiếu yêu cầu thành công!
           </h2>
-          <p className="mx-auto max-w-md text-xs leading-relaxed text-[var(--color-content-muted)] sm:text-sm">
+          <p className="mx-auto max-w-md text-xs leading-relaxed text-content-muted sm:text-sm">
             Phiếu của bạn đã được ghi nhận vào hệ thống với mã định danh{' '}
-            <code className="break-all rounded-[4px] border border-[var(--color-primary-border)] bg-[var(--color-primary-tint)] px-2 py-0.5 font-mono font-bold text-[var(--color-primary-text)]">
+            <code className="break-all rounded-[4px] border border-primary-border bg-primary-tint px-2 py-0.5 font-mono font-bold text-primary-text">
               {successTicketId}
             </code>
             . Đội ngũ kỹ thuật IT sẽ xem xét theo mức ưu tiên đã định.
@@ -493,7 +493,7 @@ export const CreateTicketPage: React.FC = () => {
                   )}
                   <button
                     type="button"
-                    className="text-[var(--color-primary-ink)] underline"
+                    className="text-primary-ink underline"
                     disabled={isSubmitting}
                     onClick={async () => {
                       setIsSubmitting(true);
@@ -514,7 +514,7 @@ export const CreateTicketPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(`/tickets/${successTicketId}`)}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] bg-primary hover:bg-primary-hover active:bg-primary-active px-5 text-sm font-semibold text-white shadow-xs transition-all active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] bg-primary hover:bg-primary-hover active:bg-primary-active px-5 text-sm font-semibold text-white transition-all active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-primary"
             >
               Xem chi tiết phiếu
             </button>
@@ -522,7 +522,7 @@ export const CreateTicketPage: React.FC = () => {
               type="button"
               onClick={resetForm}
               disabled={isSubmitting}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] border border-[var(--color-edge-subtle)] bg-surface px-5 text-xs font-semibold text-[var(--color-content)] transition-all hover:bg-[var(--color-surface-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[6px] border border-edge-subtle bg-surface px-5 text-xs font-semibold text-content transition-all hover:bg-surface-muted focus:outline-none focus:ring-2 focus:ring-primary"
             >
               Tạo phiếu khác
             </button>
@@ -535,7 +535,7 @@ export const CreateTicketPage: React.FC = () => {
             <form
               onSubmit={handleSubmit}
               noValidate
-              className="rounded-[8px] border border-[var(--color-edge-subtle)] bg-surface shadow-2xs"
+              className="rounded-[8px] border border-edge-subtle bg-surface "
             >
               <div className="space-y-6 p-4 sm:p-6">
                 {!!serverError && (
@@ -586,7 +586,7 @@ export const CreateTicketPage: React.FC = () => {
                 <fieldset className="min-w-0">
                   <Legend
                     step="2"
-                    icon={<ClipboardList className="h-3.5 w-3.5 text-[var(--color-primary-ink)]" aria-hidden="true" />}
+                    icon={<ClipboardList className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />}
                   >
                     Nội dung sự cố
                   </Legend>
@@ -674,7 +674,7 @@ export const CreateTicketPage: React.FC = () => {
                 <fieldset className="min-w-0">
                   <Legend
                     step="3"
-                    icon={<Clock className="h-3.5 w-3.5 text-[var(--color-primary-ink)]" aria-hidden="true" />}
+                    icon={<Clock className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />}
                   >
                     Mức độ ưu tiên
                   </Legend>
@@ -702,8 +702,8 @@ export const CreateTicketPage: React.FC = () => {
                               ? 'cursor-not-allowed border-edge bg-surface-muted/70 opacity-50'
                               : isSelected
                                 ? isCritical
-                                  ? 'border-danger bg-danger-tint shadow-xs'
-                                  : 'border-primary bg-primary-tint shadow-xs'
+                                  ? 'border-danger bg-danger-tint '
+                                  : 'border-primary bg-primary-tint '
                                 : 'border-edge bg-surface hover:border-edge-strong hover:bg-surface-warm/40'
                           }`}
                         >
@@ -713,7 +713,7 @@ export const CreateTicketPage: React.FC = () => {
                                 isSelected
                                   ? isCritical
                                     ? 'text-status-danger'
-                                    : 'text-[var(--color-primary-ink)]'
+                                    : 'text-primary-ink'
                                   : 'text-content'
                               }`}
                             >
@@ -731,7 +731,7 @@ export const CreateTicketPage: React.FC = () => {
                               isSelected
                                 ? isCritical
                                   ? 'text-status-danger'
-                                  : 'text-[var(--color-primary-text)]'
+                                  : 'text-primary-text'
                                 : 'text-content-muted'
                             }`}
                           >
@@ -823,7 +823,7 @@ export const CreateTicketPage: React.FC = () => {
                   }`}
                 >
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-edge bg-surface text-content-muted transition-colors group-hover:border-primary-border group-hover:text-[var(--color-primary-ink)]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-edge bg-surface text-content-muted transition-colors group-hover:border-primary-border group-hover:text-primary-ink"
                     aria-hidden="true"
                   >
                     <Paperclip className="h-5 w-5" />
@@ -845,7 +845,7 @@ export const CreateTicketPage: React.FC = () => {
                       PNG, JPEG, GIF, WebP, PDF, TXT; tối đa 10 MiB. Phiếu được tạo trước khi quét và lưu tệp.
                     </span>
                   </span>
-                  <span className="hidden shrink-0 rounded-md border border-edge bg-surface px-3 py-1.5 font-semibold text-content shadow-2xs transition-colors group-hover:border-primary group-hover:text-[var(--color-primary-ink)] sm:inline-flex">
+                  <span className="hidden shrink-0 rounded-md border border-edge bg-surface px-3 py-1.5 font-semibold text-content transition-colors group-hover:border-primary group-hover:text-primary-ink sm:inline-flex">
                     {attachmentFile ? 'Đổi tệp' : 'Chọn tệp'}
                   </span>
                   <input
@@ -877,7 +877,7 @@ export const CreateTicketPage: React.FC = () => {
               </div>
 
               {/* Action bar */}
-              <div className="sticky bottom-0 z-20 flex items-center gap-2.5 border-t border-edge bg-surface/95 px-4 py-3 backdrop-blur sm:px-6 lg:static lg:bg-surface-warm/30 rounded-b-[8px]">
+              <div className="sticky bottom-0 z-20 flex items-center gap-2.5 border-t border-edge bg-surface px-4 py-3 sm:px-6 lg:static lg:bg-surface-warm/30 rounded-b-[8px]">
                 <p className="mr-auto hidden text-[11px] text-content-muted lg:block">
                   Mục có dấu <span className="font-semibold text-danger">*</span> là bắt buộc.
                 </p>
@@ -896,7 +896,7 @@ export const CreateTicketPage: React.FC = () => {
                   aria-describedby={
                     missingFieldLabels.length > 0 ? 'missing-fields-summary' : undefined
                   }
-                  className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[6px] px-5 text-xs font-bold text-white shadow-xs transition-all active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:flex-none lg:min-h-[40px] ${
+                  className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[6px] px-5 text-xs font-bold text-white transition-all active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:flex-none lg:min-h-[40px] ${
                     canSubmit && !isSubmitting && !categoriesLoading
                       ? 'bg-primary hover:bg-primary-hover active:bg-primary-active'
                       : 'cursor-not-allowed bg-primary opacity-50'
@@ -923,12 +923,12 @@ export const CreateTicketPage: React.FC = () => {
 
           {/* Summary panel */}
           <aside className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
-            <section className="rounded-[8px] border border-edge bg-surface shadow-2xs overflow-hidden">
+            <section className="rounded-[8px] border border-edge bg-surface overflow-hidden">
               <div className="flex items-center justify-between gap-2 border-b border-edge-subtle bg-surface-warm/60 px-4 py-3">
                 <h2 className="text-[11px] font-bold uppercase tracking-wider text-content-muted">
                   Tóm tắt phiếu
                 </h2>
-                <span className="tabular-nums text-[11px] font-semibold text-[var(--color-primary-text)] bg-primary-tint px-2 py-0.5 rounded-[4px] border border-[var(--color-primary-border)]">
+                <span className="tabular-nums text-[11px] font-semibold text-primary-text bg-primary-tint px-2 py-0.5 rounded-[4px] border border-primary-border">
                   {completedRequired}/{requiredChecklist.length} bắt buộc
                 </span>
               </div>
@@ -939,7 +939,7 @@ export const CreateTicketPage: React.FC = () => {
                     Danh mục
                   </dt>
                   <dd className="mt-1 flex min-w-0 items-center gap-2">
-                    <Tag className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+                    <Tag className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden="true" />
                     <span className="min-w-0 flex-1 break-words text-xs font-semibold text-content">
                       {selectedCategory ? selectedCategory.name : 'Chưa chọn'}
                     </span>
@@ -956,8 +956,8 @@ export const CreateTicketPage: React.FC = () => {
                     Mức ưu tiên
                   </dt>
                   <dd className="mt-1 flex items-start gap-2">
-                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
-                    <span className="text-xs font-semibold text-[var(--color-primary-ink)]">
+                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden="true" />
+                    <span className="text-xs font-semibold text-primary-ink">
                       {PRIORITY_META[priority].name}
                     </span>
                   </dd>
@@ -1000,7 +1000,7 @@ export const CreateTicketPage: React.FC = () => {
 
             <section className="rounded-[4px] border border-edge bg-surface-muted/60 p-4">
               <h2 className="flex items-center gap-1.5 text-xs font-bold text-content">
-                <HelpCircle className="h-3.5 w-3.5 text-[var(--color-primary-ink)]" aria-hidden="true" />
+                <HelpCircle className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />
                 <span>Mẹo viết phiếu nhanh được xử lý</span>
               </h2>
               <ul className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-content-muted">
@@ -1044,7 +1044,7 @@ export const CreateTicketPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={discardDraftAndLeave}
-                  className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-status-danger-border bg-status-danger-bg px-4 text-xs font-semibold text-status-danger transition-colors hover:bg-status-danger hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-danger"
+                  className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-status-danger-border bg-status-danger-bg px-4 text-xs font-semibold text-status-danger transition-colors hover:bg-action-danger hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-danger"
                 >
                   Xóa nháp và rời trang
                 </button>
@@ -1063,7 +1063,7 @@ export const CreateTicketPage: React.FC = () => {
               <button
                 type="button"
                 onClick={discardDraftAndLeave}
-                className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-status-danger-border bg-status-danger-bg px-4 text-xs font-semibold text-status-danger transition-colors hover:bg-status-danger hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-danger"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-md border border-status-danger-border bg-status-danger-bg px-4 text-xs font-semibold text-status-danger transition-colors hover:bg-action-danger hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-danger"
               >
                 Bỏ tệp và rời trang
               </button>

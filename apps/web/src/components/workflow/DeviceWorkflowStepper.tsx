@@ -63,12 +63,12 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
   return (
     <section
       aria-label="Tiến trình cấp phát thiết bị"
-      className={`rounded-lg border border-edge bg-surface p-4 shadow-2xs sm:p-5 ${className}`}
+      className={`rounded-lg border border-edge bg-surface p-4 sm:p-5 ${className}`}
     >
       {/* Header Info */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle pb-3">
         <div className="flex items-center gap-2">
-          <span className="tabular-nums text-xs font-semibold tracking-wider text-[var(--color-primary-ink)]">
+          <span className="tabular-nums text-xs font-semibold tracking-wider text-primary-ink">
             TIẾN TRÌNH CẤP PHÁT
           </span>
           <span className="tabular-nums text-xs text-content-subtle">
@@ -114,7 +114,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
 
             let nodeClass = 'border-2 border-edge bg-surface-muted text-content-subtle';
             if (isCompleted) {
-              nodeClass = 'border-2 border-status-success bg-status-success text-white shadow-2xs';
+              nodeClass = 'border-2 border-action-success bg-action-success text-white ';
             } else if (isCurrent) {
               nodeClass = 'border-2 border-primary bg-primary text-white ring-4 ring-primary-tint';
             }
@@ -158,7 +158,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                   <span
                     className={`text-xs font-semibold ${
                       isCurrent
-                        ? 'text-[var(--color-primary-ink)] font-bold'
+                        ? 'text-primary-ink font-bold'
                         : isCompleted
                         ? 'text-content'
                         : 'text-content-subtle'
@@ -184,7 +184,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-danger text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-danger text-white">
                 <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <h4 className="text-xs font-bold uppercase tracking-wider">
@@ -220,7 +220,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-success text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-success text-white">
                 <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
               </span>
               <h4 className="text-xs font-bold uppercase tracking-wider">
@@ -241,7 +241,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                 target="_blank"
                 rel="noreferrer"
                 download
-                className="inline-flex min-h-[38px] items-center gap-2 rounded-md border border-status-success-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-status-success shadow-2xs hover:bg-status-success-bg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-success"
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-md border border-status-success-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-status-success hover:bg-status-success-bg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-success"
               >
                 <FileText className="h-4 w-4" />
                 <span>Tải biên bản bàn giao (.PDF)</span>
@@ -252,7 +252,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                 type="button"
                 onClick={onDownloadHandover}
                 disabled={isDownloading}
-                className="inline-flex min-h-[38px] items-center gap-2 rounded-md border border-status-success-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-status-success shadow-2xs hover:bg-status-success-bg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-success disabled:opacity-60"
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-md border border-status-success-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-status-success hover:bg-status-success-bg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-success disabled:opacity-60"
               >
                 <FileText className="h-4 w-4" />
                 <span>{isDownloading ? 'Đang tải biên bản...' : 'Tải biên bản bàn giao (.PDF)'}</span>

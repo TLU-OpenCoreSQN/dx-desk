@@ -24,7 +24,7 @@ export function DeviceWorkflowStepper({
       {isRejected ? (
         <div className="rounded-md border border-danger-edge bg-danger-tint p-3 text-xs leading-relaxed text-danger">
           <div className="flex items-center gap-1.5 font-semibold">
-            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-danger text-white text-[10px] font-bold">✕</span>
+            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-action-danger text-white text-[10px] font-bold">✕</span>
             <span>Yêu cầu đã bị từ chối</span>
           </div>
           {request.decision_note && (
