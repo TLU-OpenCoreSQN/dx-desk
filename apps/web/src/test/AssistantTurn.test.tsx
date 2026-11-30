@@ -5,6 +5,21 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { AssistantTurn } from '../modules/desk/AssistantTurn';
 
+it.each(['complete', 'interrupted'] as const)('keeps internal processing steps out of %s turns, including saved history', (status) => {
+  render(<MemoryRouter><ol><AssistantTurn busy={false} onDecide={vi.fn()} turn={{
+    id: 'saved-turn', question: 'Cách dùng DX-Desk?', answer: 'Mở trang tạo phiếu hỗ trợ.', status,
+    created_at: '2026-11-30T00:00:00Z', metadata: {
+      steps: ['Đang tìm bài Wiki liên quan', 'Tạo phiếu'],
+      sources: [{ title: 'Hướng dẫn VPN', url: 'https://wiki.example.test/en/ho-tro/vpn' }],
+    },
+  }} /></ol></MemoryRouter>);
+  expect(screen.queryByText('Các bước xử lý')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Các bước gọi công cụ')).not.toBeInTheDocument();
+  expect(screen.queryByText('Đang tìm bài Wiki liên quan')).not.toBeInTheDocument();
+  expect(screen.getByText('Mở trang tạo phiếu hỗ trợ.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Hướng dẫn VPN' })).toBeInTheDocument();
+});
+
 it('opens the created ticket through the SPA router instead of a full page reload', () => {
   render(
     <MemoryRouter initialEntries={['/tro-ly']}>

@@ -610,13 +610,38 @@ Kết quả được lưu qua kênh dịch vụ nội bộ có chữ ký, vẫn 
 người dùng hết hạn giữa câu trả lời không làm mất phần trả lời hoặc khóa hội thoại.
 
 **Chủ đề hỗ trợ:** cấu hình tại `config/doanh-nghiep/assistant.json`: mạng/VPN, tài khoản/quyền,
-phần mềm, thiết bị, quy trình phiếu và báo cáo IT. Lớp phân loại dùng các ví dụ trong cấu hình,
-ngữ cảnh hội thoại hiện tại và mô hình Gemini; câu ngoài phạm vi được hướng về hỗ trợ IT.
-Đây là cấu hình suy luận/tri thức, không phải huấn luyện lại trọng số mô hình. Sau khi chỉnh,
-chạy `node --test apps/assistant/*.test.mjs` và `node tools/testing/assistant-topics.mjs`
-(cần khóa local; báo cáo `.local/reports/assistant-topic-evaluation.json`). Bộ đánh giá 24 câu
-nằm riêng ở `config/doanh-nghiep/assistant-evaluation.json`; runner giãn các lượt gọi để tránh
-gửi dồn nhiều yêu cầu. Chạy lại service assistant sau khi đổi cấu hình.
+phần mềm, thiết bị, quy trình phiếu và báo cáo IT. Lớp phân loại dùng ví dụ trong cấu hình,
+ngữ cảnh hội thoại hiện tại và model chat đã cấu hình; câu ngoài phạm vi được hướng về hỗ trợ IT.
+Danh tính là **Trợ lý AI của DX-Desk**, câu hỏi tự giới thiệu độc lập có phản hồi cố định ngay cả
+khi provider không sẵn sàng. `answer_rules` giới hạn phạm vi/cách trả lời; `system_facts` là kiến thức
+sản phẩm đã đối chiếu source (quyền, màn hình, mở lại 7 ngày, SLA, thiết bị); `answer_examples` là
+ví dụ trả lời ngắn và thừa nhận thông tin chưa biết. Khi nghiệp vụ thay đổi, cập nhật facts và
+bộ đánh giá trong cùng PR. Quyền thực vẫn do API/DB kiểm, câu trả lời AI không cấp quyền.
+Wiki hiện chỉ có các bài mạng, tài khoản và phần mềm. Câu hỏi về quy tắc phiếu/báo cáo/thiết bị
+dùng facts đã duyệt, không tự gắn bài Wiki không liên quan. Khi bổ sung chủ đề Wiki mới, cập nhật
+định tuyến tri thức trong `apps/assistant/chat.mjs` cùng bài và bộ đánh giá.
+
+Đây là cấu hình suy luận/tri thức, không phải huấn luyện lại trọng số mô hình. Sau khi chỉnh:
+
+```sh
+node --test apps/assistant/*.test.mjs
+node tools/testing/assistant-topics.mjs
+node tools/testing/assistant-answer-quality.mjs
+```
+
+Hai lệnh cuối cần khóa local và gọi API thật. Bộ phân loại 26 câu nằm ở
+`config/doanh-nghiep/assistant-evaluation.json`; bộ 12 tình huống trả lời độc lập ở
+`config/doanh-nghiep/assistant-answer-evaluation.json` kiểm danh tính, quy tắc sản phẩm, thông tin
+chưa biết, số liệu không có công cụ, quyền và chỉ dẫn giả trong Wiki/lịch sử. Runner chất lượng
+dùng dữ liệu tổng hợp, không tạo dữ liệu ứng dụng; lưu câu trả lời để reviewer đọc tại
+`.local/reports/assistant-answer-quality.json`. Kiểm chuỗi tự động không thay review nội dung.
+Chạy lại service assistant sau khi đổi cấu hình.
+
+Chat/phân loại dùng temperature 0 để giảm biến động. Khi provider trả 429/503, client tôn trọng
+`Retry-After` trong giới hạn chờ 30 giây mỗi lượt thử; nếu provider yêu cầu chờ lâu hơn thì báo bận
+thay vì thử lại sớm. **Dừng trả lời** ngắt cả thời gian chờ retry. Không chạy đồng thời hai bộ
+đánh giá bằng cùng key; runner câu trả lời giãn lượt gọi 4,5 giây, có thể tăng bằng
+`DXDESK_ANSWER_DELAY_MS` (0–60000). Các giới hạn này không làm mất quota của provider.
 
 **Giọng nói:** trong Trợ lý AI, bấm **Nhập giọng nói**, cho phép micro và nói tiếng Việt.
 Prompt được đưa vào ô nhập, chỉ gửi khi bạn bấm gửi. **Tạm dừng micro** giữ phần đã nhận để

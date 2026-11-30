@@ -23,6 +23,15 @@ export function llmConfig(env = process.env) {
  *  An toàn vì lỗi đến trước khi có dữ liệu nào được trả cho người dùng. */
 export const RETRY_DELAYS_MS = [1000, 3000];
 
+function waitForRetry(delay, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const onAbort = () => { clearTimeout(timer); reject(signal.reason); };
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, delay);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 async function post(config, path, body, signal, delays = config.retryDelays ?? RETRY_DELAYS_MS) {
   if (!config.apiKey) throw new Error('Missing AI_API_KEY');
   let response;
@@ -33,11 +42,14 @@ async function post(config, path, body, signal, delays = config.retryDelays ?? R
       body: JSON.stringify(body),
     });
     if (![429, 503].includes(response.status) || attempt >= delays.length) break;
+    const retryAfter = response.headers.get('retry-after');
+    const requestedDelay = /^\d+$/.test(retryAfter ?? '') ? Number(retryAfter) * 1000
+      : retryAfter ? Date.parse(retryAfter) - Date.now() : 0;
+    const delay = Math.max(delays[attempt], Number.isNaN(requestedDelay) ? 0 : requestedDelay);
+    // Không thử sớm hơn yêu cầu của provider, cũng không treo hội thoại quá lâu vì quota dài.
+    if (delay > 30000) break;
     await response.body?.cancel();
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(resolve, delays[attempt]);
-      signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
-    });
+    await waitForRetry(delay, signal);
   }
   if (!response.ok) {
     await response.body?.cancel();
@@ -79,7 +91,7 @@ export async function* sse(body) {
 export async function* chatStream(config, messages, tools, signal) {
   const response = await post(config, 'chat/completions', {
     // Gemini counts reasoning toward the completion budget. Leave room for the answer too.
-    model: config.chatModel, messages, stream: true, temperature: 0.1, max_tokens: 4096,
+    model: config.chatModel, messages, stream: true, temperature: 0, max_tokens: 4096,
     ...(tools.length ? { tools } : {}),
   }, AbortSignal.any([signal, AbortSignal.timeout(90000)]));
   const calls = [];
