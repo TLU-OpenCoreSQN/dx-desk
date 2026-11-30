@@ -5,8 +5,9 @@ import { FormEvent, KeyboardEvent, RefObject, useCallback, useEffect, useMemo, u
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ExternalLink, Kanban, LayoutList, RefreshCw, Search, SearchX, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { ApiClientError, claimTicket, getTeams, getTickets, updateTicketStatus } from '../../services/api';
-import { Team, Ticket, TicketQueue } from '../../types/api';
+import { ApiClientError, claimTicket, getCategories, getTeams, getTickets, updateTicketStatus } from '../../services/api';
+import { Category, Team, Ticket, TicketFilters, TicketQueue } from '../../types/api';
+import { requestFieldEntries } from '../../lib/requestFields';
 import { computeSlaSnapshot, slaRisk, SlaRisk, SlaSnapshot } from '../../lib/sla';
 import { ErrorMessage } from './ErrorMessage';
 import { LoadingSpinner } from './LoadingSpinner';
@@ -16,6 +17,8 @@ import { SlaRemaining } from './SlaRemaining';
 import { TicketKanbanBoard } from '../workflow';
 
 const PAGE_SIZE = 25;
+/** Chờ người dùng gõ xong rồi mới gọi API tìm kiếm phía máy chủ. */
+const SEARCH_DEBOUNCE_MS = 300;
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 const BUTTON_BASE = `min-h-11 rounded-md border px-3 py-2 text-sm font-semibold ${FOCUS} disabled:cursor-not-allowed disabled:opacity-50`;
 const BUTTON = `${BUTTON_BASE} border-edge-strong bg-surface text-content hover:bg-state-hover`;
@@ -31,9 +34,6 @@ type QueueKey = (typeof QUEUES)[number]['key'];
 type SlaFilter = 'all' | 'breached' | 'at_risk';
 type SortKey = 'sla' | 'newest';
 
-/** Thứ tự xử lý: quá hạn trước, rồi sắp quá hạn, đang chạy; tạm dừng và không có SLA xuống cuối. */
-const RISK_RANK: Record<SlaRisk, number> = { breached: 0, at_risk: 1, running: 2, paused: 3, none: 4, finished: 5 };
-const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, normal: 2, low: 3 };
 /** Lưới cột khi khung danh sách đủ rộng (container query, nên vẫn đúng khi khung xem nhanh đang mở). */
 const ROW_GRID = '@3xl:grid-cols-[minmax(0,1fr)_124px_148px_minmax(0,150px)_176px_auto]';
 
@@ -87,11 +87,19 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
 
   const [searchInput, setSearchInput] = useState(query);
   useEffect(() => { setSearchInput(query); }, [query]);
+  const [serverQuery, setServerQuery] = useState(query.trim());
+  useEffect(() => {
+    const timer = window.setTimeout(() => setServerQuery(query.trim()), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [categories, setCategories] = useState<Record<string, Category>>({});
   const [total, setTotal] = useState<number | undefined>();
   const [counts, setCounts] = useState<Partial<Record<QueueKey, number>>>({});
+  /** Số phiếu quá hạn / sắp quá hạn trên TOÀN hàng đợi (không chỉ trang đang xem). */
+  const [attention, setAttention] = useState<{ breached?: number; at_risk?: number }>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [teamsError, setTeamsError] = useState<unknown>(null);
@@ -110,12 +118,23 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
   const previewTrigger = useRef<HTMLButtonElement | null>(null);
   const now = useNow();
 
+  /** Phạm vi hàng đợi (không gồm bộ lọc SLA), dùng chung cho danh sách và các bộ đếm. Máy chủ lọc và xếp. */
+  const scope = useMemo<TicketFilters>(() => ({
+    queue,
+    ...(teamId ? { team_id: teamId } : {}),
+    ...(!approvals && serverQuery ? { q: serverQuery } : {}),
+  }), [queue, teamId, approvals, serverQuery]);
+
   const loadTickets = useCallback(async () => {
     if (!permitted) return;
     const revision = ++requestRevision.current;
     setLoading(true); setError(null);
     try {
-      const response = await getTickets(PAGE_SIZE, offset, { queue, ...(teamId ? { team_id: teamId } : {}) });
+      const response = await getTickets(PAGE_SIZE, offset, {
+        ...scope,
+        ...(!approvals && slaFilter !== 'all' ? { sla: slaFilter } : {}),
+        ...(!approvals && sortKey === 'sla' ? { sort: 'sla_due' } : {}),
+      });
       if (revision !== requestRevision.current) return;
       setTickets(response.data); setTotal(response.total);
     } catch (err) {
@@ -124,22 +143,26 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
     } finally {
       if (revision === requestRevision.current) setLoading(false);
     }
-  }, [permitted, offset, queue, teamId]);
+  }, [permitted, approvals, offset, scope, slaFilter, sortKey]);
 
   // Số phiếu ở từng hàng đợi, để thấy ngay nhóm có phiếu chưa ai nhận mà không phải bấm qua từng tab.
   // Dùng chính API danh sách (limit=1, đọc `total`); lỗi ở đây chỉ làm mất con số, không chặn trang.
   const loadCounts = useCallback(async () => {
     if (!permitted || approvals) return;
     const revision = ++countRevision.current;
-    const results = await Promise.all(QUEUES.map(async item => {
-      try {
-        const response = await getTickets(1, 0, { queue: item.key, ...(teamId && item.key !== 'my_open' ? { team_id: teamId } : {}) });
-        return [item.key, response.total] as const;
-      } catch { return [item.key, undefined] as const; }
-    }));
+    const count = async (filters: TicketFilters) => {
+      try { return (await getTickets(1, 0, filters)).total; } catch { return undefined; }
+    };
+    const [results, breached, atRisk] = await Promise.all([
+      Promise.all(QUEUES.map(async item =>
+        [item.key, await count({ queue: item.key, ...(teamId && item.key !== 'my_open' ? { team_id: teamId } : {}) })] as const)),
+      count({ ...scope, sla: 'breached' }),
+      count({ ...scope, sla: 'at_risk' }),
+    ]);
     if (revision !== countRevision.current) return;
     setCounts(Object.fromEntries(results.filter(([, value]) => typeof value === 'number')));
-  }, [permitted, approvals, teamId]);
+    setAttention({ breached, at_risk: atRisk });
+  }, [permitted, approvals, teamId, scope]);
 
   const loadTeams = useCallback(async () => {
     if (!permitted || approvals) return;
@@ -157,6 +180,15 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
     return () => { countRevision.current += 1; };
   }, [loadCounts]);
   useEffect(() => { void loadTeams(); }, [loadTeams]);
+  // Danh mục chỉ để đọc nhãn tiếng Việt của trường bổ sung; lỗi thì dùng nhãn dự phòng.
+  useEffect(() => {
+    if (!permitted) return;
+    let active = true;
+    getCategories()
+      .then(response => { if (active) setCategories(Object.fromEntries((response.data ?? []).map(item => [item.id, item]))); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [permitted]);
   useEffect(() => { if (decision) decisionRef.current?.focus(); }, [decision]);
   useEffect(() => { if (notice) noticeRef.current?.focus(); }, [notice]);
 
@@ -168,25 +200,12 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
     const sla = computeSlaSnapshot(ticket, now);
     return { ticket, sla, risk: slaRisk(sla) };
   }), [tickets, now]);
-  const breachedCount = rows.filter(row => row.risk === 'breached').length;
-  const atRiskCount = rows.filter(row => row.risk === 'at_risk').length;
-  const needle = query.trim().toLocaleLowerCase('vi');
-  const visibleRows = useMemo(() => {
-    const filtered = rows.filter(row => {
-      if (slaFilter !== 'all' && row.risk !== slaFilter) return false;
-      if (!needle) return true;
-      const { ticket } = row;
-      return [ticket.title, ticket.id, ticket.requester_name, ticket.assignee_name, ticket.team_name]
-        .some(value => value?.toLocaleLowerCase('vi').includes(needle));
-    });
-    if (sortKey === 'newest') return filtered;
-    return [...filtered].sort((a, b) =>
-      RISK_RANK[a.risk] - RISK_RANK[b.risk]
-      || (a.sla.hasSla && b.sla.hasSla ? a.sla.effectiveDue - b.sla.effectiveDue : 0)
-      || (PRIORITY_RANK[a.ticket.priority] ?? 9) - (PRIORITY_RANK[b.ticket.priority] ?? 9));
-  }, [rows, slaFilter, needle, sortKey]);
+  const breachedCount = attention.breached ?? 0;
+  const atRiskCount = attention.at_risk ?? 0;
+  // Máy chủ đã lọc và xếp; ở đây chỉ tính ảnh chụp SLA để hiển thị thời gian còn lại theo giờ hiện tại.
+  const visibleRows = rows;
   const selected = selectedId ? rows.find(row => row.ticket.id === selectedId) : undefined;
-  const filtersActive = slaFilter !== 'all' || needle.length > 0;
+  const filtersActive = slaFilter !== 'all' || query.trim().length > 0;
 
   useEffect(() => { if (selected) panelHeadingRef.current?.focus(); }, [selected?.ticket.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -284,9 +303,12 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
                     <div><dt className="inline">Nhóm: </dt><dd className="inline font-semibold text-content">{ticket.team_name || (ticket.assigned_team_id ? `Chưa có tên nhóm (${ticket.assigned_team_id})` : 'Chưa gán nhóm')}</dd></div>
                     <div><dt className="inline">Phụ trách: </dt><dd className="inline font-semibold text-content">{ticket.assignee_name || ticket.assigned_to || 'Chưa có người nhận'}</dd></div>
                   </dl>
-                  {ticket.request_fields && Object.keys(ticket.request_fields).length > 0 && <dl className="space-y-1 rounded-md border border-edge bg-surface-warm p-3 text-xs">
-                    {Object.entries(ticket.request_fields).map(([key, value]) => <div key={key} className="break-words"><dt className="font-semibold text-content">{key}</dt><dd className="text-content-muted">{typeof value === 'string' || typeof value === 'number' ? String(value) : 'Dữ liệu không phải văn bản'}</dd></div>)}
-                  </dl>}
+                  {(() => {
+                    const fields = requestFieldEntries(ticket.request_fields, categories[ticket.category_id]);
+                    return fields.length > 0 && <dl className="space-y-1 rounded-md border border-edge bg-surface-warm p-3 text-xs">
+                      {fields.map(field => <div key={field.key} className="break-words"><dt className="font-semibold text-content">{field.label}</dt><dd className="text-content-muted">{field.value}</dd></div>)}
+                    </dl>;
+                  })()}
                   <TicketSlaInfo ticket={ticket} />
                   <div className="flex flex-wrap items-center gap-2">
                     <Link className={BUTTON} to={ticketHref(ticket)}>Xem chi tiết và lịch sử</Link>
@@ -313,12 +335,12 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
     </div>
   );
 
-  const scopeNote = paginated ? 'trên trang đang xem' : 'trong hàng đợi';
+  const scopeNote = 'trong hàng đợi';
   const attentionButton = (key: 'breached' | 'at_risk', count: number, label: string, tone: string) => {
     const active = slaFilter === key;
     return (
       <button type="button" aria-pressed={active} disabled={count === 0 && !active}
-        onClick={() => setParams({ sla: active ? 'all' : key, ticket: null })}
+        onClick={() => setParams({ sla: active ? 'all' : key, page: null, ticket: null })}
         className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-semibold ${FOCUS} disabled:cursor-not-allowed disabled:opacity-60 ${
           active ? 'border-primary bg-primary text-white' : count > 0 ? tone : 'border-edge bg-surface text-content-muted'}`}>
         <span className="tabular-nums">{count}</span> {label}
@@ -375,7 +397,7 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
           <span className="relative mt-1 block">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" aria-hidden="true" />
             <input type="search" value={searchInput} placeholder="Tiêu đề, mã phiếu, người yêu cầu…" className={`${FIELD} pl-9`}
-              onChange={event => { setSearchInput(event.target.value); setParams({ q: event.target.value, ticket: null }); }} />
+              onChange={event => { setSearchInput(event.target.value); setParams({ q: event.target.value, page: null, ticket: null }); }} />
           </span>
         </label>
         {queue !== 'my_open' && <label className="w-[calc(50%-6px)] text-[13px] font-medium text-content sm:w-56">Nhóm xử lý
@@ -386,7 +408,7 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
           </select>
         </label>}
         <label className="w-[calc(50%-6px)] text-[13px] font-medium text-content sm:w-48">Sắp xếp
-          <select className={`${FIELD} mt-1 block`} value={sortKey} onChange={event => setParams({ sort: event.target.value })}>
+          <select className={`${FIELD} mt-1 block`} value={sortKey} onChange={event => setParams({ sort: event.target.value, page: null })}>
             <option value="sla">Hạn SLA gần nhất</option>
             <option value="newest">Mới tạo trước</option>
           </select>
@@ -399,16 +421,16 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <p className="text-[13px] text-content-muted" aria-live="polite">
-              {filtersActive ? `${visibleRows.length}/${tickets.length} phiếu khớp bộ lọc · ` : ''}{countLabel} · Trang {page}
+              {countLabel}{filtersActive ? ' khớp bộ lọc' : ''} · Trang {page}
             </p>
-            {tickets.length > 0 && <div role="group" aria-label={`Lọc theo SLA ${scopeNote}`} className="flex flex-wrap items-center gap-2">
+            {(tickets.length > 0 || slaFilter !== 'all') && <div role="group" aria-label={`Lọc theo SLA ${scopeNote}`} className="flex flex-wrap items-center gap-2">
               <span className="text-[13px] text-content-muted">Cần chú ý {scopeNote}:</span>
               {attentionButton('breached', breachedCount, 'quá hạn SLA', 'border-status-danger-border bg-status-danger-bg text-status-danger hover:brightness-95')}
               {attentionButton('at_risk', atRiskCount, 'sắp quá hạn', 'border-status-warning-border bg-status-warning-bg text-status-warning hover:brightness-95')}
             </div>}
           </div>
 
-          {tickets.length === 0 ? (
+          {tickets.length === 0 && !filtersActive ? (
             <div className="rounded-lg border border-dashed border-edge bg-surface p-6 text-sm">
               <p className="font-semibold text-content">Không có phiếu trong hàng đợi này.</p>
               <p className="mt-1 text-content-muted">{queue === 'my_open' ? 'Bạn chưa phụ trách phiếu nào đang mở. Xem hàng đợi “Nhóm của tôi · Chưa nhận” để nhận việc.' : 'Khi có phiếu mới được chuyển vào nhóm, phiếu sẽ hiện ở đây.'}</p>
@@ -417,7 +439,7 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
             <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-edge bg-surface p-6 text-sm">
               <SearchX className="h-5 w-5 text-content-muted" aria-hidden="true" />
               <p className="flex-1 text-content-muted">Không có phiếu nào {scopeNote} khớp từ khóa hoặc bộ lọc SLA.</p>
-              <button type="button" className={BUTTON} onClick={() => setParams({ q: null, sla: null })}>Bỏ lọc</button>
+              <button type="button" className={BUTTON} onClick={() => setParams({ q: null, sla: null, page: null })}>Bỏ lọc</button>
             </div>
           ) : viewMode === 'kanban' ? (
             <TicketKanbanBoard tickets={visibleRows.map(row => row.ticket)} onTicketClick={ticket => navigate(ticketHref(ticket))}
@@ -434,7 +456,7 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
                     onPreview={openPreview} onClaim={claim} />)}
                 </ul>
               </div>
-              {selected && <PreviewPanel row={selected} headingRef={panelHeadingRef} onClose={closePreview}
+              {selected && <PreviewPanel row={selected} category={categories[selected.ticket.category_id]} headingRef={panelHeadingRef} onClose={closePreview}
                 canClaim={canClaim(selected.ticket)} busy={busyId === selected.ticket.id} disabled={busyId !== null} onClaim={claim} />}
             </div>
           )}
@@ -490,13 +512,13 @@ function QueueRow({ row, selected, canClaim, busy, disabled, onPreview, onClaim 
 }
 
 interface PanelProps {
-  row: Row; headingRef: RefObject<HTMLHeadingElement>; onClose: () => void;
+  row: Row; category?: Category; headingRef: RefObject<HTMLHeadingElement>; onClose: () => void;
   canClaim: boolean; busy: boolean; disabled: boolean; onClaim: (ticket: Ticket) => void;
 }
 
-function PreviewPanel({ row, headingRef, onClose, canClaim, busy, disabled, onClaim }: PanelProps) {
+function PreviewPanel({ row, category, headingRef, onClose, canClaim, busy, disabled, onClaim }: PanelProps) {
   const { ticket, sla, risk } = row;
-  const fields = ticket.request_fields ? Object.entries(ticket.request_fields) : [];
+  const fields = requestFieldEntries(ticket.request_fields, category);
   const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } };
   const when = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleString('vi-VN'); };
   return (
@@ -535,9 +557,9 @@ function PreviewPanel({ row, headingRef, onClose, canClaim, busy, disabled, onCl
           <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-content">{ticket.description || 'Không có mô tả.'}</p>
         </section>
         {fields.length > 0 && <dl className="space-y-1.5 border-t border-edge-subtle pt-4 text-sm">
-          {fields.map(([key, value]) => <div key={key} className="break-words">
-            <dt className="text-xs font-semibold text-content-muted">{key}</dt>
-            <dd className="text-content">{typeof value === 'string' || typeof value === 'number' ? String(value) : 'Dữ liệu không phải văn bản'}</dd>
+          {fields.map(field => <div key={field.key} className="break-words">
+            <dt className="text-xs font-semibold text-content-muted">{field.label}</dt>
+            <dd className="whitespace-pre-wrap text-content">{field.value}</dd>
           </div>)}
         </dl>}
       </div>

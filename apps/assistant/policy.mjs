@@ -25,6 +25,18 @@ export const supportPolicy = validateSupportPolicy(JSON.parse(await readFile(
   new URL('../../config/doanh-nghiep/assistant.json', import.meta.url), 'utf8',
 )));
 
+/**
+ * Models often wrap the requested JSON in a code fence or a short sentence. Accept exactly one
+ * {"topic":"..."} object found in the output; anything else still fails closed below.
+ */
+function parseTopicOutput(output) {
+  const text = output.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try { return JSON.parse(text); } catch { /* fall through to the embedded object */ }
+  const matches = text.match(/\{\s*"topic"\s*:\s*"[a-z_]{1,40}"\s*\}/g);
+  if (matches?.length !== 1) throw new Error('Unparseable topic classification');
+  return JSON.parse(matches[0]);
+}
+
 /** Few-shot routing is a configurable inference layer; it never grants tool permissions. */
 export async function classifySupportTopic(question, history, complete, signal, policy = supportPolicy) {
   const replies = { greeting: policy.greeting_reply, clarify: policy.clarify_reply, out_of_scope: policy.outside_reply };
@@ -48,7 +60,7 @@ export async function classifySupportTopic(question, history, complete, signal, 
       if (part.content) output += part.content;
       if (output.length > 2000) break;
     }
-    const parsed = JSON.parse(output.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
+    const parsed = parseTopicOutput(output);
     if (Object.keys(parsed).length === 1 && typeof parsed.topic === 'string') topic = parsed.topic;
   } catch (error) {
     if (signal.aborted) throw signal.reason;

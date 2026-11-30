@@ -177,7 +177,7 @@ describe('TicketDetailPage Component', () => {
     );
   });
 
-  it('shows category fields and current result, retaining historical field names safely', async () => {
+  it('shows category fields and current result, labelling historical fields without technical keys', async () => {
     vi.spyOn(apiService, 'getTicketById').mockResolvedValue(ticketWith({
       request_fields: { asset_code: 'DELL-123', retired_field: '<script>alert(1)</script>', legacy_bad: { nested: true } },
       resolution_note: 'Đã thay cáp DisplayPort và kiểm tra ổn định.',
@@ -190,7 +190,9 @@ describe('TicketDetailPage Component', () => {
     renderWithRoute();
     expect(await screen.findByText('DELL-123')).toBeInTheDocument();
     expect(screen.getByText('Mã tài sản')).toBeInTheDocument();
-    expect(screen.getByText('retired_field')).toBeInTheDocument();
+    // Khóa đã bỏ khỏi danh mục vẫn hiện giá trị, nhưng với nhãn dự phòng thay vì khóa snake_case.
+    expect(screen.getByText('Thông tin bổ sung')).toBeInTheDocument();
+    expect(screen.queryByText('retired_field')).not.toBeInTheDocument();
     expect(screen.getByText('<script>alert(1)</script>')).toBeInTheDocument();
     expect(document.querySelector('script')).toBeNull();
     expect(screen.getByText('Đã thay cáp DisplayPort và kiểm tra ổn định.')).toBeInTheDocument();

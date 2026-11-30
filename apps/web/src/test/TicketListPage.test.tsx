@@ -104,19 +104,20 @@ describe('TicketListPage Component', () => {
     });
   });
 
-  it('can return from an empty last page even with a filter active', async () => {
+  it('searches on the server and resets to page 1 when the search changes', async () => {
     const firstPage = Array.from({ length: 25 }, (_, i) => ({ ...mockTickets[0], id: `ticket-${i}` }));
-    const request = vi.spyOn(apiService, 'getTickets').mockImplementation(async (_limit, offset) => ({
-      data: offset === 0 ? firstPage : [], limit: 25, offset: offset ?? 0,
+    const request = vi.spyOn(apiService, 'getTickets').mockImplementation(async (_limit, offset, filters) => ({
+      data: filters?.q ? [] : offset === 0 ? firstPage : [], limit: 25, offset: offset ?? 0,
     }));
-    renderComponent();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Trang sau' })).toBeEnabled());
-    fireEvent.change(screen.getByLabelText('Tìm trong trang hiện tại'), { target: { value: 'không trùng' } });
-    expect(screen.getByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Trang trước' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Trang trước' }));
-    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0));
+    render(
+      <MemoryRouter initialEntries={['/tickets?page=2']}>
+        <TicketListPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 25, {}));
+    fireEvent.change(screen.getByLabelText('Tìm phiếu'), { target: { value: 'không trùng' } });
+    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0, { q: 'không trùng' }));
+    expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
   });
 
   it('offers a return to the previous page when the next page is empty', async () => {
@@ -128,7 +129,7 @@ describe('TicketListPage Component', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Trang sau' }));
     expect(await screen.findByText('Trang này không còn phiếu')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại trang trước' }));
-    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0));
+    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0, {}));
   });
 
   it('allows returning to the previous page after a page load error', async () => {
@@ -141,7 +142,7 @@ describe('TicketListPage Component', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Trang sau' }));
     await screen.findByText('Không thể tải danh sách phiếu yêu cầu');
     fireEvent.click(screen.getByRole('button', { name: 'Trang trước' }));
-    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0));
+    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0, {}));
   });
 
   it('renders error state and retry button on API failure', async () => {
@@ -180,31 +181,32 @@ describe('TicketListPage Component', () => {
     expect(screen.getByText('#abcdef12')).toHaveAttribute('title', longId);
   });
 
-  it('shows the filtered result count and clears filters from the empty state', async () => {
-    vi.spyOn(apiService, 'getTickets').mockResolvedValue({
-      data: mockTickets,
-      limit: 25,
-      offset: 0,
+  it('shows the server filtered count and clears filters from the empty state', async () => {
+    const request = vi.spyOn(apiService, 'getTickets').mockImplementation(async (_limit, _offset, filters) => {
+      const needle = filters?.q?.toLowerCase();
+      const data = needle ? mockTickets.filter((ticket) => ticket.title.toLowerCase().includes(needle)) : mockTickets;
+      return { data, total: data.length, limit: 25, offset: 0 };
     });
 
     renderComponent();
     await screen.findByText('Cài đặt phần mềm VPN');
-    expect(screen.getByText('2 phiếu trên trang này')).toBeInTheDocument();
+    expect(screen.getByText('2 phiếu')).toBeInTheDocument();
 
-    const search = screen.getByLabelText('Tìm trong trang hiện tại');
+    const search = screen.getByLabelText('Tìm phiếu');
     fireEvent.change(search, { target: { value: 'VPN' } });
-    expect(screen.getByText('1/2 phiếu khớp bộ lọc')).toBeInTheDocument();
+    expect(await screen.findByText('1 phiếu khớp bộ lọc')).toBeInTheDocument();
+    expect(request).toHaveBeenLastCalledWith(25, 0, { q: 'VPN' });
 
     fireEvent.change(search, { target: { value: 'không trùng' } });
-    expect(screen.getByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+    expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
 
     // Toolbar and empty state must not expose two identically named clear buttons.
     const clearButtons = screen.getAllByRole('button', { name: 'Xóa bộ lọc' });
     expect(clearButtons).toHaveLength(1);
     fireEvent.click(clearButtons[0]);
 
-    expect(screen.getByText('Cài đặt phần mềm VPN')).toBeInTheDocument();
-    expect(screen.getByText('2 phiếu trên trang này')).toBeInTheDocument();
+    expect(await screen.findByText('Cài đặt phần mềm VPN')).toBeInTheDocument();
+    expect(screen.getByText('2 phiếu')).toBeInTheDocument();
   });
 
   it('hides pagination controls when the current page has no tickets', async () => {
@@ -256,7 +258,7 @@ describe('TicketListPage Component', () => {
         <TicketListPage />
       </MemoryRouter>
     );
-    await waitFor(() => expect(getSpy).toHaveBeenCalledWith(25, 25));
+    await waitFor(() => expect(getSpy).toHaveBeenCalledWith(25, 25, {}));
 
     // Trang 2 còn đang tải thì người dùng quay về trang 1 (ví dụ nút Back của trình duyệt).
     act(() => goTo('/tickets?page=1'));
