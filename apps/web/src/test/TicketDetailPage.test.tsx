@@ -142,6 +142,26 @@ describe('TicketDetailPage Component', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith(mockTicket.id, { to: 'new', note: 'Thiếu thông tin quyền cần cấp', expected_version: 12 }));
   });
 
+  it('keeps the form open when the opener is clicked before mount effects have flushed', async () => {
+    // CI chậm: nút xuất hiện và được bấm trước khi effect lúc mount chạy; effect reset không được đóng form.
+    withAuth(['Manager'], 'manager-1');
+    vi.spyOn(apiService, 'getTicketById').mockResolvedValue(ticketWith({ status: 'pending_approval', ticket_version: 12 }));
+    vi.spyOn(apiService, 'getTicketEvents').mockResolvedValue({ data: mockEvents });
+    const clicked = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        const opener = screen.queryByRole('button', { name: 'Từ chối yêu cầu' });
+        if (!opener) return;
+        observer.disconnect();
+        fireEvent.click(opener);
+        resolve();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    renderWithRoute();
+    await clicked;
+    expect(await screen.findByLabelText(/Lý do từ chối/)).toHaveFocus();
+  });
+
   it('requires a cancel reason and never sends a whitespace-only note', async () => {
     withAuth(['Employee'], mockTicket.requester_id);
     vi.spyOn(apiService, 'getTicketById').mockResolvedValue(ticketWith({ status: 'new' }));
