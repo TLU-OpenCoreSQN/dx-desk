@@ -130,6 +130,34 @@ test('quá tải tạm thời (503/429) được thử lại, hết lượt thì
   assert.equal(requests.length, 6);
 });
 
+test('retry-after được tôn trọng; quota dài dừng thay vì gọi lại trước hạn', async t => {
+  const times = [];
+  let retryAfter = '1';
+  const { config, requests } = await provider(t, (_request, response) => {
+    times.push(Date.now());
+    if (requests.length !== 2 || retryAfter === '120') {
+      response.statusCode = 429;
+      response.setHeader('Retry-After', retryAfter);
+    }
+    response.end(JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }] }));
+  });
+  assert.deepEqual(await embed({ ...config, retryDelays: [1, 1] }, ['VPN']), [[1, 2]]);
+  assert.ok(times[1] - times[0] >= 900, 'provider must not be retried after only the 1ms fallback');
+  retryAfter = '120';
+  await assert.rejects(embed({ ...config, retryDelays: [1, 1] }, ['VPN']), /HTTP 429/);
+  assert.equal(requests.length, 3, 'long quota must not trigger premature retries');
+});
+
+test('dừng yêu cầu cũng ngắt thời gian chờ retry của provider', async t => {
+  const controller = new AbortController();
+  const { config, requests } = await provider(t, (_request, response) => {
+    response.statusCode = 429; response.setHeader('Retry-After', '30'); response.end('{}');
+    setTimeout(() => controller.abort(new Error('user stopped')), 100);
+  });
+  await assert.rejects(embed(config, ['VPN'], controller.signal), /user stopped/);
+  assert.equal(requests.length, 1);
+});
+
 test('lỗi HTTP của nhà cung cấp không lộ nội dung phản hồi; thiếu khóa thì không gọi mạng', async t => {
   const { config } = await provider(t, (_request, response) => { response.statusCode = 429; response.end('quota: secret detail'); });
   await assert.rejects(embed(config, ['a']), error => error.message === 'AI provider returned HTTP 429');
