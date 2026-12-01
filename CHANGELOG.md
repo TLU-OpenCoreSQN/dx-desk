@@ -15,6 +15,7 @@
 - Dịch vụ `ollama`, volume `ollama-data`, biến `OLLAMA_VERSION`/`OLLAMA_PORT`/`ASSISTANT_OLLAMA_URL` và `scripts/benchmark.mjs` (chỉ đo Ollama).
 
 ### Sửa
+- Web: nâng `react-router-dom` 7.18.4 → 7.18.7 (kéo theo `react-router` 7.18.7) để vá GHSA-2rq8-3rm6-2w8f và GHSA-qhgm-jj2j-75wj; `npm audit --omit=dev --audit-level=high` của job CI web không còn chặn `main`.
 - Trang chi tiết phiếu: form chuyển trạng thái (từ chối, hủy, …) không còn tự đóng khi người dùng bấm mở trước lúc effect khởi tạo của khối thao tác chạy xong; reset form chỉ khi phiếu hoặc trạng thái thực sự đổi. Đây là nguyên nhân job CI `build và test ứng dụng (web)` lúc đỏ lúc xanh trên `main`; có test tái hiện đúng thứ tự này.
 - Trường bổ sung theo danh mục ở trang chi tiết và xem nhanh hàng đợi hiện nhãn tiếng Việt (nhãn danh mục, rồi nhãn dự phòng) thay vì khóa kỹ thuật như `client_version`; khôi phục `lib/requestFields.ts` bị mất khi gộp nhánh.
 - Trợ lý: bộ phân loại chủ đề chấp nhận đúng một đối tượng `{"topic":"..."}` nằm trong câu chữ hoặc khối mã của mô hình; đầu ra mơ hồ vẫn đóng an toàn như cũ.
