@@ -5,6 +5,7 @@
 ## [Chưa phát hành]
 
 ### Thay đổi
+- Trợ lý AI hỗ trợ endpoint/khóa embeddings riêng với chat để dùng gateway chỉ có chat mà vẫn tìm Wiki bằng RAG; không chuyển khóa giữa hai endpoint. Qdrant tách chỉ mục theo endpoint và model nhúng, giữ collection cũ khi nâng cấp; bổ sung kiểm thử cách ly khóa và hướng dẫn chuyển provider.
 - #84 (không tương thích client cũ): bắt buộc lý do/nội dung trao đổi sau trim dài 5–2000 ký tự khi hủy theo cạnh hợp lệ, yêu cầu bổ sung và người tạo không phải staff trả lời. Staff tiếp tục xử lý được miễn. API trả 422 cho thiếu/null hoặc lý do quá ngắn; DTO vẫn trả 400 cho rỗng/quá dài. PostgREST trả 400/45008. Giữ lỗi từ chối 45004 và mở lại 45006; tiếng Việt dùng JSON `note`, header `X-Status-Note` không giải mã percent-encoding/Base64.
 - ADR 0011: bỏ Ollama cục bộ, mô hình AI (chat có công cụ của trợ lý, gợi ý phân loại phiếu, nhúng bài Wiki) gọi qua API bên thứ ba chuẩn OpenAI-compatible, mặc định Google Gemini (`gemini-flash-latest`, `gemini-embedding-001`). Cấu hình bằng `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`, `ASSISTANT_EMBED_MODEL`; client `apps/assistant/llm.mjs`.
 - `GET /api/tickets` nhận `q`, `priority`, `sla=breached|at_risk`, `sort=newest|sla_due`; tìm kiếm, lọc và "việc gấp trước" chạy phía máy chủ trên toàn bộ dữ liệu (trước đây chỉ trong 25 phiếu của trang đang xem), `total` đếm sau khi lọc. Danh sách phiếu và bảng việc kỹ thuật viên dùng các tham số này (tìm kiếm, ưu tiên, trạng thái, bộ lọc/sắp xếp SLA và bộ đếm "cần chú ý" trên toàn hàng đợi); đổi bộ lọc luôn quay về trang 1.

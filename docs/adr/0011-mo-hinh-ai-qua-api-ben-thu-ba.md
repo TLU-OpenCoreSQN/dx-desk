@@ -24,9 +24,14 @@ Mô hình phải tải tay; khi chưa tải, trợ lý chỉ báo "Trợ lý ch�
   `https://generativelanguage.googleapis.com/v1beta/openai/`; model mặc định `gemini-flash-latest`
   (chat) và `gemini-embedding-001` (nhúng).
 - Cấu hình trong `.env`: `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`,
-  `ASSISTANT_EMBED_MODEL`. Đổi nhà cung cấp không cần sửa mã.
-- Qdrant và `wiki-index` giữ nguyên. Tên collection băm theo model nhúng, nên đổi model sẽ
-  tự lập chỉ mục lại vào collection mới.
+  `ASSISTANT_EMBED_MODEL`. Đổi nhà cung cấp không cần sửa mã. Từ 30/11/2026, hỗ trợ
+  `ASSISTANT_EMBED_API_BASE_URL` và `ASSISTANT_EMBED_API_KEY` để embeddings dùng nhà cung cấp riêng.
+  Để trống hai biến mới thì giữ hành vi dùng chung endpoint/khóa chat; nếu endpoint khác thì
+  bắt buộc khóa embeddings riêng, không chuyển tiếp khóa chat.
+- Qdrant và `wiki-index` giữ nguyên. Tên collection băm theo endpoint và model nhúng, nên đổi
+  nhà cung cấp embeddings hoặc model sẽ tự lập chỉ mục lại. Đổi chat hoặc xoay khóa không đổi
+  collection nếu embeddings giữ nguyên. Khi nâng cấp từ cách băm cũ chỉ theo model, `wiki-index`
+  tự tạo lại chỉ mục; collection cũ được giữ để có thể quay lại phiên bản trước.
 
 ## Phương án đã xem xét
 
@@ -38,6 +43,16 @@ Mô hình phải tải tay; khi chưa tải, trợ lý chỉ báo "Trợ lý ch�
 | Bỏ tìm kiếm vector, tìm Wiki theo từ khóa | Không gửi nội dung Wiki ra ngoài | Kém chính xác với câu hỏi tự nhiên | Không chọn |
 
 ## Hệ quả
+
+- **Gateway chat và định hướng theo chủ đề (30/11/2026).** Trước khi đổi provider, lấy `/models`
+  rồi thử chat stream, tool calls và JSON phân loại: một ID được liệt kê vẫn có thể bị vô hiệu
+  hóa. Không suy giá/khả năng fine-tune từ tên model hay việc có API key. Nếu gateway hỗ trợ
+  OpenAI-compatible trực tiếp thì không cần thêm 9router; router chỉ cần khi phải đổi giao thức
+  hoặc quản lý nhiều provider. Few-shot trong `config/doanh-nghiep/assistant.json`, đánh giá
+  độc lập trong `assistant-evaluation.json` và RAG Wiki là lớp định hướng lúc suy luận, không
+  thay đổi trọng số model. Fine-tune thực sự cần model/provider cho phép, dữ liệu đã duyệt,
+  tập đánh giá tách riêng và ngân sách được chốt. Dịch vụ/model bên ngoài không được gọi là
+  model nguồn mở chỉ vì adapter/router có license mở.
 
 - **Dữ liệu ra ngoài.** Câu hỏi trợ lý, đoạn bài Wiki liên quan, kết quả công cụ (thống kê,
   phiếu tương tự) và tiêu đề/mô tả phiếu khi gợi ý phân loại được gửi tới nhà cung cấp.

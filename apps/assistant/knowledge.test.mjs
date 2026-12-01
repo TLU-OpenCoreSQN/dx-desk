@@ -13,6 +13,18 @@ test('chunkText preserves Vietnamese text, caps chunk length and keeps overlap',
   assert.ok(chunks[1].slice(0, 42).includes(chunks[0].split(' ').slice(-4).join(' ')));
 });
 
+test('collection follows embedding endpoint/model and is independent of chat provider and credentials', () => {
+  const env = { AI_API_BASE_URL: 'https://chat-a.example/v1', AI_API_KEY: 'chat-a-key',
+    ASSISTANT_EMBED_API_BASE_URL: 'https://embed.example/v1', ASSISTANT_EMBED_API_KEY: 'embed-key',
+    ASSISTANT_EMBED_MODEL: 'embed-fixture' };
+  const original = wikiKnowledge(env).collection;
+  assert.equal(wikiKnowledge({ ...env, AI_API_BASE_URL: 'https://chat-b.example/v1', AI_API_KEY: 'chat-b-key',
+    ASSISTANT_CHAT_MODEL: 'different-chat', ASSISTANT_EMBED_API_KEY: 'rotated-embedding-key' }).collection, original);
+  assert.equal(wikiKnowledge({ ...env, ASSISTANT_EMBED_API_BASE_URL: 'https://embed.example/v1/' }).collection, original);
+  assert.notEqual(wikiKnowledge({ ...env, ASSISTANT_EMBED_API_BASE_URL: 'https://other-embed.example/v1' }).collection, original);
+  assert.notEqual(wikiKnowledge({ ...env, ASSISTANT_EMBED_MODEL: 'different-embedding' }).collection, original);
+});
+
 test('Wiki revisions are embedded once, search masks stale data, and removed chunks are deleted', async t => {
   const article = { id: 3, path: 'ho-tro/vpn', locale: 'en', title: 'VPN', description: 'Mạng riêng',
     isPublished: true, isPrivate: false, updatedAt: '2026-11-17T00:00:00Z', content: 'VPN qua công ty. '.repeat(130) };
