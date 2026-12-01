@@ -9,13 +9,24 @@ export const DEFAULT_CHAT_MODEL = 'gemini-flash-latest';
 export const DEFAULT_EMBED_MODEL = 'gemini-embedding-001';
 
 export function llmConfig(env = process.env) {
-  const baseUrl = env.AI_API_BASE_URL || DEFAULT_BASE_URL;
+  const normalizedBase = value => value.endsWith('/') ? value : value + '/';
+  const baseUrl = normalizedBase(env.AI_API_BASE_URL || DEFAULT_BASE_URL);
   return {
     // Dấu `/` cuối để new URL('chat/completions', base) giữ nguyên đường dẫn /v1beta/openai/.
-    baseUrl: baseUrl.endsWith('/') ? baseUrl : baseUrl + '/',
+    baseUrl,
     apiKey: env.AI_API_KEY || '',
     chatModel: env.ASSISTANT_CHAT_MODEL || DEFAULT_CHAT_MODEL,
     embedModel: env.ASSISTANT_EMBED_MODEL || DEFAULT_EMBED_MODEL,
+    embedBaseUrl: normalizedBase(env.ASSISTANT_EMBED_API_BASE_URL || baseUrl),
+    embedApiKey: env.ASSISTANT_EMBED_API_KEY || '',
+  };
+}
+
+/** Không chuyển khóa chat sang endpoint nhúng khác khi chưa cấu hình khóa riêng. */
+export function embeddingConfig(config) {
+  const baseUrl = config.embedBaseUrl || config.baseUrl;
+  return { ...config, baseUrl,
+    apiKey: config.embedApiKey || (baseUrl === config.baseUrl ? config.apiKey : ''),
   };
 }
 
@@ -127,7 +138,9 @@ export async function* chatStream(config, messages, tools, signal) {
 }
 
 export async function embed(config, input, signal = AbortSignal.timeout(90000)) {
-  const { data } = await (await post(config, 'embeddings', { model: config.embedModel, input }, signal)).json();
+  const embedding = embeddingConfig(config);
+  if (!embedding.apiKey && embedding.baseUrl !== config.baseUrl) throw new Error('Missing ASSISTANT_EMBED_API_KEY');
+  const { data } = await (await post(embedding, 'embeddings', { model: config.embedModel, input }, signal)).json();
   const embeddings = Array.isArray(data)
     ? [...data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map(item => item?.embedding)
     : [];

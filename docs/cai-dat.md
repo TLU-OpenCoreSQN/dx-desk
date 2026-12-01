@@ -578,7 +578,38 @@ ASSISTANT_CHAT_MODEL=gemini-flash-latest
 ASSISTANT_EMBED_MODEL=gemini-embedding-001
 ```
 
-Đổi nhà cung cấp chỉ cần đổi bốn biến trên. Kiểm tra đồng bộ chỉ mục:
+Đổi nhà cung cấp có đủ chat và embeddings bằng bốn biến trên. Nếu gateway chỉ có chat,
+giữ embeddings ở một provider riêng. Ví dụ cấu hình local (thay placeholder, không commit khóa):
+
+```sh
+AI_API_BASE_URL=https://your-approved-gateway.example/v1/
+AI_API_KEY=<khóa gateway chat>
+ASSISTANT_CHAT_MODEL=<ID model đã gọi thử thành công>
+ASSISTANT_EMBED_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+ASSISTANT_EMBED_API_KEY=<khóa Gemini cho embeddings>
+ASSISTANT_EMBED_MODEL=gemini-embedding-001
+```
+
+Để trống hai biến `ASSISTANT_EMBED_API_*` thì dùng chung endpoint/khóa chat như trước.
+Nếu endpoint embeddings khác, phải đặt khóa riêng; client không chuyển khóa chat sang đó.
+Lấy danh sách bằng `GET <base-url>/models`, rồi thử chat stream, tool calls và JSON phân loại:
+model xuất hiện trong danh sách vẫn có thể đang bị provider vô hiệu hóa. Không ghi key vào URL,
+frontend hoặc log. Nếu gateway đã tương thích OpenAI thì kết nối trực tiếp; 9router là tùy chọn
+cho đổi giao thức/quản lý nhiều provider, không phải công cụ huấn luyện model.
+
+Đổi endpoint hoặc model embeddings sẽ tạo chỉ mục Qdrant riêng và nạp lại sáu bài Wiki;
+collection cũ được giữ. Khi nâng cấp từ cách băm collection chỉ theo model, cần chờ đồng bộ
+chỉ mục mới trước khi nghiệm thu tìm kiếm. Đổi model chat hoặc xoay khóa không đổi chỉ mục
+nếu cấu hình embeddings giữ nguyên. Sau khi sửa `.env`, recreate `assistant`, `wiki-index` và
+`api` để container nhận biến mới; chỉ `restart` container không nạp lại biến môi trường.
+Nạp lại gateway sau khi API được recreate để làm mới upstream:
+
+```sh
+docker compose --env-file .env -f infra/compose/docker-compose.yml --profile full up -d --no-deps api wiki-index assistant
+docker compose --env-file .env -f infra/compose/docker-compose.yml --profile full exec -T apisix apisix reload
+```
+
+Kiểm tra đồng bộ chỉ mục:
 
 ```sh
 docker compose --env-file .env -f infra/compose/docker-compose.yml logs wiki-index

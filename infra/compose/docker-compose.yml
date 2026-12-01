@@ -331,6 +331,8 @@ services:
       AI_API_BASE_URL: ${AI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
       AI_API_KEY: ${AI_API_KEY:-}
       ASSISTANT_EMBED_MODEL: ${ASSISTANT_EMBED_MODEL:-gemini-embedding-001}
+      ASSISTANT_EMBED_API_BASE_URL: ${ASSISTANT_EMBED_API_BASE_URL:-}
+      ASSISTANT_EMBED_API_KEY: ${ASSISTANT_EMBED_API_KEY:-}
     command: ["node", "index-wiki.mjs"]
 
   assistant:
@@ -351,6 +353,8 @@ services:
       AI_API_BASE_URL: ${AI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
       AI_API_KEY: ${AI_API_KEY:-}
       ASSISTANT_EMBED_MODEL: ${ASSISTANT_EMBED_MODEL:-gemini-embedding-001}
+      ASSISTANT_EMBED_API_BASE_URL: ${ASSISTANT_EMBED_API_BASE_URL:-}
+      ASSISTANT_EMBED_API_KEY: ${ASSISTANT_EMBED_API_KEY:-}
       ASSISTANT_CHAT_MODEL: ${ASSISTANT_CHAT_MODEL:-gemini-flash-latest}
       ASSISTANT_ACTION_KEY: ${ASSISTANT_ACTION_KEY:-}
     command: ["node", "start.mjs"]

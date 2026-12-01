@@ -88,6 +88,35 @@ test('embed trả vector theo đúng thứ tự index và từ chối phản h�
   await assert.rejects(embed(config, ['a', 'b']), /Invalid AI embedding response/);
 });
 
+test('chat và nhúng dùng endpoint/khóa riêng; cấu hình nhúng không thay khóa chat', async t => {
+  const { config: chat, requests: chatRequests } = await provider(t, (_request, response) => response.end('data: [DONE]\n\n'));
+  const { config: embedding, requests: embedRequests } = await provider(t, (_request, response) => {
+    response.end(JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }] }));
+  });
+  const config = llmConfig({ AI_API_BASE_URL: chat.baseUrl, AI_API_KEY: 'chat-only-key',
+    ASSISTANT_CHAT_MODEL: 'chat-fixture', ASSISTANT_EMBED_API_BASE_URL: embedding.baseUrl,
+    ASSISTANT_EMBED_API_KEY: 'embedding-only-key', ASSISTANT_EMBED_MODEL: 'embed-fixture' });
+  await collect(chatStream(config, [], [], new AbortController().signal));
+  assert.deepEqual(await embed(config, ['VPN']), [[1, 2]]);
+  assert.equal(chatRequests.length, 1);
+  assert.equal(chatRequests[0].url, '/v1beta/openai/chat/completions');
+  assert.equal(chatRequests[0].authorization, 'Bearer chat-only-key');
+  assert.equal(embedRequests.length, 1);
+  assert.equal(embedRequests[0].url, '/v1beta/openai/embeddings');
+  assert.equal(embedRequests[0].authorization, 'Bearer embedding-only-key');
+  assert.equal(embedRequests[0].body.model, 'embed-fixture');
+});
+
+test('endpoint nhúng khác thiếu khóa phải dừng trước khi gửi khóa chat ra mạng', async t => {
+  const { config: chat, requests: chatRequests } = await provider(t, () => assert.fail('must not call chat endpoint'));
+  const { config: embedding, requests: embedRequests } = await provider(t, () => assert.fail('must not send chat key to embedding endpoint'));
+  const config = llmConfig({ AI_API_BASE_URL: chat.baseUrl, AI_API_KEY: 'chat-only-key',
+    ASSISTANT_EMBED_API_BASE_URL: embedding.baseUrl });
+  await assert.rejects(embed(config, ['VPN']), /Missing ASSISTANT_EMBED_API_KEY/);
+  assert.equal(chatRequests.length, 0);
+  assert.equal(embedRequests.length, 0);
+});
+
 test('quá tải tạm thời (503/429) được thử lại, hết lượt thì báo lỗi', async t => {
   const statuses = [503, 429, 200];
   const { config, requests } = await provider(t, (_request, response, body) => {
