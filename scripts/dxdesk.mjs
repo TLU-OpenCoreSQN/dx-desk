@@ -101,8 +101,10 @@ async function syncKeys() {
 if (action === 'up') {
   try {
     const example = parseEnv(await readFile(resolve(root, '.env.example'), 'utf8'));
-    env = effectiveEnvironment(env, example, process.env);
-    const result = checkSecrets(env, example);
+    // Validate what Compose will actually resolve (shell overrides win), but keep `env` as the
+    // .env file: bootstrap steps below write `env` back to .env and must not persist one-off
+    // shell values such as COMPOSE_PROFILES or secrets passed from CI.
+    const result = checkSecrets(effectiveEnvironment(env, example, process.env), example);
     if (result.deployment === 'public') {
       throw new Error('Public deployment is blocked: localDemo bootstrap is not public-safe. Passing secret preflight is NOT deploy-ready; public identity/proxy hardening requires team decisions.');
     }

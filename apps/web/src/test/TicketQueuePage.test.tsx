@@ -35,6 +35,7 @@ describe('server-side ticket queues', () => {
   beforeEach(() => {
     vi.restoreAllMocks(); authorize(['Agent']);
     vi.spyOn(api, 'getTickets').mockResolvedValue(response());
+    vi.spyOn(api, 'getCategories').mockResolvedValue({ data: [] });
     vi.spyOn(api, 'getTeams').mockResolvedValue({ data: [
       { id: 'team-network', name: 'Hạ tầng mạng', active: true, members: [{ user_id: 'agent-1', display_name: 'Kỹ thuật viên Một', active: true }] },
       { id: 'team-other', name: 'Nhóm khác', active: true, members: [] },
@@ -53,16 +54,16 @@ describe('server-side ticket queues', () => {
   it('uses server queue, team and pagination filters and resets pagination on a new queue', async () => {
     vi.mocked(api.getTickets).mockResolvedValue(response([ticket], 51)); mount();
     await screen.findByRole('button', { name: ticket.title });
-    expect(api.getTickets).toHaveBeenCalledWith(25, 0, { queue: 'my_open' });
+    expect(api.getTickets).toHaveBeenCalledWith(25, 0, { queue: 'my_open', sort: 'sla_due' });
     fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
-    await waitFor(() => expect(lastList()).toEqual([25, 25, { queue: 'my_open' }]));
+    await waitFor(() => expect(lastList()).toEqual([25, 25, { queue: 'my_open', sort: 'sla_due' }]));
     await screen.findByText(/51 phiếu trong hàng đợi · Trang 2/);
     fireEvent.click(screen.getByRole('button', { name: /^Nhóm của tôi · Chưa nhận/ }));
-    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'team_unassigned' }]));
+    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'team_unassigned', sort: 'sla_due' }]));
     const team = screen.getByRole('combobox', { name: 'Nhóm xử lý' });
     expect(within(team).queryByRole('option', { name: 'Nhóm khác' })).not.toBeInTheDocument();
     fireEvent.change(team, { target: { value: 'team-network' } });
-    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'team_unassigned', team_id: 'team-network' }]));
+    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'team_unassigned', team_id: 'team-network', sort: 'sla_due' }]));
   });
 
   it('shows per-queue counts from the list API so unclaimed work is visible from any queue', async () => {
@@ -72,21 +73,23 @@ describe('server-side ticket queues', () => {
     expect(api.getTickets).toHaveBeenCalledWith(1, 0, { queue: 'team_unassigned' });
   });
 
-  it('sorts breached and at-risk tickets first and filters by SLA attention', async () => {
-    const now = Date.now();
-    const iso = (offsetMs: number) => new Date(now + offsetMs).toISOString();
-    const calm = { ...ticket, id: 'calm', title: 'Cài phần mềm', sla_breached: false, sla_paused_ms: 0, created_at: iso(-3600e3), sla_due_at: iso(20 * 3600e3) };
-    const risky = { ...ticket, id: 'risky', title: 'Máy in hỏng', sla_breached: false, sla_paused_ms: 0, created_at: iso(-9 * 3600e3), sla_due_at: iso(3600e3) };
-    const late = { ...ticket, id: 'late', title: 'Mất mạng tầng 3', sla_breached: true, sla_paused_ms: 0, created_at: iso(-9 * 3600e3), sla_due_at: iso(-3600e3 - 60e3) };
-    listMock(() => response([calm, risky, late])); mount();
-    await screen.findByRole('button', { name: calm.title });
-    const list = screen.getByRole('list', { name: 'Phiếu trong hàng đợi' });
-    const titles = within(list).getAllByRole('button', { expanded: false }).map(button => button.textContent);
-    expect(titles).toEqual([late.title, risky.title, calm.title]);
-    expect(screen.getByText(/Quá hạn 1 giờ/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /1 sắp quá hạn/ }));
-    expect(screen.queryByRole('button', { name: calm.title })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: risky.title })).toBeInTheDocument();
+  it('sorts, searches and filters SLA attention on the server across the whole queue', async () => {
+    vi.mocked(api.getTickets).mockImplementation(async (limit, _offset, filters) => {
+      if (limit === 1) return response([], filters?.sla === 'breached' ? 4 : filters?.sla === 'at_risk' ? 2 : 30);
+      return response([ticket], 30);
+    });
+    render(<MemoryRouter initialEntries={['/work-queue?page=2']}><WorkQueuePage /></MemoryRouter>);
+    await screen.findByRole('button', { name: ticket.title });
+    expect(lastList()).toEqual([25, 25, { queue: 'my_open', sort: 'sla_due' }]);
+    // Bộ đếm "cần chú ý" lấy tổng trên toàn hàng đợi, không đếm riêng trang đang xem.
+    expect(await screen.findByRole('button', { name: /4 quá hạn SLA/ })).toBeInTheDocument();
+    expect(api.getTickets).toHaveBeenCalledWith(1, 0, { queue: 'my_open', sla: 'at_risk' });
+    fireEvent.click(screen.getByRole('button', { name: /2 sắp quá hạn/ }));
+    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'my_open', sla: 'at_risk', sort: 'sla_due' }]));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm trong hàng đợi' }), { target: { value: 'VPN' } });
+    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'my_open', q: 'VPN', sla: 'at_risk', sort: 'sla_due' }]));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sắp xếp' }), { target: { value: 'newest' } });
+    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'my_open', q: 'VPN', sla: 'at_risk' }]));
   });
 
   it('opens a quick view with full context and a link to the detail page', async () => {
@@ -99,11 +102,22 @@ describe('server-side ticket queues', () => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 
+  it('labels category fields in the quick view instead of showing technical keys', async () => {
+    vi.mocked(api.getCategories).mockResolvedValue({ data: [{ id: 'vpn', code: 'vpn', name: 'VPN',
+      requirement_fields: [{ key: 'error_message', label: 'Thông báo lỗi', required: true }] }] });
+    vi.mocked(api.getTickets).mockResolvedValue(response([{ ...ticket, request_fields: { client_version: '7.2.4', error_message: 'Mã -14' } }]));
+    mount(); fireEvent.click(await screen.findByRole('button', { name: ticket.title }));
+    const panel = await screen.findByRole('complementary', { name: ticket.title });
+    expect(await within(panel).findByText('Thông báo lỗi')).toBeInTheDocument();
+    expect(within(panel).getByText('Phiên bản client VPN')).toBeInTheDocument();
+    expect(within(panel).queryByText('client_version')).not.toBeInTheDocument();
+  });
+
   it('restores queue, team, page and the open ticket from the URL', async () => {
     vi.mocked(api.getTickets).mockResolvedValue(response([ticket], 60));
     render(<MemoryRouter initialEntries={[`/work-queue?queue=team_assigned&team=team-network&page=2&ticket=${ticket.id}`]}><WorkQueuePage /></MemoryRouter>);
     await screen.findByRole('complementary', { name: ticket.title });
-    expect(api.getTickets).toHaveBeenCalledWith(25, 25, { queue: 'team_assigned', team_id: 'team-network' });
+    expect(api.getTickets).toHaveBeenCalledWith(25, 25, { queue: 'team_assigned', team_id: 'team-network', sort: 'sla_due' });
   });
 
   it('only offers claim for active members and refreshes a 409 without overwriting the winner', async () => {

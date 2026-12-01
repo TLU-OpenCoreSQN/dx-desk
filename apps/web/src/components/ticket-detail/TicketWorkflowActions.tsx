@@ -151,7 +151,12 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
   /** Nút đã mở form, để trả con trỏ về đó khi người dùng quay lại (Esc, "Quay lại", nút đóng). */
   const returnFocusKey = useRef<string | null>(null);
 
-  useEffect(() => {
+  // Phiếu hoặc trạng thái đổi thì bỏ form đang mở. Reset ngay trong lúc render thay vì bằng effect:
+  // effect lúc mount có thể chạy sau cú bấm đầu tiên (máy chậm) và đóng mất form người dùng vừa mở.
+  const resetKey = `${ticket.id}\u0000${ticket.status}`;
+  const [lastResetKey, setLastResetKey] = useState(resetKey);
+  if (lastResetKey !== resetKey) {
+    setLastResetKey(resetKey);
     setActiveEdge(null);
     setNote('');
     setResolutionNote('');
@@ -159,7 +164,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
     setReplyTouched(false);
     setTouched({ note: false, resolution: false });
     setTransitionError(null);
-  }, [ticket.id, ticket.status]);
+  }
 
   const allowedTransitions = useMemo(
     () =>
