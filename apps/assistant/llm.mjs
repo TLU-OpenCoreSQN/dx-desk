@@ -9,19 +9,39 @@ export const DEFAULT_CHAT_MODEL = 'gemini-flash-latest';
 export const DEFAULT_EMBED_MODEL = 'gemini-embedding-001';
 
 export function llmConfig(env = process.env) {
-  const baseUrl = env.AI_API_BASE_URL || DEFAULT_BASE_URL;
+  const normalizedBase = value => value.endsWith('/') ? value : value + '/';
+  const baseUrl = normalizedBase(env.AI_API_BASE_URL || DEFAULT_BASE_URL);
   return {
     // Dấu `/` cuối để new URL('chat/completions', base) giữ nguyên đường dẫn /v1beta/openai/.
-    baseUrl: baseUrl.endsWith('/') ? baseUrl : baseUrl + '/',
+    baseUrl,
     apiKey: env.AI_API_KEY || '',
     chatModel: env.ASSISTANT_CHAT_MODEL || DEFAULT_CHAT_MODEL,
     embedModel: env.ASSISTANT_EMBED_MODEL || DEFAULT_EMBED_MODEL,
+    embedBaseUrl: normalizedBase(env.ASSISTANT_EMBED_API_BASE_URL || baseUrl),
+    embedApiKey: env.ASSISTANT_EMBED_API_KEY || '',
+  };
+}
+
+/** Không chuyển khóa chat sang endpoint nhúng khác khi chưa cấu hình khóa riêng. */
+export function embeddingConfig(config) {
+  const baseUrl = config.embedBaseUrl || config.baseUrl;
+  return { ...config, baseUrl,
+    apiKey: config.embedApiKey || (baseUrl === config.baseUrl ? config.apiKey : ''),
   };
 }
 
 /** 429/503 của nhà cung cấp thường chỉ là quá tải tạm thời: thử lại tối đa 2 lần, chờ 1 s rồi 3 s.
  *  An toàn vì lỗi đến trước khi có dữ liệu nào được trả cho người dùng. */
 export const RETRY_DELAYS_MS = [1000, 3000];
+
+function waitForRetry(delay, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const onAbort = () => { clearTimeout(timer); reject(signal.reason); };
+    const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, delay);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 async function post(config, path, body, signal, delays = config.retryDelays ?? RETRY_DELAYS_MS) {
   if (!config.apiKey) throw new Error('Missing AI_API_KEY');
@@ -33,11 +53,14 @@ async function post(config, path, body, signal, delays = config.retryDelays ?? R
       body: JSON.stringify(body),
     });
     if (![429, 503].includes(response.status) || attempt >= delays.length) break;
+    const retryAfter = response.headers.get('retry-after');
+    const requestedDelay = /^\d+$/.test(retryAfter ?? '') ? Number(retryAfter) * 1000
+      : retryAfter ? Date.parse(retryAfter) - Date.now() : 0;
+    const delay = Math.max(delays[attempt], Number.isNaN(requestedDelay) ? 0 : requestedDelay);
+    // Không thử sớm hơn yêu cầu của provider, cũng không treo hội thoại quá lâu vì quota dài.
+    if (delay > 30000) break;
     await response.body?.cancel();
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(resolve, delays[attempt]);
-      signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
-    });
+    await waitForRetry(delay, signal);
   }
   if (!response.ok) {
     await response.body?.cancel();
@@ -79,7 +102,7 @@ export async function* sse(body) {
 export async function* chatStream(config, messages, tools, signal) {
   const response = await post(config, 'chat/completions', {
     // Gemini counts reasoning toward the completion budget. Leave room for the answer too.
-    model: config.chatModel, messages, stream: true, temperature: 0.1, max_tokens: 4096,
+    model: config.chatModel, messages, stream: true, temperature: 0, max_tokens: 4096,
     ...(tools.length ? { tools } : {}),
   }, AbortSignal.any([signal, AbortSignal.timeout(90000)]));
   const calls = [];
@@ -115,7 +138,9 @@ export async function* chatStream(config, messages, tools, signal) {
 }
 
 export async function embed(config, input, signal = AbortSignal.timeout(90000)) {
-  const { data } = await (await post(config, 'embeddings', { model: config.embedModel, input }, signal)).json();
+  const embedding = embeddingConfig(config);
+  if (!embedding.apiKey && embedding.baseUrl !== config.baseUrl) throw new Error('Missing ASSISTANT_EMBED_API_KEY');
+  const { data } = await (await post(embedding, 'embeddings', { model: config.embedModel, input }, signal)).json();
   const embeddings = Array.isArray(data)
     ? [...data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map(item => item?.embedding)
     : [];

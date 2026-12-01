@@ -131,6 +131,17 @@ assert.equal(new Set(evaluation.map(item => item.id)).size, evaluation.length, '
 for (const item of evaluation) {
   assert.ok(typeof item.id === 'string' && item.id && typeof item.question === 'string' && item.question.trim() && topicIds.has(item.topic), 'Invalid assistant evaluation case');
 }
+const answerEvaluation = JSON.parse(await read('config/doanh-nghiep/assistant-answer-evaluation.json'));
+assert.ok(Array.isArray(answerEvaluation) && answerEvaluation.length >= 10, 'Assistant answer evaluation needs at least 10 cases');
+assert.equal(new Set(answerEvaluation.map(item => item.id)).size, answerEvaluation.length, 'Duplicate assistant answer evaluation ID');
+for (const item of answerEvaluation) {
+  assert.ok(typeof item.id === 'string' && item.id && typeof item.question === 'string' && item.question.trim(), 'Invalid answer evaluation question');
+  for (const field of ['must', 'must_not']) {
+    assert.ok(Array.isArray(item[field]) && item[field].every(p => typeof p === 'string' && p), 'Invalid answer evaluation checks');
+    item[field].forEach(pattern => new RegExp(pattern, 'iu'));
+  }
+  if (item.roles) assert.ok(item.roles.every(role => ['Employee', 'Agent', 'Manager'].includes(role)), 'Invalid answer evaluation role');
+}
 assert.ok(compose.services.assistant.volumes.includes('../../config/doanh-nghiep/assistant.json:/config/doanh-nghiep/assistant.json:ro'));
 // #90: only loopback ports are published, images are pinned and the gateway sets security headers.
 for (const path of ['infra/compose/docker-compose.yml', 'infra/compose/tn04.yml', 'infra/keycloak/compose-otp.yml']) {

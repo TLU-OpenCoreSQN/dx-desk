@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from 'node:crypto';
-import { embed as embedText, llmConfig } from './llm.mjs';
+import { embed as embedText, embeddingConfig, llmConfig } from './llm.mjs';
 
 export const knowledgePaths = [
   'ho-tro/email', 'ho-tro/mat-khau', 'ho-tro/phan-mem-ban-quyen',
@@ -19,8 +19,9 @@ export function wikiKnowledge(env = process.env) {
     wikiToken: env.WIKI_INDEX_TOKEN,
     ai,
     qdrantUrl: env.QDRANT_URL || 'http://qdrant:6333',
-    // Mỗi model nhúng có không gian vector riêng: đổi model là sang collection mới, chỉ mục lại từ đầu.
-    collection: 'dxdesk_wiki_' + hash(`${schemaVersion}:${ai.embedModel}`).slice(0, 12),
+    // Endpoint và model nhúng xác định không gian vector; đổi chat/key không đổi chỉ mục.
+    // Chỉ mục cũ được giữ, collection mới tự được wiki-index nạp lại.
+    collection: 'dxdesk_wiki_' + hash(`${schemaVersion}:${embeddingConfig(ai).baseUrl}:${ai.embedModel}`).slice(0, 12),
   };
 }
 

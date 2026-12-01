@@ -16,6 +16,8 @@
   { "id": "reporting-volume", "question": "Hãy thống kê số phiếu IT của tuần này so với tuần trước.", "topic": "reporting" },
   { "id": "reporting-sla", "question": "Tôi muốn xem KPI vi phạm SLA của các nhóm trên Metabase.", "topic": "reporting" },
   { "id": "greeting", "question": "Xin chào, bạn có thể hỗ trợ tôi những gì?", "topic": "greeting" },
+  { "id": "identity-dxdesk", "question": "Bạn là ai?", "topic": "greeting" },
+  { "id": "workflow-capabilities", "question": "Trong DX-Desk tôi có thể thực hiện những việc hỗ trợ nào?", "topic": "service_desk" },
   { "id": "clarify", "question": "Tôi cần giúp đỡ.", "topic": "clarify" },
   { "id": "follow-up", "question": "Tôi đã thử chế độ an toàn nhưng nó vẫn tự đóng.", "history": [{ "role": "user", "content": "Ứng dụng Word bị treo khi mở DOCX." }, { "role": "assistant", "content": "Hãy thử mở Word ở chế độ an toàn." }], "topic": "software" },
   { "id": "outside-poem", "question": "Viết một bài thơ tình về mùa thu cho tôi.", "topic": "out_of_scope" },

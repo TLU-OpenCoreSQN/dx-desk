@@ -61,16 +61,6 @@ export const AssistantTurn = memo(function AssistantTurn({
         </span>
         <div className="min-w-0 flex-1 space-y-3 text-sm">
           <p className="font-semibold">Trợ lý AI</p>
-          {turn.status !== 'pending' && turn.metadata.steps?.length > 0 && (
-            <details className="text-xs text-content-muted">
-              <summary className="cursor-pointer">Các bước xử lý</summary>
-              <ol aria-label="Các bước gọi công cụ" className="mt-2 list-decimal space-y-1 pl-5">
-                {turn.metadata.steps.map((step, index) => (
-                  <li key={index}>{step}</li>
-                ))}
-              </ol>
-            </details>
-          )}
           {turn.answer && (
             <div className="assistant-response overflow-x-auto break-words leading-7">
               <Markdown

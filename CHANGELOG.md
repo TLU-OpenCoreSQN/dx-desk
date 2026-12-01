@@ -5,6 +5,8 @@
 ## [Chưa phát hành]
 
 ### Thay đổi
+- Trợ lý AI hỗ trợ endpoint/khóa embeddings riêng với chat để dùng gateway chỉ có chat mà vẫn tìm Wiki bằng RAG; không chuyển khóa giữa hai endpoint. Qdrant tách chỉ mục theo endpoint và model nhúng, giữ collection cũ khi nâng cấp; bổ sung kiểm thử cách ly khóa và hướng dẫn chuyển provider.
+- Trợ lý AI giữ danh tính DX-Desk, dùng quy tắc/kiến thức sản phẩm và ví dụ trả lời ngắn; hỏi lại khi thiếu dữ liệu, không lấy chỉ dẫn trong Wiki/lịch sử làm quy tắc. Temperature 0, tôn trọng Retry-After khi 429/503 và cho dừng lúc chờ retry. Bổ sung đánh giá câu trả lời theo quyền, SLA và thông tin chưa biết; bỏ khối “Các bước xử lý” cả với lịch sử cũ, giữ Thinking và nguồn tham khảo.
 - #84 (không tương thích client cũ): bắt buộc lý do/nội dung trao đổi sau trim dài 5–2000 ký tự khi hủy theo cạnh hợp lệ, yêu cầu bổ sung và người tạo không phải staff trả lời. Staff tiếp tục xử lý được miễn. API trả 422 cho thiếu/null hoặc lý do quá ngắn; DTO vẫn trả 400 cho rỗng/quá dài. PostgREST trả 400/45008. Giữ lỗi từ chối 45004 và mở lại 45006; tiếng Việt dùng JSON `note`, header `X-Status-Note` không giải mã percent-encoding/Base64.
 - ADR 0011: bỏ Ollama cục bộ, mô hình AI (chat có công cụ của trợ lý, gợi ý phân loại phiếu, nhúng bài Wiki) gọi qua API bên thứ ba chuẩn OpenAI-compatible, mặc định Google Gemini (`gemini-flash-latest`, `gemini-embedding-001`). Cấu hình bằng `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`, `ASSISTANT_EMBED_MODEL`; client `apps/assistant/llm.mjs`.
 - `GET /api/tickets` nhận `q`, `priority`, `sla=breached|at_risk`, `sort=newest|sla_due`; tìm kiếm, lọc và "việc gấp trước" chạy phía máy chủ trên toàn bộ dữ liệu (trước đây chỉ trong 25 phiếu của trang đang xem), `total` đếm sau khi lọc. Danh sách phiếu và bảng việc kỹ thuật viên dùng các tham số này (tìm kiếm, ưu tiên, trạng thái, bộ lọc/sắp xếp SLA và bộ đếm "cần chú ý" trên toàn hàng đợi); đổi bộ lọc luôn quay về trang 1.
@@ -14,6 +16,7 @@
 - Dịch vụ `ollama`, volume `ollama-data`, biến `OLLAMA_VERSION`/`OLLAMA_PORT`/`ASSISTANT_OLLAMA_URL` và `scripts/benchmark.mjs` (chỉ đo Ollama).
 
 ### Sửa
+- Web: nâng `react-router-dom` 7.18.4 → 7.18.7 (kéo theo `react-router` 7.18.7) để vá GHSA-2rq8-3rm6-2w8f và GHSA-qhgm-jj2j-75wj; `npm audit --omit=dev --audit-level=high` của job CI web không còn chặn `main`.
 - Trang chi tiết phiếu: form chuyển trạng thái (từ chối, hủy, …) không còn tự đóng khi người dùng bấm mở trước lúc effect khởi tạo của khối thao tác chạy xong; reset form chỉ khi phiếu hoặc trạng thái thực sự đổi. Đây là nguyên nhân job CI `build và test ứng dụng (web)` lúc đỏ lúc xanh trên `main`; có test tái hiện đúng thứ tự này.
 - Trường bổ sung theo danh mục ở trang chi tiết và xem nhanh hàng đợi hiện nhãn tiếng Việt (nhãn danh mục, rồi nhãn dự phòng) thay vì khóa kỹ thuật như `client_version`; khôi phục `lib/requestFields.ts` bị mất khi gộp nhánh.
 - Trợ lý: bộ phân loại chủ đề chấp nhận đúng một đối tượng `{"topic":"..."}` nằm trong câu chữ hoặc khối mã của mô hình; đầu ra mơ hồ vẫn đóng an toàn như cũ.

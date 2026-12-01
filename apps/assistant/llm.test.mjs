@@ -88,6 +88,35 @@ test('embed trả vector theo đúng thứ tự index và từ chối phản h�
   await assert.rejects(embed(config, ['a', 'b']), /Invalid AI embedding response/);
 });
 
+test('chat và nhúng dùng endpoint/khóa riêng; cấu hình nhúng không thay khóa chat', async t => {
+  const { config: chat, requests: chatRequests } = await provider(t, (_request, response) => response.end('data: [DONE]\n\n'));
+  const { config: embedding, requests: embedRequests } = await provider(t, (_request, response) => {
+    response.end(JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }] }));
+  });
+  const config = llmConfig({ AI_API_BASE_URL: chat.baseUrl, AI_API_KEY: 'chat-only-key',
+    ASSISTANT_CHAT_MODEL: 'chat-fixture', ASSISTANT_EMBED_API_BASE_URL: embedding.baseUrl,
+    ASSISTANT_EMBED_API_KEY: 'embedding-only-key', ASSISTANT_EMBED_MODEL: 'embed-fixture' });
+  await collect(chatStream(config, [], [], new AbortController().signal));
+  assert.deepEqual(await embed(config, ['VPN']), [[1, 2]]);
+  assert.equal(chatRequests.length, 1);
+  assert.equal(chatRequests[0].url, '/v1beta/openai/chat/completions');
+  assert.equal(chatRequests[0].authorization, 'Bearer chat-only-key');
+  assert.equal(embedRequests.length, 1);
+  assert.equal(embedRequests[0].url, '/v1beta/openai/embeddings');
+  assert.equal(embedRequests[0].authorization, 'Bearer embedding-only-key');
+  assert.equal(embedRequests[0].body.model, 'embed-fixture');
+});
+
+test('endpoint nhúng khác thiếu khóa phải dừng trước khi gửi khóa chat ra mạng', async t => {
+  const { config: chat, requests: chatRequests } = await provider(t, () => assert.fail('must not call chat endpoint'));
+  const { config: embedding, requests: embedRequests } = await provider(t, () => assert.fail('must not send chat key to embedding endpoint'));
+  const config = llmConfig({ AI_API_BASE_URL: chat.baseUrl, AI_API_KEY: 'chat-only-key',
+    ASSISTANT_EMBED_API_BASE_URL: embedding.baseUrl });
+  await assert.rejects(embed(config, ['VPN']), /Missing ASSISTANT_EMBED_API_KEY/);
+  assert.equal(chatRequests.length, 0);
+  assert.equal(embedRequests.length, 0);
+});
+
 test('quá tải tạm thời (503/429) được thử lại, hết lượt thì báo lỗi', async t => {
   const statuses = [503, 429, 200];
   const { config, requests } = await provider(t, (_request, response, body) => {
@@ -99,6 +128,34 @@ test('quá tải tạm thời (503/429) được thử lại, hết lượt thì
   assert.equal(requests.length, 3);
   await assert.rejects(embed(fast, ['a']), /HTTP 503/);
   assert.equal(requests.length, 6);
+});
+
+test('retry-after được tôn trọng; quota dài dừng thay vì gọi lại trước hạn', async t => {
+  const times = [];
+  let retryAfter = '1';
+  const { config, requests } = await provider(t, (_request, response) => {
+    times.push(Date.now());
+    if (requests.length !== 2 || retryAfter === '120') {
+      response.statusCode = 429;
+      response.setHeader('Retry-After', retryAfter);
+    }
+    response.end(JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }] }));
+  });
+  assert.deepEqual(await embed({ ...config, retryDelays: [1, 1] }, ['VPN']), [[1, 2]]);
+  assert.ok(times[1] - times[0] >= 900, 'provider must not be retried after only the 1ms fallback');
+  retryAfter = '120';
+  await assert.rejects(embed({ ...config, retryDelays: [1, 1] }, ['VPN']), /HTTP 429/);
+  assert.equal(requests.length, 3, 'long quota must not trigger premature retries');
+});
+
+test('dừng yêu cầu cũng ngắt thời gian chờ retry của provider', async t => {
+  const controller = new AbortController();
+  const { config, requests } = await provider(t, (_request, response) => {
+    response.statusCode = 429; response.setHeader('Retry-After', '30'); response.end('{}');
+    setTimeout(() => controller.abort(new Error('user stopped')), 100);
+  });
+  await assert.rejects(embed(config, ['VPN'], controller.signal), /user stopped/);
+  assert.equal(requests.length, 1);
 });
 
 test('lỗi HTTP của nhà cung cấp không lộ nội dung phản hồi; thiếu khóa thì không gọi mạng', async t => {
