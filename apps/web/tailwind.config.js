@@ -3,6 +3,8 @@
 
 /** @type {import('tailwindcss').Config} */
 export default {
+  // Chế độ tối do lớp .dark trên <html> quyết định (người dùng chọn, mặc định theo hệ điều hành),
+  // không phải media query: biến thể dark: phải khớp với token :root.dark trong tokens.css.
   darkMode: 'class',
   content: [
     "./index.html",
@@ -18,7 +20,6 @@ export default {
           hover: 'var(--color-surface-hover)',
           card: 'var(--color-surface-card)',
           sidebar: 'var(--color-surface-sidebar)',
-          warm: 'var(--color-surface-warm, var(--color-surface-muted))',
         },
         content: {
           DEFAULT: 'var(--color-content)',
@@ -38,17 +39,11 @@ export default {
           tint: 'var(--color-primary-tint)',
           border: 'var(--color-primary-border)',
           text: 'var(--color-primary-text)',
+          // Màu chủ đạo khi làm CHỮ/biểu tượng trên nền thường: sáng = primary, tối = xanh nhạt đủ tương phản.
           ink: 'var(--color-primary-ink)',
         },
-        // Solid fills that carry white labels in both light and dark mode.
-        action: {
-          success: 'var(--color-action-success)',
-          'success-hover': 'var(--color-action-success-hover)',
-          danger: 'var(--color-action-danger)',
-          'danger-hover': 'var(--color-action-danger-hover)',
-          warning: 'var(--color-action-warning)',
-          pending: 'var(--color-action-pending)',
-        },
+        // Chữ/biểu tượng đặt trên nền đặc bg-status-* (chấm bước, nút xác nhận): trắng ở sáng, đậm ở tối.
+        'on-status': 'var(--color-on-status)',
         state: {
           hover: 'var(--color-state-hover)',
           selected: 'var(--color-state-selected)',
@@ -83,65 +78,13 @@ export default {
           'neutral-border': 'var(--color-status-neutral-border)',
           'neutral-solid': 'var(--color-status-neutral-solid)',
         },
-        // Legacy backward compatibility mappings
-        success: {
-          DEFAULT: 'var(--color-status-success)',
-          hover: 'var(--color-success-hover)',
-          tint: 'var(--color-status-success-bg)',
-          border: 'var(--color-status-success-border)',
-        },
-        warning: {
-          DEFAULT: 'var(--color-status-warning)',
-          hover: 'var(--amber-600)',
-          tint: 'var(--color-status-warning-bg)',
-          border: 'var(--color-status-warning-border)',
-        },
-        danger: {
-          DEFAULT: 'var(--color-status-danger)',
-          hover: 'var(--color-danger-hover)',
-          tint: 'var(--color-status-danger-bg)',
-          border: 'var(--color-status-danger-border)',
-        },
-        info: {
-          DEFAULT: 'var(--color-status-info)',
-          hover: 'var(--blue-700)',
-          tint: 'var(--color-status-info-bg)',
-          border: 'var(--color-status-info-border)',
-        },
-        purple: {
-          DEFAULT: 'var(--color-status-pending)',
-          hover: 'var(--violet-600)',
-          tint: 'var(--color-status-pending-bg)',
-          border: 'var(--color-status-pending-border)',
-        },
-        navy: {
-          50: '#deeef8',
-          100: '#c5e2f3',
-          200: '#9bc8e8',
-          300: '#64a7da',
-          400: '#3488cb',
-          500: '#0a78be',
-          600: '#08639e',
-          700: '#07507f',
-          800: '#08436a',
-          900: '#0c3858',
-          950: '#07243b',
-        },
       },
       borderRadius: {
-        xs: 'var(--radius-xs, 2px)',
         sm: 'var(--radius-sm, 4px)',
         DEFAULT: 'var(--radius-md, 6px)',
         md: 'var(--radius-md, 6px)',
         lg: 'var(--radius-lg, 8px)',
-        xl: 'var(--radius-xl, 12px)',
-        '2xl': 'var(--radius-2xl, 16px)',
         full: 'var(--radius-full, 9999px)',
-      },
-      // Two elevation levels only; cards and panels use borders (DESIGN.md).
-      boxShadow: {
-        raised: 'var(--shadow-raised)',
-        overlay: 'var(--shadow-overlay)',
       },
       fontFamily: {
         sans: ['var(--font-sans)'],

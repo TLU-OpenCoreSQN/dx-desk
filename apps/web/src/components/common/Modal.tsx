@@ -163,7 +163,7 @@ export const Modal: React.FC<ModalProps> = ({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
-        className={`relative w-full ${sizeClasses[size]} rounded-lg border border-edge bg-surface text-content shadow-overlay outline-none transition-all my-8 ${className}`}
+        className={`relative w-full ${sizeClasses[size]} rounded-lg border border-edge bg-surface text-content shadow-xl outline-none transition-colors my-8 ${className}`}
       >
         {/* Header */}
         <div className="flex items-start justify-between border-b border-edge-subtle p-4 sm:p-5">

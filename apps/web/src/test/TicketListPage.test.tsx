@@ -64,12 +64,14 @@ describe('TicketListPage Component', () => {
       </MemoryRouter>
     );
 
-  it('khung bảng không tạo vùng cuộn riêng để header sticky không đè lên phiếu đầu', async () => {
-    vi.spyOn(apiService, 'getTickets').mockResolvedValue({ data: mockTickets, limit: 25, offset: 0 });
+  it('renders a semantic table with column headers and an SLA column', async () => {
+    vi.spyOn(apiService, 'getTickets').mockResolvedValue({ data: mockTickets, limit: 25, offset: 0, total: 2 });
     renderComponent();
-    const table = await screen.findByTestId('ticket-table');
-    // overflow-hidden làm khung thành scroll container của header `sticky top-14`.
-    expect(table.className).not.toMatch(/overflow-(hidden|auto|scroll)/);
+    const table = await screen.findByRole('table', { name: 'Danh sách phiếu yêu cầu' });
+    const headers = Array.from(table.querySelectorAll('th')).map((th) => th.textContent);
+    expect(headers).toEqual(['Mã', 'Tiêu đề', 'Ưu tiên', 'Trạng thái', 'Phụ trách', 'Hạn SLA', 'Cập nhật']);
+    table.querySelectorAll('th').forEach((th) => expect(th).toHaveAttribute('scope', 'col'));
+    expect(screen.queryByText(/chỉ áp dụng cho trang/i)).not.toBeInTheDocument();
   });
 
   it('renders ticket table with real data', async () => {
@@ -104,20 +106,29 @@ describe('TicketListPage Component', () => {
     });
   });
 
-  it('searches on the server and resets to page 1 when the search changes', async () => {
-    const firstPage = Array.from({ length: 25 }, (_, i) => ({ ...mockTickets[0], id: `ticket-${i}` }));
-    const request = vi.spyOn(apiService, 'getTickets').mockImplementation(async (_limit, offset, filters) => ({
-      data: filters?.q ? [] : offset === 0 ? firstPage : [], limit: 25, offset: offset ?? 0,
-    }));
+  it('sends search, priority and status to the server and resets to page 1', async () => {
+    const request = vi.spyOn(apiService, 'getTickets').mockResolvedValue({ data: mockTickets, limit: 25, offset: 25, total: 60 });
     render(
       <MemoryRouter initialEntries={['/tickets?page=2']}>
         <TicketListPage />
       </MemoryRouter>
     );
     await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 25, {}));
-    fireEvent.change(screen.getByLabelText('Tìm phiếu'), { target: { value: 'không trùng' } });
-    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0, { q: 'không trùng' }));
-    expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
+    expect(await screen.findByText('60 phiếu · Trang 2/3')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Mức ưu tiên'), { target: { value: 'high' } });
+    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0, { priority: 'high' }));
+
+    fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'new' } });
+    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0, { priority: 'high', status: 'new' }));
+
+    fireEvent.change(screen.getByLabelText('Tìm phiếu'), { target: { value: '  VPN ' } });
+    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0, { q: 'VPN', priority: 'high', status: 'new' }));
+
+    fireEvent.change(screen.getByLabelText('Sắp xếp'), { target: { value: 'sla' } });
+    await waitFor(() =>
+      expect(request).toHaveBeenLastCalledWith(25, 0, { q: 'VPN', priority: 'high', status: 'new', sort: 'sla_due' })
+    );
   });
 
   it('offers a return to the previous page when the next page is empty', async () => {
@@ -166,7 +177,7 @@ describe('TicketListPage Component', () => {
     });
   });
 
-  it('renders an 8-character ticket code and makes the whole row a real link', async () => {
+  it('renders an 8-character ticket code and a real link to the ticket', async () => {
     const longId = 'abcdef12-3456-7890';
     vi.spyOn(apiService, 'getTickets').mockResolvedValue({
       data: [{ ...mockTickets[0], id: longId, title: 'Sự cố máy in tầng 3' }],
@@ -181,21 +192,22 @@ describe('TicketListPage Component', () => {
     expect(screen.getByText('#abcdef12')).toHaveAttribute('title', longId);
   });
 
-  it('shows the server filtered count and clears filters from the empty state', async () => {
-    const request = vi.spyOn(apiService, 'getTickets').mockImplementation(async (_limit, _offset, filters) => {
-      const needle = filters?.q?.toLowerCase();
-      const data = needle ? mockTickets.filter((ticket) => ticket.title.toLowerCase().includes(needle)) : mockTickets;
-      return { data, total: data.length, limit: 25, offset: 0 };
-    });
+  it('shows the server total for filters and clears them from the empty state', async () => {
+    vi.spyOn(apiService, 'getTickets').mockImplementation(async (_limit, _offset, filters = {}) =>
+      filters.q === 'không trùng'
+        ? { data: [], limit: 25, offset: 0, total: 0 }
+        : filters.q === 'VPN'
+          ? { data: [mockTickets[1]], limit: 25, offset: 0, total: 1 }
+          : { data: mockTickets, limit: 25, offset: 0, total: 2 }
+    );
 
     renderComponent();
     await screen.findByText('Cài đặt phần mềm VPN');
-    expect(screen.getByText('2 phiếu')).toBeInTheDocument();
+    expect(screen.getByText('2 phiếu · Trang 1/1')).toBeInTheDocument();
 
     const search = screen.getByLabelText('Tìm phiếu');
     fireEvent.change(search, { target: { value: 'VPN' } });
-    expect(await screen.findByText('1 phiếu khớp bộ lọc')).toBeInTheDocument();
-    expect(request).toHaveBeenLastCalledWith(25, 0, { q: 'VPN' });
+    expect(await screen.findByText('1 phiếu khớp bộ lọc · Trang 1/1')).toBeInTheDocument();
 
     fireEvent.change(search, { target: { value: 'không trùng' } });
     expect(await screen.findByText('Không tìm thấy kết quả phù hợp')).toBeInTheDocument();
@@ -206,7 +218,7 @@ describe('TicketListPage Component', () => {
     fireEvent.click(clearButtons[0]);
 
     expect(await screen.findByText('Cài đặt phần mềm VPN')).toBeInTheDocument();
-    expect(screen.getByText('2 phiếu')).toBeInTheDocument();
+    expect(screen.getByText('2 phiếu · Trang 1/1')).toBeInTheDocument();
   });
 
   it('hides pagination controls when the current page has no tickets', async () => {
