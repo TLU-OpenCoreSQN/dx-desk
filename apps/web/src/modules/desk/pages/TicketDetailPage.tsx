@@ -17,6 +17,7 @@ import { TicketAttachmentSection } from '../../../components/ticket-detail/Ticke
 import { TicketStageTracker, SlaPauseBanner } from '../../../components/workflow';
 import { TicketAiSuggestion } from '../TicketAiSuggestion';
 import { useAuth } from '../../../contexts/AuthContext';
+import { requestFieldEntries } from '../../../lib/requestFields';
 
 export const TicketDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -140,8 +141,7 @@ export const TicketDetailPage: React.FC = () => {
   }
 
   const isStaff = roles.some((role) => role === 'Agent' || role === 'Manager');
-  const ticketFields = ticket.request_fields || {};
-  const hasFields = Object.values(ticketFields).some((value) => typeof value === 'string');
+  const fieldEntries = requestFieldEntries(ticket.request_fields, category);
 
   return (
     <div
@@ -190,28 +190,24 @@ export const TicketDetailPage: React.FC = () => {
               </p>
             </div>
 
-            {hasFields && (
+            {fieldEntries.length > 0 && (
               <div className="border-t border-edge-subtle px-5 py-4">
                 <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-content">
                   <ClipboardList className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />
                   <span>Thông tin bổ sung theo danh mục</span>
                 </h3>
                 <dl className="mt-2.5 grid grid-cols-1 gap-2 @md:grid-cols-2">
-                  {Object.entries(ticketFields).map(([key, val]) =>
-                    typeof val === 'string' ? (
-                      <div
-                        key={key}
-                        className="min-w-0 rounded-[6px] border border-edge-subtle bg-surface-sidebar p-3"
-                      >
-                        <dt className="mb-0.5 break-all text-xs text-content-muted">
-                          {category?.requirement_fields?.find((field) => field.key === key)?.label || key}
-                        </dt>
-                        <dd className="whitespace-pre-wrap break-words text-xs font-semibold text-content">
-                          {val}
-                        </dd>
-                      </div>
-                    ) : null
-                  )}
+                  {fieldEntries.map((field) => (
+                    <div
+                      key={field.key}
+                      className="min-w-0 rounded-[6px] border border-edge-subtle bg-surface-sidebar p-3"
+                    >
+                      <dt className="mb-0.5 break-words text-xs text-content-muted">{field.label}</dt>
+                      <dd className="whitespace-pre-wrap break-words text-xs font-semibold text-content">
+                        {field.value}
+                      </dd>
+                    </div>
+                  ))}
                 </dl>
               </div>
             )}

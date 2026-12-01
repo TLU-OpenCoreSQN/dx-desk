@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { getTickets, getCategories, claimTicket, ApiClientError } from '../../../services/api';
-import { Ticket, Category } from '../../../types/api';
+import { Ticket, Category, TicketFilters, TicketPriority } from '../../../types/api';
 import { PriorityBadge, StatusBadge } from '../../../components/common/Badge';
 import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
 import { ErrorMessage } from '../../../components/common/ErrorMessage';
@@ -27,6 +27,8 @@ import { TicketKanbanBoard } from '../../../components/workflow';
 import { useAuth } from '../../../contexts/AuthContext';
 
 const PAGE_SIZE = 25;
+/** Chờ người dùng gõ xong rồi mới gọi API tìm kiếm phía máy chủ. */
+const SEARCH_DEBOUNCE_MS = 300;
 
 /** Desktop column track (minimum md row height comes from the row link classes). */
 const TABLE_GRID = 'lg:grid-cols-[84px_minmax(0,1fr)_104px_140px_120px_116px]';
@@ -92,6 +94,8 @@ export const TicketListPage: React.FC = () => {
   const [categories, setCategories] = useState<Record<string, Category>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<unknown>(null);
+  /** Tổng số phiếu khớp bộ lọc trên toàn bộ dữ liệu (API trả `total`). */
+  const [total, setTotal] = useState<number | undefined>(undefined);
   // Trạng thái thao tác "Nhận xử lý" trên Kanban.
   const [claimBusyId, setClaimBusyId] = useState<string | null>(null);
   const [claimError, setClaimError] = useState<unknown>(null);
@@ -115,6 +119,21 @@ export const TicketListPage: React.FC = () => {
   useEffect(() => {
     setSearchQuery(qParam);
   }, [qParam]);
+
+  const [debouncedQ, setDebouncedQ] = useState<string>(qParam.trim());
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQ(qParam.trim()), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [qParam]);
+
+  // Lọc phía máy chủ trên toàn bộ phiếu người dùng được xem, không chỉ 25 dòng của trang hiện tại.
+  const filters = useMemo<TicketFilters>(() => {
+    const next: TicketFilters = {};
+    if (debouncedQ) next.q = debouncedQ;
+    if (filterPriority !== 'all') next.priority = filterPriority as TicketPriority;
+    if (filterStatus !== 'all') next.status = filterStatus;
+    return next;
+  }, [debouncedQ, filterPriority, filterStatus]);
 
   const updateSearchParams = useCallback(
     (updates: Record<string, string | number | undefined | null>, replace = true) => {
@@ -146,13 +165,13 @@ export const TicketListPage: React.FC = () => {
   const isStaff = roles.includes('Agent') || roles.includes('Manager');
   const requestRevision = useRef(0);
 
-  const loadData = useCallback(async (currentOffset: number) => {
+  const loadData = useCallback(async (currentOffset: number, currentFilters: TicketFilters) => {
     const revision = ++requestRevision.current;
     setIsLoading(true);
     setError(null);
     try {
       const [ticketRes, categoryRes] = await Promise.allSettled([
-        getTickets(PAGE_SIZE, currentOffset),
+        getTickets(PAGE_SIZE, currentOffset, currentFilters),
         getCategories(),
       ]);
 
@@ -160,6 +179,7 @@ export const TicketListPage: React.FC = () => {
 
       if (ticketRes.status === 'fulfilled') {
         setTickets(ticketRes.value.data || []);
+        setTotal(ticketRes.value.total);
       } else {
         throw ticketRes.reason;
       }
@@ -174,18 +194,21 @@ export const TicketListPage: React.FC = () => {
     } catch (err) {
       if (revision !== requestRevision.current) return;
       setTickets([]);
+      setTotal(undefined);
       setError(err);
     } finally {
       if (revision === requestRevision.current) setIsLoading(false);
     }
   }, []);
 
+  const reload = useCallback(() => loadData(offset, filters), [loadData, offset, filters]);
+
   useEffect(() => {
-    void loadData(offset);
+    void reload();
     return () => {
       requestRevision.current += 1;
     };
-  }, [loadData, offset]);
+  }, [reload]);
 
   const handleClaim = async (ticket: Ticket) => {
     if (claimInFlight.current) return;
@@ -196,11 +219,11 @@ export const TicketListPage: React.FC = () => {
     try {
       await claimTicket(ticket.id);
       setClaimNotice('Đã nhận phiếu. Phiếu có trong hàng đợi Đang phụ trách.');
-      await loadData(offset);
+      await reload();
     } catch (err) {
       if (err instanceof ApiClientError && err.statusCode === 409) {
         setClaimNotice('Phiếu vừa được người khác cập nhật. Danh sách đã được tải lại; hãy kiểm tra trước khi thao tác tiếp.');
-        await loadData(offset);
+        await reload();
       } else {
         setClaimError(err);
       }
@@ -210,35 +233,17 @@ export const TicketListPage: React.FC = () => {
     }
   };
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  const filteredTickets = useMemo(
-    () =>
-      tickets.filter((ticket) => {
-        const matchesSearch =
-          normalizedQuery === '' ||
-          ticket.title.toLowerCase().includes(normalizedQuery) ||
-          ticket.id.toLowerCase().includes(normalizedQuery);
-        const matchesPriority =
-          filterPriority === 'all' || ticket.priority === filterPriority;
-        const matchesStatus =
-          filterStatus === 'all' || ticket.status === filterStatus;
-        return matchesSearch && matchesPriority && matchesStatus;
-      }),
-    [tickets, normalizedQuery, filterPriority, filterStatus]
-  );
-
   const hasActiveFilters =
-    normalizedQuery !== '' || filterPriority !== 'all' || filterStatus !== 'all';
+    qParam.trim() !== '' || filterPriority !== 'all' || filterStatus !== 'all';
 
   const resetFilters = () => {
     setSearchQuery('');
-    // Chỉ xoá bộ lọc; giữ nguyên trang đang xem.
-    updateSearchParams({ q: undefined, priority: undefined, status: undefined });
+    // Đổi bộ lọc thì kết quả khác hẳn, nên luôn quay về trang 1.
+    updateSearchParams({ q: undefined, priority: undefined, status: undefined, page: undefined });
   };
 
   const isFirstPage = offset === 0;
-  const isLastPage = tickets.length < PAGE_SIZE;
+  const isLastPage = total !== undefined ? offset + tickets.length >= total : tickets.length < PAGE_SIZE;
   const canPaginate = tickets.length > 0 || offset > 0;
 
   const handlePrevPage = () => {
@@ -249,26 +254,26 @@ export const TicketListPage: React.FC = () => {
   };
 
   const handleNextPage = () => {
-    if (!isLoading && tickets.length === PAGE_SIZE) {
+    if (!isLoading && !isLastPage) {
       updateSearchParams({ page: pageParam + 1 }, false);
     }
   };
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
-    updateSearchParams({ q: value || undefined });
+    updateSearchParams({ q: value || undefined, page: undefined });
   };
 
   const handlePriorityChange = (value: string) => {
-    updateSearchParams({ priority: value === 'all' ? undefined : value });
+    updateSearchParams({ priority: value === 'all' ? undefined : value, page: undefined });
   };
 
   const handleStatusChange = (value: string) => {
-    updateSearchParams({ status: value === 'all' ? undefined : value });
+    updateSearchParams({ status: value === 'all' ? undefined : value, page: undefined });
   };
 
-  const resultSummary = hasActiveFilters
-    ? `${filteredTickets.length}/${tickets.length} phiếu khớp bộ lọc`
+  const resultSummary = total !== undefined
+    ? `${total} phiếu${hasActiveFilters ? ' khớp bộ lọc' : ''}`
     : `${tickets.length} phiếu trên trang này`;
 
   return (
@@ -285,8 +290,8 @@ export const TicketListPage: React.FC = () => {
             </span>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-content-muted">
-            Mỗi trang hiển thị tối đa {PAGE_SIZE} phiếu. Tìm kiếm và bộ lọc chỉ áp dụng cho
-            trang đang xem - dùng phân trang để xem các phiếu còn lại.
+            Mỗi trang hiển thị tối đa {PAGE_SIZE} phiếu. Tìm kiếm và bộ lọc áp dụng trên toàn bộ
+            phiếu bạn được xem.
           </p>
         </div>
 
@@ -322,7 +327,7 @@ export const TicketListPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => void loadData(offset)}
+            onClick={() => void reload()}
             disabled={isLoading}
             className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[6px] border border-edge-subtle bg-surface px-3.5 text-xs font-semibold text-content transition-all hover:bg-surface-muted hover:border-edge disabled:cursor-not-allowed disabled:text-content-subtle sm:min-h-[38px] ${FOCUS_RING}`}
             title="Làm mới danh sách"
@@ -365,8 +370,8 @@ export const TicketListPage: React.FC = () => {
               <input
                 id="ticket-search"
                 type="text"
-                aria-label="Tìm trong trang hiện tại"
-                placeholder="Tìm theo mã hoặc tiêu đề trong trang này..."
+                aria-label="Tìm phiếu"
+                placeholder="Tìm theo mã, tiêu đề, mô tả, người yêu cầu..."
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 className="min-h-[42px] w-full rounded-[6px] border border-edge-subtle bg-surface-sidebar py-2 pl-9 pr-10 text-xs text-content placeholder:text-content-subtle focus:border-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-primary transition-all sm:min-h-[38px]"
@@ -455,9 +460,9 @@ export const TicketListPage: React.FC = () => {
                 ? 'Không thể tải danh sách phiếu.'
                 : tickets.length > 0
                   ? resultSummary
-                  : 'Không có phiếu nào trên trang này'}
+                  : 'Không có phiếu nào'}
           </p>
-          <p className="text-content-subtle">Áp dụng cho trang đang xem.</p>
+          <p className="text-content-subtle">Tìm và lọc trên toàn bộ phiếu bạn được xem.</p>
         </div>
       </section>
 
@@ -467,10 +472,10 @@ export const TicketListPage: React.FC = () => {
       ) : error ? (
         <ErrorMessage
           error={error}
-          onRetry={() => void loadData(offset)}
+          onRetry={() => void reload()}
           title="Không thể tải danh sách phiếu yêu cầu"
         />
-      ) : filteredTickets.length === 0 ? (
+      ) : tickets.length === 0 ? (
         tickets.length === 0 && offset > 0 && !hasActiveFilters ? (
           <EmptyState
             title="Trang này không còn phiếu"
@@ -491,9 +496,9 @@ export const TicketListPage: React.FC = () => {
           <EmptyState
             title="Không tìm thấy kết quả phù hợp"
             description={
-              tickets.length === 0
-                ? 'Trang này không còn phiếu nào. Hãy quay lại trang trước hoặc xóa bộ lọc để xem các phiếu khác.'
-                : 'Không có phiếu nào trên trang này khớp với từ khóa hoặc bộ lọc hiện tại. Hãy xóa bộ lọc hoặc chuyển sang trang khác.'
+              offset > 0
+                ? 'Trang này không còn phiếu nào khớp bộ lọc. Hãy quay lại trang trước hoặc xóa bộ lọc.'
+                : 'Không có phiếu nào khớp với từ khóa hoặc bộ lọc hiện tại. Hãy đổi từ khóa hoặc xóa bộ lọc.'
             }
             actionText="Xóa bộ lọc"
             onAction={resetFilters}
@@ -509,7 +514,7 @@ export const TicketListPage: React.FC = () => {
           )}
           {claimError != null && <ErrorMessage error={claimError} title="Không nhận được phiếu" />}
           <TicketKanbanBoard
-            tickets={filteredTickets}
+            tickets={tickets}
             onTicketClick={(t) => navigate(`/tickets/${encodeURIComponent(t.id)}`)}
             canClaim={(t) => isStaff && t.status === 'assigned' && !t.assigned_to}
             busyTicketId={claimBusyId}
@@ -540,7 +545,7 @@ export const TicketListPage: React.FC = () => {
             aria-label="Danh sách phiếu yêu cầu"
             className="dx-ticket-list divide-y divide-edge-subtle bg-surface"
           >
-            {filteredTickets.map((ticket) => {
+            {tickets.map((ticket) => {
               const categoryName = categories[ticket.category_id]?.name || 'Chưa xác định';
               const created = formatDateParts(ticket.created_at);
               const ticketHref = `/tickets/${ticket.id}`;

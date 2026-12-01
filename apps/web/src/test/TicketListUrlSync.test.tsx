@@ -78,10 +78,10 @@ describe('TicketListPage URL Search Parameters Synchronization', () => {
 
     // Verified offset = (page 2 - 1) * 25 = 25
     await waitFor(() => {
-      expect(getTicketsSpy).toHaveBeenCalledWith(25, 25);
+      expect(getTicketsSpy).toHaveBeenCalledWith(25, 25, { q: 'VPN', priority: 'normal', status: 'in_progress' });
     });
 
-    const searchInput = screen.getByLabelText('Tìm trong trang hiện tại');
+    const searchInput = screen.getByLabelText('Tìm phiếu');
     expect(searchInput).toHaveValue('VPN');
 
     const prioritySelect = screen.getByLabelText('Mức ưu tiên');
@@ -90,10 +90,9 @@ describe('TicketListPage URL Search Parameters Synchronization', () => {
     const statusSelect = screen.getByLabelText('Trạng thái');
     expect(statusSelect).toHaveValue('in_progress');
 
-    // Filtered result matching on the page
+    // Máy chủ đã lọc; trang hiển thị đúng kết quả trả về mà không lọc lại phía client.
     // Chờ danh sách hiển thị xong; kiểm tra đồng bộ ngay sau lời gọi API sẽ chập chờn.
     expect(await screen.findByText('Cài đặt phần mềm VPN')).toBeInTheDocument();
-    expect(screen.queryByText('Mất kết nối mạng dây phòng 401')).not.toBeInTheDocument();
   });
 
   it('omits default values from URL query string and syncs updates bidirectionally', async () => {
@@ -120,7 +119,7 @@ describe('TicketListPage URL Search Parameters Synchronization', () => {
     expect(currentSearch).toBe('');
 
     // Update search query
-    const searchInput = screen.getByLabelText('Tìm trong trang hiện tại');
+    const searchInput = screen.getByLabelText('Tìm phiếu');
     fireEvent.change(searchInput, { target: { value: 'mạng dây' } });
     expect(currentSearch).toContain('q=m%E1%BA%A1ng+d%C3%A2y');
 

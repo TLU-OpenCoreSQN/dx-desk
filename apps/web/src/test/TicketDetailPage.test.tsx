@@ -142,6 +142,26 @@ describe('TicketDetailPage Component', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith(mockTicket.id, { to: 'new', note: 'Thiếu thông tin quyền cần cấp', expected_version: 12 }));
   });
 
+  it('keeps the form open when the opener is clicked before mount effects have flushed', async () => {
+    // CI chậm: nút xuất hiện và được bấm trước khi effect lúc mount chạy; effect reset không được đóng form.
+    withAuth(['Manager'], 'manager-1');
+    vi.spyOn(apiService, 'getTicketById').mockResolvedValue(ticketWith({ status: 'pending_approval', ticket_version: 12 }));
+    vi.spyOn(apiService, 'getTicketEvents').mockResolvedValue({ data: mockEvents });
+    const clicked = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        const opener = screen.queryByRole('button', { name: 'Từ chối yêu cầu' });
+        if (!opener) return;
+        observer.disconnect();
+        fireEvent.click(opener);
+        resolve();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    renderWithRoute();
+    await clicked;
+    expect(await screen.findByLabelText(/Lý do từ chối/)).toHaveFocus();
+  });
+
   it('requires a cancel reason and never sends a whitespace-only note', async () => {
     withAuth(['Employee'], mockTicket.requester_id);
     vi.spyOn(apiService, 'getTicketById').mockResolvedValue(ticketWith({ status: 'new' }));
@@ -177,7 +197,7 @@ describe('TicketDetailPage Component', () => {
     );
   });
 
-  it('shows category fields and current result, retaining historical field names safely', async () => {
+  it('shows category fields and current result, labelling historical fields without technical keys', async () => {
     vi.spyOn(apiService, 'getTicketById').mockResolvedValue(ticketWith({
       request_fields: { asset_code: 'DELL-123', retired_field: '<script>alert(1)</script>', legacy_bad: { nested: true } },
       resolution_note: 'Đã thay cáp DisplayPort và kiểm tra ổn định.',
@@ -190,7 +210,9 @@ describe('TicketDetailPage Component', () => {
     renderWithRoute();
     expect(await screen.findByText('DELL-123')).toBeInTheDocument();
     expect(screen.getByText('Mã tài sản')).toBeInTheDocument();
-    expect(screen.getByText('retired_field')).toBeInTheDocument();
+    // Khóa đã bỏ khỏi danh mục vẫn hiện giá trị, nhưng với nhãn dự phòng thay vì khóa snake_case.
+    expect(screen.getByText('Thông tin bổ sung')).toBeInTheDocument();
+    expect(screen.queryByText('retired_field')).not.toBeInTheDocument();
     expect(screen.getByText('<script>alert(1)</script>')).toBeInTheDocument();
     expect(document.querySelector('script')).toBeNull();
     expect(screen.getByText('Đã thay cáp DisplayPort và kiểm tra ổn định.')).toBeInTheDocument();
