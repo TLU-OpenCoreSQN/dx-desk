@@ -21,7 +21,7 @@ test('confirmation is bound to the question owner, consumes the proposal once, a
       ] };
       else {
         // Lượt sau gửi lại tool call theo định dạng OpenAI, kèm thought signature và tool_call_id.
-        const replayed = messages.find(message => message.role === 'assistant');
+        const replayed = messages.find(message => message.role === 'assistant' && Array.isArray(message.tool_calls));
         assert.deepEqual(replayed.tool_calls[1], { id: 'call_2', type: 'function',
           function: { name: 'create_ticket', arguments: JSON.stringify(args) }, extra_content: { google: { thought_signature: 'sig' } } });
         assert.deepEqual(messages.filter(message => message.role === 'tool').map(message => message.tool_call_id), ['call_1', 'call_2']);

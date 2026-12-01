@@ -27,7 +27,7 @@ test('follow-up questions use the saved user context for retrieval and generatio
       },
       available: async () => [],
       async *complete(messages) {
-        assert.deepEqual(messages.slice(1, 3), history);
+        assert.deepEqual(messages.slice(-3, -1), history);
         generated = true;
         yield { content: 'Kiểm tra hồ sơ VPN.' };
       },

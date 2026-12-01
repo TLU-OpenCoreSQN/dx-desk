@@ -125,7 +125,8 @@ Nếu chưa cấu hình AI hoặc dịch vụ chưa sẵn sàng, báo quản tr�
   âm thanh có thể được gửi tới dịch vụ đó. DX-Desk không lưu audio. Nhập chữ vẫn dùng được khi micro không hoạt động.
 - Bấm gửi/Enter; Shift+Enter xuống dòng. Trong lúc chờ hiển thị **Thinking**,
   có thể **Dừng trả lời** cả lúc chuẩn bị gửi hoặc đang nhận. Phần đã nhận được giữ;
-  không mặc định xem phần bị dừng là kết quả hoàn chỉnh. Khi xong có thể mở chi tiết và nguồn Wiki.
+  không mặc định xem phần bị dừng là kết quả hoàn chỉnh. Khi xong có thể xem nguồn Wiki tham khảo;
+  giao diện không hiển thị nhật ký nội bộ như “Các bước xử lý” hoặc “Đang tìm bài Wiki liên quan”.
 - **Nghe câu trả lời** dùng giọng trên thiết bị, có tạm dừng/tiếp tục/dừng.
   Trình duyệt thiếu giọng tiếng Việt có thể đọc bằng giọng mặc định. Đổi hội thoại, gửi câu hỏi
   hoặc rời trang sẽ dừng micro/đọc để tránh thu lại tiếng đọc.
