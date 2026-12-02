@@ -64,6 +64,7 @@ try{
  await check('Agent server queue claims the routed ticket and shows its real assignee',async()=>{
   const staff=agent.page;activePage=staff;await staff.goto(origin+'/work-queue');await staff.getByRole('button',{name:/^Nhóm của tôi · Chưa nhận/}).click();
   // Hàng đợi chung có thể còn phiếu của lần chạy trước: tìm theo tiêu đề để phiếu mới không rơi sang trang sau.
+  await staff.getByRole('button',{name:/^Nhóm của tôi · Chưa nhận/,pressed:true}).waitFor();
   await staff.getByLabel('Tìm trong hàng đợi',{exact:true}).fill(title);
   const card=staff.locator('tbody tr').filter({has:staff.getByRole('button',{name:title,exact:true})});await card.waitFor();
   const response=staff.waitForResponse(r=>r.url().endsWith('/claim')&&r.request().method()==='POST');
