@@ -56,7 +56,7 @@ export const KANBAN_COLUMNS: KanbanColumnDef[] = [
     label: 'Đang xử lý',
     sublabel: 'Đã nhận, đang làm',
     icon: Wrench,
-    accentColor: 'text-[var(--color-primary-ink)]',
+    accentColor: 'text-primary-ink',
   },
   {
     key: 'waiting',

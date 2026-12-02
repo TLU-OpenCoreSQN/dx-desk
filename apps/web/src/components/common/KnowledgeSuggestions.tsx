@@ -69,10 +69,10 @@ export const KnowledgeSuggestions: React.FC<KnowledgeSuggestionsProps> = ({ cate
   return (
     <section
       aria-labelledby="knowledge-suggestions-title"
-      className="rounded-lg border border-[var(--color-primary-border)] bg-[var(--color-primary-tint)] p-4"
+      className="rounded-lg border border-primary-border bg-primary-tint p-4"
     >
       <h2 id="knowledge-suggestions-title" className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-content">
-        <BookOpen className="h-3.5 w-3.5 text-[var(--color-primary-ink)]" aria-hidden="true" />
+        <BookOpen className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />
         Thử tự xử lý trước khi gửi phiếu
       </h2>
       <p className="mt-1 text-xs text-content-muted">
@@ -84,7 +84,7 @@ export const KnowledgeSuggestions: React.FC<KnowledgeSuggestionsProps> = ({ cate
           tabIndex={-1}
           className="mt-3 flex items-start gap-1.5 text-xs text-content-muted focus-visible:outline-none"
         >
-          <PenLine className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+          <PenLine className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden="true" />
           Bạn có thể tiếp tục điền phiếu bên dưới.
         </p>
       ) : recordedFor ? (
@@ -127,7 +127,7 @@ export const KnowledgeSuggestions: React.FC<KnowledgeSuggestionsProps> = ({ cate
                       href={article.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary-ink)] underline-offset-2 hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary-ink underline-offset-2 hover:underline"
                     >
                       {article.title}
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -142,7 +142,7 @@ export const KnowledgeSuggestions: React.FC<KnowledgeSuggestionsProps> = ({ cate
                   type="button"
                   onClick={() => void markResolved(article.id)}
                   disabled={saving !== null}
-                  className="inline-flex min-h-[36px] shrink-0 items-center rounded-md border border-[var(--color-edge-subtle)] bg-surface px-3 text-xs font-semibold text-content transition-colors hover:bg-[var(--color-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] disabled:cursor-wait disabled:opacity-60"
+                  className="inline-flex min-h-[36px] shrink-0 items-center rounded-md border border-edge-subtle bg-surface px-3 text-xs font-semibold text-content transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60"
                 >
                   {saving === article.id ? 'Đang ghi nhận…' : 'Đã tự xử lý được'}
                 </button>

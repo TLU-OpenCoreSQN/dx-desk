@@ -48,14 +48,14 @@ const DEVICE_META: Record<DeviceType, DeviceMeta> = {
   laptop: {
     label: 'Máy tính xách tay (Laptop)',
     icon: Laptop,
-    tint: 'bg-[var(--color-primary-tint)]',
-    iconColor: 'text-[var(--color-primary-ink)]',
+    tint: 'bg-primary-tint',
+    iconColor: 'text-primary-ink',
   },
   monitor: {
     label: 'Màn hình máy tính (Monitor)',
     icon: Monitor,
-    tint: 'bg-[var(--color-primary-tint)]',
-    iconColor: 'text-[var(--color-primary-ink)]',
+    tint: 'bg-primary-tint',
+    iconColor: 'text-primary-ink',
   },
   keyboard: {
     label: 'Bàn phím làm việc (Keyboard)',
@@ -72,8 +72,8 @@ const DEVICE_META: Record<DeviceType, DeviceMeta> = {
   other: {
     label: 'Thiết bị khác (Other)',
     icon: Layers,
-    tint: 'bg-[var(--color-surface-muted)]',
-    iconColor: 'text-[var(--color-content-muted)]',
+    tint: 'bg-surface-muted',
+    iconColor: 'text-content-muted',
   },
 };
 
@@ -275,12 +275,12 @@ export const DeviceRequestPage: React.FC = () => {
   return (
     <div className="space-y-5 sm:space-y-6 w-full min-w-0">
       {/* Page Title & Top Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-[var(--color-edge-subtle)]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-edge-subtle">
         <div className="min-w-0">
           <h1 className="dx-page-title">
             Yêu cầu cấp phát thiết bị IT
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--color-content-muted)] mt-1">
+          <p className="text-xs sm:text-sm text-content-muted mt-1">
             Gửi đề xuất thiết bị và theo dõi trạng thái các yêu cầu đã gửi.
           </p>
         </div>
@@ -360,7 +360,7 @@ export const DeviceRequestPage: React.FC = () => {
                       return (
                         <label
                           key={type}
-                          className={`flex items-center gap-2.5 min-h-[56px] p-2.5 rounded-md border cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-[var(--color-primary)] focus-within:ring-offset-1 ${
+                          className={`flex items-center gap-2.5 min-h-[56px] p-2.5 rounded-md border cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 ${
                             selected
                               ? 'border-primary bg-primary-tint font-semibold'
                               : 'border-edge bg-surface hover:border-edge-strong hover:bg-state-hover'
@@ -380,7 +380,7 @@ export const DeviceRequestPage: React.FC = () => {
                           >
                             <Icon className={`w-4 h-4 ${meta.iconColor}`} aria-hidden="true" />
                           </span>
-                          <span className={`text-[0.8125rem] leading-snug min-w-0 ${selected ? 'text-[var(--color-primary-text)]' : 'text-[var(--color-content)]'}`}>
+                          <span className={`text-[0.8125rem] leading-snug min-w-0 ${selected ? 'text-primary-text' : 'text-content'}`}>
                             {meta.label}
                           </span>
                         </label>
@@ -403,7 +403,7 @@ export const DeviceRequestPage: React.FC = () => {
                       onClick={() => stepQuantity(-1)}
                       disabled={!canStepDown}
                       aria-label="Bớt một thiết bị"
-                      className="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-md border border-edge-strong bg-surface text-content hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-md border border-edge-strong bg-surface text-content hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Minus className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -419,10 +419,10 @@ export const DeviceRequestPage: React.FC = () => {
                       onBlur={() => setQuantityError(validateQuantity(quantityValue))}
                       aria-invalid={!!quantityError}
                       aria-describedby={quantityError ? 'device-quantity-error' : 'device-quantity-hint'}
-                      className={`w-16 h-11 text-center text-sm font-semibold rounded-md border bg-[var(--color-surface-sidebar)] text-[var(--color-content)] focus:bg-surface focus-visible:outline-none focus-visible:ring-2 ${
+                      className={`w-16 h-11 text-center text-sm font-semibold rounded-md border bg-surface-sidebar text-content focus:bg-surface focus-visible:outline-none focus-visible:ring-2 ${
                         quantityError
                           ? 'border-status-danger focus-visible:ring-status-danger'
-                          : 'border-[var(--color-edge-subtle)] focus-visible:ring-[var(--color-primary)] focus:border-[var(--color-primary)]'
+                          : 'border-edge-subtle focus-visible:ring-primary focus:border-primary'
                       }`}
                     />
                     <button
@@ -430,12 +430,12 @@ export const DeviceRequestPage: React.FC = () => {
                       onClick={() => stepQuantity(1)}
                       disabled={!canStepUp}
                       aria-label="Thêm một thiết bị"
-                      className="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-md border border-edge-strong bg-surface text-content hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="w-11 h-11 shrink-0 inline-flex items-center justify-center rounded-md border border-edge-strong bg-surface text-content hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Plus className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
-                  <p id="device-quantity-hint" className="text-xs text-[var(--color-content-muted)] mt-1.5">
+                  <p id="device-quantity-hint" className="text-xs text-content-muted mt-1.5">
                     Từ {MIN_QUANTITY} đến {MAX_QUANTITY} thiết bị.
                   </p>
                   <div aria-live="polite">
@@ -461,7 +461,7 @@ export const DeviceRequestPage: React.FC = () => {
                         reasonLength > MAX_REASON_LENGTH ||
                         (reasonLength > 0 && reasonLength < MIN_REASON_LENGTH)
                           ? 'text-status-danger font-semibold'
-                          : 'text-[var(--color-content-muted)]'
+                          : 'text-content-muted'
                       }`}
                     >
                       {reasonLength} / {MAX_REASON_LENGTH} ký tự (tối thiểu {MIN_REASON_LENGTH})
@@ -477,13 +477,13 @@ export const DeviceRequestPage: React.FC = () => {
                     maxLength={MAX_REASON_LENGTH + 100}
                     aria-invalid={!!reasonError}
                     aria-describedby={reasonError ? 'device-reason-error' : 'device-reason-hint'}
-                    className={`w-full text-base sm:text-sm border rounded-md p-3 focus-visible:outline-none focus-visible:ring-2 leading-relaxed bg-[var(--color-surface-sidebar)] focus:bg-surface text-[var(--color-content)] transition-colors ${
+                    className={`w-full text-base sm:text-sm border rounded-md p-3 focus-visible:outline-none focus-visible:ring-2 leading-relaxed bg-surface-sidebar focus:bg-surface text-content transition-colors ${
                       reasonError
                         ? 'border-status-danger focus-visible:ring-status-danger'
-                        : 'border-[var(--color-edge-subtle)] focus-visible:ring-[var(--color-primary)] focus:border-[var(--color-primary)]'
+                        : 'border-edge-subtle focus-visible:ring-primary focus:border-primary'
                     }`}
                   />
-                  <p id="device-reason-hint" className="text-xs text-[var(--color-content-muted)] mt-1">
+                  <p id="device-reason-hint" className="text-xs text-content-muted mt-1">
                     Mô tả ngắn gọn nhu cầu và bối cảnh sử dụng thiết bị.
                   </p>
                   <div aria-live="polite">
@@ -497,7 +497,7 @@ export const DeviceRequestPage: React.FC = () => {
               </div>
 
               {/* Form actions */}
-              <div className="sticky bottom-0 z-10 -mx-5 sm:mx-0 -mb-5 sm:mb-0 mt-2 px-5 py-3 sm:p-0 bg-surface sm:bg-transparent border-t border-[var(--color-edge-subtle)] sm:border-0 flex items-center justify-end gap-3">
+              <div className="sticky bottom-0 z-10 -mx-5 sm:mx-0 -mb-5 sm:mb-0 mt-2 px-5 py-3 sm:p-0 bg-surface sm:bg-transparent border-t border-edge-subtle sm:border-0 flex items-center justify-end gap-3">
                 <Button variant="secondary" className="flex-1 sm:flex-none" onClick={closeForm}>
                   Hủy
                 </Button>
@@ -521,7 +521,7 @@ export const DeviceRequestPage: React.FC = () => {
           <h2 id="device-request-list-title" className="dx-section-title">
             Danh sách yêu cầu đã gửi
           </h2>
-          <span className="text-xs text-[var(--color-content-muted)]">Tối đa {PAGE_SIZE} yêu cầu mỗi trang</span>
+          <span className="text-xs text-content-muted">Tối đa {PAGE_SIZE} yêu cầu mỗi trang</span>
         </div>
 
         {isLoading ? (
@@ -543,7 +543,7 @@ export const DeviceRequestPage: React.FC = () => {
                 description="Bạn chưa gửi đề xuất cấp thiết bị nào. Hãy tạo yêu cầu đầu tiên để bộ phận IT xem xét và phản hồi."
                 actionText="Gửi yêu cầu ngay"
                 onAction={openForm}
-                icon={<Laptop className="w-6 h-6 text-[var(--color-content-muted)]" aria-hidden="true" />}
+                icon={<Laptop className="w-6 h-6 text-content-muted" aria-hidden="true" />}
               />
             </div>
             {showBackOnly && (
@@ -582,7 +582,7 @@ export const DeviceRequestPage: React.FC = () => {
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
                         <div className="min-w-0">
-                          <h3 className="text-sm font-semibold text-[var(--color-content)] leading-snug">
+                          <h3 className="text-sm font-semibold text-content leading-snug">
                             {meta.label}
                           </h3>
                           {/* Mã ngắn như mã phiếu; mã đầy đủ chỉ ở thuộc tính title để sao chép khi cần. */}
@@ -598,15 +598,15 @@ export const DeviceRequestPage: React.FC = () => {
                         {req.reason}
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--color-content-muted)]">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-content-muted">
                         <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-[var(--color-content-subtle)]" aria-hidden="true" />
+                          <Calendar className="w-3.5 h-3.5 text-content-subtle" aria-hidden="true" />
                           <span>{formatDate(req.created_at)}</span>
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                          <Package className="w-3.5 h-3.5 text-[var(--color-content-subtle)]" aria-hidden="true" />
+                          <Package className="w-3.5 h-3.5 text-content-subtle" aria-hidden="true" />
                           <span>
-                            Số lượng: <strong className="text-[var(--color-content)] font-semibold">{req.quantity}</strong>
+                            Số lượng: <strong className="text-content font-semibold">{req.quantity}</strong>
                           </span>
                         </span>
                       </div>
@@ -636,8 +636,8 @@ export const DeviceRequestPage: React.FC = () => {
           className="flex flex-col gap-3 text-[0.8125rem] text-content-muted sm:flex-row sm:items-center sm:justify-between"
         >
           <p>
-            Hiển thị từ <span className="font-semibold text-[var(--color-content)]">{offset + 1}</span> đến{' '}
-            <span className="font-semibold text-[var(--color-content)]">{offset + requests.length}</span> yêu cầu
+            Hiển thị từ <span className="font-semibold text-content">{offset + 1}</span> đến{' '}
+            <span className="font-semibold text-content">{offset + requests.length}</span> yêu cầu
           </p>
 
           <div className="flex items-center gap-2">

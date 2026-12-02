@@ -54,7 +54,7 @@ function licenseLabel(url: string): string {
 }
 
 function Playground({ document, origin }: { document: Document; origin: string }) {
-  return <a className="font-semibold text-[var(--color-primary-ink)] underline" href={playgroundUrl(document, origin)}
+  return <a className="font-semibold text-primary-ink underline" href={playgroundUrl(document, origin)}
     target="_blank" rel="noopener noreferrer">Kiểm tra trên JSON-LD Playground</a>;
 }
 
@@ -105,11 +105,11 @@ export function DataCatalogPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="rounded-lg border border-edge bg-surface p-5 sm:p-7">
-        <p className="text-xs font-semibold text-[var(--color-primary-ink)]">Dữ liệu mở · DCAT / JSON-LD</p>
+        <p className="text-xs font-semibold text-primary-ink">Dữ liệu mở · DCAT / JSON-LD</p>
         <h1 className="dx-page-title mt-2">Danh mục dữ liệu DX-Desk</h1>
         <p className="mt-2 max-w-3xl text-sm text-content-muted">Khám phá các bộ dữ liệu giả lập và tài nguyên tham chiếu dùng trong bản demo.</p>
         {(catalog?.sample || Object.values(collections).some(group => group?.sample)) && <p className="mt-2 text-xs text-content-muted">Đang hiển thị danh mục mẫu đi kèm bản demo.</p>}
-        <a href="/ld/catalog" className="mt-4 inline-block text-sm font-semibold text-[var(--color-primary-ink)] underline">Mở danh mục DCAT (JSON-LD)</a>
+        <a href="/ld/catalog" className="mt-4 inline-block text-sm font-semibold text-primary-ink underline">Mở danh mục DCAT (JSON-LD)</a>
       </header>
 
       <section aria-labelledby="datasets-title" className="space-y-3">
@@ -121,10 +121,10 @@ export function DataCatalogPage() {
               <span className="self-start rounded-sm border border-edge bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-content-muted">Dữ liệu giả lập</span>
               <h3 className="font-semibold text-content">{dataset.title}</h3>
               <p className="flex-1 text-content-muted">{dataset.description}</p>
-              <p>Giấy phép <a className="text-[var(--color-primary-ink)] underline" href={dataset.license}
+              <p>Giấy phép <a className="text-primary-ink underline" href={dataset.license}
                 target="_blank" rel="noopener noreferrer">{licenseLabel(dataset.license)}</a></p>
               <p>Cập nhật <time dateTime={dataset.updated}>{dataset.updated}</time></p>
-              <a className="font-semibold text-[var(--color-primary-ink)] underline" href={dataset.download} download>Tải {dataset.title.toLowerCase()}</a>
+              <a className="font-semibold text-primary-ink underline" href={dataset.download} download>Tải {dataset.title.toLowerCase()}</a>
               <Playground document={dataset.document} origin={origin} />
             </li>
           ))}
@@ -146,7 +146,7 @@ export function DataCatalogPage() {
               <ul className="mt-2 space-y-1.5">
                 {items.map(({ path, name }) => {
                   return <li key={path}><button type="button" aria-pressed={selection?.path === path}
-                    className="min-h-[44px] w-full rounded-md border border-edge px-2 py-1 text-left text-sm text-[var(--color-primary-ink)] transition-colors duration-150 hover:bg-state-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-state-selected lg:min-h-10"
+                    className="min-h-[44px] w-full rounded-md border border-edge px-2 py-1 text-left text-sm text-primary-ink transition-colors duration-150 hover:bg-state-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-state-selected lg:min-h-10"
                     onClick={() => { setResource(null); setResourceError(''); setCopyStatus(''); setSelection({ path, name, sample: !!collection?.sample }); }}>{name}</button></li>;
                 })}
               </ul>
@@ -166,7 +166,7 @@ export function DataCatalogPage() {
           <p role="status" className="text-sm text-content-muted">{copyStatus}</p>
           {resource ? <>
             <div className="flex flex-wrap gap-3 text-sm">
-              <a className="text-[var(--color-primary-ink)] underline" href={selection.path}>Mở tài nguyên JSON-LD</a>
+              <a className="text-primary-ink underline" href={selection.path}>Mở tài nguyên JSON-LD</a>
               <Playground document={resource.document} origin={origin} />
               {resource.sample && <span className="text-content-muted">Tài nguyên mẫu</span>}
               <Button variant="ghost" size="sm" leftIcon={<Copy className="h-3.5 w-3.5" />}

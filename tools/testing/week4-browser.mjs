@@ -39,6 +39,13 @@ async function createAccess(page,title){
  await page.getByRole('button',{name:/Gửi phiếu hỗ trợ/}).click();const response=await pending;assert.equal(response.status(),201);
  await page.getByText('Tạo phiếu yêu cầu thành công!',{exact:true}).waitFor();return response.json();
 }
+// Hàng đợi phê duyệt là bảng: tìm phiếu theo tiêu đề, mở khung xem nhanh; nút Duyệt/Từ chối nằm trong khung đó.
+async function openApproval(page,title){
+ await page.getByLabel('Tìm trong hàng đợi phê duyệt',{exact:true}).fill(title);
+ const row=page.locator('tbody tr').filter({has:page.getByRole('button',{name:title,exact:true})});await row.waitFor();
+ await row.getByRole('button',{name:title,exact:true}).click();
+ const panel=page.getByRole('complementary',{name:title});await panel.waitFor();return panel;
+}
 try{
  browser=await chromium.launch({headless:true});const employee=await login('employee.a');const agent=await login('agent.1');const manager=await login('manager.1');
  const page=employee.page;activePage=page;const title='[SYNTHETIC M3 browser] VPN '+Date.now();let ticketId,createdAt;
@@ -49,14 +56,16 @@ try{
   await page.locator('#ticket-attachment').setInputFiles({name:'vpn.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=','base64')});
   const response=page.waitForResponse(r=>r.url().endsWith('/api/tickets')&&r.request().method()==='POST');
   await page.getByRole('button',{name:/Gửi phiếu hỗ trợ/}).click();const created=await (await response).json();ticketId=created.id;createdAt=new Date(created.created_at).getTime();
-  report.ticket_id=ticketId;await page.getByText(/đã được quét và lưu an toàn/).waitFor();await page.getByRole('button',{name:'Xem chi tiết phiếu'}).click();
+  report.ticket_id=ticketId;await page.getByText(/đã được quét và lưu an toàn/).waitFor();await page.getByRole('link',{name:'Xem chi tiết phiếu'}).click();
   const until=Date.now()+60000;let found=false;
   while(Date.now()<until){await page.reload();try{await page.getByText('Network Team',{exact:true}).waitFor({timeout:3000});found=true;break;}catch{/* Wait for authenticated data before retrying navigation. */}}
   assert.ok(found,'automated team label');report.assignment_ms=Date.now()-createdAt;assert.ok(report.assignment_ms<=60000);report.ticket_id=ticketId;
  });
  await check('Agent server queue claims the routed ticket and shows its real assignee',async()=>{
   const staff=agent.page;activePage=staff;await staff.goto(origin+'/work-queue');await staff.getByRole('button',{name:/^Nhóm của tôi · Chưa nhận/}).click();
-  const card=staff.getByRole('listitem').filter({has:staff.getByRole('button',{name:title,exact:true})});await card.waitFor();
+  // Hàng đợi chung có thể còn phiếu của lần chạy trước: tìm theo tiêu đề để phiếu mới không rơi sang trang sau.
+  await staff.getByLabel('Tìm trong hàng đợi',{exact:true}).fill(title);
+  const card=staff.locator('tbody tr').filter({has:staff.getByRole('button',{name:title,exact:true})});await card.waitFor();
   const response=staff.waitForResponse(r=>r.url().endsWith('/claim')&&r.request().method()==='POST');
   await card.getByRole('button',{name:/Nhận/}).click();assert.equal((await response).status(),200);
   await staff.getByRole('button',{name:/^Đang phụ trách/}).click();await staff.getByRole('button',{name:title,exact:true}).click();await staff.getByRole('complementary',{name:title}).getByRole('link',{name:/Mở chi tiết và lịch sử/}).click();
@@ -81,7 +90,7 @@ try{
   activePage=manager.page;await manager.page.goto(origin+'/approvals');await manager.page.getByRole('heading',{name:'Phê duyệt phiếu hỗ trợ'}).waitFor();
   const approvalTitle='[SYNTHETIC M3 approval] '+Date.now();
   await createAccess(page,approvalTitle);
-  await manager.page.reload();const card=manager.page.getByRole('article',{name:approvalTitle});await card.waitFor();
+  await manager.page.reload();const card=await openApproval(manager.page,approvalTitle);
   await card.getByRole('button',{name:'Duyệt phiếu',exact:true}).click();
   const decision=manager.page.waitForResponse(r=>r.url().endsWith('/status')&&r.request().method()==='PATCH');
   await card.getByRole('button',{name:'Xác nhận quyết định',exact:true}).click();assert.equal((await decision).status(),200);
@@ -92,7 +101,7 @@ try{
  await check('Manager rejects with an audited reason on mobile; both staff queues fit portrait and landscape',async()=>{
   const title='[SYNTHETIC M3 rejection] '+Date.now();const rejected=await createAccess(page,title);
   const staff=manager.page;activePage=staff;await staff.setViewportSize({width:375,height:812});await staff.goto(origin+'/approvals');
-  const card=staff.getByRole('article',{name:title});await card.waitFor();await card.getByRole('button',{name:'Từ chối phiếu',exact:true}).click();
+  const card=await openApproval(staff,title);await card.getByRole('button',{name:'Từ chối phiếu',exact:true}).click();
   const reason='Thiếu căn cứ phê duyệt quyền; đề nghị bổ sung chủ hệ thống.';
   await card.getByRole('textbox',{name:/Lý do quyết định/}).fill('abc');
   const confirm=card.getByRole('button',{name:'Xác nhận quyết định',exact:true});assert.equal(await confirm.isDisabled(),true);

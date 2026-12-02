@@ -358,7 +358,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
       <div
         className={`lg:max-h-[calc(100vh_-_6rem)] lg:overflow-y-auto lg:rounded-lg lg:border lg:border-edge lg:bg-surface ${
           isBottomBar
-            ? 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:max-h-[55dvh] max-lg:overflow-y-auto max-lg:border-t max-lg:border-[var(--color-edge-subtle)] max-lg:bg-surface max-lg:px-4 max-lg:pb-3 max-lg:pt-3 max-lg:shadow-[0_-4px_12px_rgb(15_23_42_/_8%)]'
+            ? 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:max-h-[55dvh] max-lg:overflow-y-auto max-lg:border-t max-lg:border-edge-subtle max-lg:bg-surface max-lg:px-4 max-lg:pb-3 max-lg:pt-3 max-lg:shadow-raised'
             : ''
         }`}
       >
@@ -388,7 +388,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
                 type="button"
                 onClick={() => setSuccessMessage(null)}
                 aria-label="Đóng thông báo chuyển trạng thái"
-                className="-mr-1 -mt-0.5 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sm text-[var(--color-content-muted)] transition-colors hover:text-[var(--color-content)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] lg:min-h-8 lg:min-w-8"
+                className="-mr-1 -mt-0.5 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sm text-content-muted transition-colors hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:min-h-8 lg:min-w-8"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -416,7 +416,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
                 }
               }}
               aria-labelledby="transition-dialog-title"
-              className="space-y-3 rounded-sm border border-[var(--color-primary-border)] bg-surface-muted p-3 sm:p-4"
+              className="space-y-3 rounded-sm border border-primary-border bg-surface-muted p-3 sm:p-4"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -424,7 +424,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
                     id="transition-dialog-title"
                     ref={formHeadingRef}
                     tabIndex={-1}
-                    className="break-words outline-none text-sm font-semibold leading-snug text-[var(--color-content)]"
+                    className="break-words outline-none text-sm font-semibold leading-snug text-content"
                   >
                     Chuyển phiếu sang “{statusLabel(activeEdge.to)}”
                   </h3>
@@ -438,7 +438,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
                   type="button"
                   onClick={cancelTransitionForm}
                   aria-label="Đóng form chuyển trạng thái"
-                  className="-mr-1 -mt-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sm text-[var(--color-content-muted)] transition-colors hover:text-[var(--color-content)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] lg:min-h-8 lg:min-w-8"
+                  className="-mr-1 -mt-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sm text-content-muted transition-colors hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:min-h-8 lg:min-w-8"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -593,7 +593,7 @@ export const TicketWorkflowActions: React.FC<TicketWorkflowActionsProps> = ({
             <form onSubmit={sendReply} noValidate aria-labelledby="reply-composer-title" className="space-y-3">
               <h3
                 id="reply-composer-title"
-                className="flex items-center gap-2 text-sm font-semibold leading-snug text-[var(--color-content)]"
+                className="flex items-center gap-2 text-sm font-semibold leading-snug text-content"
               >
                 <MessageSquare className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
                 Trả lời kỹ thuật viên

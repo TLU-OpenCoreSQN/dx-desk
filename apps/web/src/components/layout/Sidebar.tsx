@@ -202,7 +202,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           />
 
           {/* Drawer container */}
-          <div className="absolute inset-y-0 left-0 w-64 max-w-[85vw] shadow-lg dx-drawer-panel">
+          <div className="absolute inset-y-0 left-0 w-64 max-w-[85vw] shadow-overlay dx-drawer-panel">
             <button
               type="button"
               aria-label="Đóng menu"

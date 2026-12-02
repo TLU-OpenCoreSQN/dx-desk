@@ -68,7 +68,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
       {/* Header Info */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle pb-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[var(--color-primary-ink)]">
+          <span className="text-xs font-semibold text-primary-ink">
             Tiến trình cấp phát
           </span>
           <span data-numeric title={request.id} className="font-mono text-xs text-content-muted">
@@ -124,7 +124,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                 role="listitem"
                 aria-current={isCurrent ? 'step' : undefined}
                 aria-label={isCompleted ? `Bước ${index + 1}: ${step.label} đã hoàn thành` : undefined}
-                className="relative flex flex-1 flex-row items-center gap-3 sm:flex-col sm:items-center sm:gap-2 sm:text-center"
+                className="relative flex min-w-0 flex-1 flex-row items-center gap-3 sm:flex-col sm:items-center sm:gap-2 sm:text-center"
               >
                 {/* Connecting Line for desktop */}
                 {index > 0 && (
@@ -153,11 +153,11 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                 </div>
 
                 {/* Step Text */}
-                <div className="flex flex-col sm:items-center">
+                <div className="flex min-w-0 flex-col sm:items-center">
                   <span
                     className={`text-xs font-semibold ${
                       isCurrent
-                        ? 'text-[var(--color-primary-ink)] font-semibold'
+                        ? 'text-primary-ink font-semibold'
                         : isCompleted
                         ? 'text-content'
                         : 'text-content-subtle'
@@ -165,7 +165,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                   >
                     {step.label}
                   </span>
-                  <span className="tabular-nums text-xs text-content-subtle mt-0.5 max-w-[140px] truncate">
+                  <span className="mt-0.5 break-words tabular-nums text-xs text-content-subtle">
                     {stepDetail}
                   </span>
                 </div>

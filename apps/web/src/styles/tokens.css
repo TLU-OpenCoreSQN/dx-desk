@@ -167,6 +167,11 @@
 
   /* Chữ/biểu tượng trên nền đặc bg-status-* (màu chữ trạng thái dùng làm nền): ≥ 7:1 trên mọi màu. */
   --color-on-status: #ffffff;
+
+  /* Đổ bóng: chỉ hai mức (DESIGN.md). raised: menu thả, thanh thao tác dính đáy (bóng đều bốn phía nên
+     dùng được cả khi thanh nằm ở đáy); overlay: hộp thoại, ngăn kéo, thông báo nổi. */
+  --shadow-raised: 0 0 12px rgb(15 23 42 / 10%);
+  --shadow-overlay: 0 12px 32px rgb(15 23 42 / 18%);
 }
 
 /* === LAYER 2b: SEMANTIC TOKENS (DARK THEME) === */
@@ -240,6 +245,10 @@
 
   /* Màu trạng thái ở chế độ tối là màu sáng: chữ trên nền đặc phải là màu đậm. */
   --color-on-status: #0b0f17;
+
+  /* Nền tối: bóng phải đậm hơn mới thấy được. */
+  --shadow-raised: 0 0 12px rgb(0 0 0 / 45%);
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 60%);
 }
 
 /* === LAYER 3: COMPONENT TOKENS === */

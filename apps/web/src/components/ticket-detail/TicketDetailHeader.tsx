@@ -81,16 +81,16 @@ export const TicketDetailHeader: React.FC<TicketDetailHeaderProps> = ({ ticket, 
 
         <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 text-[0.8125rem] @md:grid-cols-2">
           <div className="flex min-w-0 items-start gap-1.5">
-            <User className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-content-subtle)]" aria-hidden="true" />
-            <dt className="shrink-0 text-[var(--color-content-muted)]">Người tạo:</dt>
+            <User className="mt-0.5 h-3.5 w-3.5 shrink-0 text-content-subtle" aria-hidden="true" />
+            <dt className="shrink-0 text-content-muted">Người tạo:</dt>
             <dd className="min-w-0 break-words font-medium text-content">
               {ticket.requester_name || <span className="font-normal text-content-muted">Chưa có tên hiển thị</span>}
             </dd>
           </div>
 
           <div className="flex min-w-0 items-start gap-1.5">
-            <Tag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-content-subtle)]" aria-hidden="true" />
-            <dt className="shrink-0 text-[var(--color-content-muted)]">Danh mục:</dt>
+            <Tag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-content-subtle" aria-hidden="true" />
+            <dt className="shrink-0 text-content-muted">Danh mục:</dt>
             <dd className="min-w-0 break-words font-medium text-content">
               {category ? category.name : <span className="font-normal text-content-muted">Chưa xác định</span>}
             </dd>
@@ -98,10 +98,10 @@ export const TicketDetailHeader: React.FC<TicketDetailHeaderProps> = ({ ticket, 
 
           <div className="flex min-w-0 items-start gap-1.5">
             <UserCheck
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-content-subtle)]"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-content-subtle"
               aria-hidden="true"
             />
-            <dt className="shrink-0 text-[var(--color-content-muted)]">Phụ trách:</dt>
+            <dt className="shrink-0 text-content-muted">Phụ trách:</dt>
             <dd className="min-w-0 break-words font-medium text-content">
               {ticket.assigned_to ? (
                 ticket.assignee_name || 'Kỹ thuật viên đã nhận'
@@ -112,8 +112,8 @@ export const TicketDetailHeader: React.FC<TicketDetailHeaderProps> = ({ ticket, 
           </div>
 
           <div className="flex min-w-0 items-start gap-1.5">
-            <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-content-subtle)]" aria-hidden="true" />
-            <dt className="shrink-0 text-[var(--color-content-muted)]">Nhóm xử lý:</dt>
+            <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-content-subtle" aria-hidden="true" />
+            <dt className="shrink-0 text-content-muted">Nhóm xử lý:</dt>
             <dd className="min-w-0 break-words font-medium text-content">
               {/* Không bao giờ hiện UUID của nhóm cho người dùng. */}
               {ticket.team_name || (
@@ -126,20 +126,20 @@ export const TicketDetailHeader: React.FC<TicketDetailHeaderProps> = ({ ticket, 
 
           <div className="flex min-w-0 flex-wrap items-start gap-x-1.5 gap-y-0.5">
             <Calendar
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-content-subtle)]"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-content-subtle"
               aria-hidden="true"
             />
-            <dt className="shrink-0 text-[var(--color-content-muted)]">Tạo lúc:</dt>
-            <dd className="font-medium text-[var(--color-content)]">{formatDateTime(ticket.created_at)}</dd>
+            <dt className="shrink-0 text-content-muted">Tạo lúc:</dt>
+            <dd className="font-medium text-content">{formatDateTime(ticket.created_at)}</dd>
           </div>
 
           <div className="flex min-w-0 flex-wrap items-start gap-x-1.5 gap-y-0.5">
             <Clock
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-content-subtle)]"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-content-subtle"
               aria-hidden="true"
             />
-            <dt className="shrink-0 text-[var(--color-content-muted)]">Cập nhật:</dt>
-            <dd className="font-medium text-[var(--color-content)]">{formatDateTime(ticket.updated_at)}</dd>
+            <dt className="shrink-0 text-content-muted">Cập nhật:</dt>
+            <dd className="font-medium text-content">{formatDateTime(ticket.updated_at)}</dd>
           </div>
         </dl>
       </div>

@@ -185,5 +185,31 @@ for (const app of ['api', 'web', 'device-request']) {
   assert.ok(!('Strict-Transport-Security' in headers), 'HSTS is set by the HTTPS proxy only');
   assert.equal(compose.services.postgrest.environment.PGRST_CLIENT_ERROR_VERBOSITY, 'minimal');
 }
+// #83: style bị DESIGN.md cấm không được quay lại. Token dùng chung đã so khớp ở trên (styles/tokens.css).
+{
+  const rules = [
+    ['arbitrary color variable (use a theme class)', /\[(?:color:)?var\(--color-/],
+    ['gradient', /bg-gradient|bg-linear-|linear-gradient|radial-gradient/],
+    ['glass effect', /backdrop-blur|backdrop-filter/],
+    ['large radius', /(?<![\w-])rounded(?:-[trbl]{1,2})?-(?:2xl|3xl)(?![\w-])/],
+    ['shadow outside the two tokens', /(?<![\w-])shadow-(?:2xs|xs|sm|md|lg|xl|2xl|inner|\[)/],
+    ['decorative sparkle icon', /\bSparkles\b/],
+  ];
+  const violations = [];
+  for (const app of ['apps/web/src', 'apps/device-request/src']) {
+    for (const entry of await readdir(resolve(root, app), { recursive: true })) {
+      const file = `${app}/${entry.replaceAll('\\', '/')}`;
+      if (!/\.(tsx?|css)$/.test(file) || file.includes('/test/')) continue;
+      (await read(file)).split('\n').forEach((line, index) => {
+        for (const [name, pattern] of rules) if (pattern.test(line)) violations.push(`${file}:${index + 1} ${name}`);
+      });
+    }
+  }
+  assert.deepEqual(violations, [], 'DESIGN.md violations:\n' + violations.join('\n'));
+  const tokens = await read('apps/web/src/styles/tokens.css');
+  for (const name of ['--shadow-raised', '--shadow-overlay'])
+    assert.equal(tokens.split(name + ':').length - 1, 2, `${name} must be defined for light and dark themes`);
+}
+console.log('PASS no decorative styles outside DESIGN.md (#83)');
 console.log('PASS loopback-only ports, pinned images, gateway security headers, minimal REST errors');
 console.log('PASS config references, shared UI tokens, enterprise schema/projection/workflows, assistant topics, env completeness, Keycloak audiences, YAML and package locks');

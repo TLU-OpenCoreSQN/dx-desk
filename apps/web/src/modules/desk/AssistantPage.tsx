@@ -642,7 +642,7 @@ export function AssistantPage() {
                 )}
                 {!turns.length && (
                   <div className="flex min-h-64 flex-col items-center justify-center gap-3 py-12 text-center">
-                    <MessageSquare size={28} className="text-[var(--color-primary-ink)]" />
+                    <MessageSquare size={28} className="text-primary-ink" />
                     <h2 className="text-lg font-semibold">Bạn cần hỗ trợ việc gì?</h2>
                     <p className="max-w-sm text-sm leading-6 text-content-muted">
                       Hỏi về sự cố IT hoặc tiếp tục trao đổi trong cuộc trò chuyện của bạn.

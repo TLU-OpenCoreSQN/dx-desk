@@ -119,7 +119,7 @@ export const AssistantTurn = memo(function AssistantTurn({
                     href={source.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-edge px-2.5 text-xs text-[var(--color-primary-ink)] hover:bg-state-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-edge px-2.5 text-xs text-primary-ink hover:bg-state-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
                   >
                     {source.title}
                     <ExternalLink size={12} aria-hidden="true" />

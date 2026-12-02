@@ -36,15 +36,15 @@ describe('Common UI Primitives - Button', () => {
 
     rerender(<Button variant="secondary">Secondary</Button>);
     btn = screen.getByRole('button', { name: 'Secondary' });
-    expect(btn.className).toContain('border-[var(--color-edge-strong)]');
+    expect(btn.className).toContain('border-edge-strong');
 
     rerender(<Button variant="success">Success</Button>);
     btn = screen.getByRole('button', { name: 'Success' });
-    expect(btn.className).toContain('bg-[var(--color-status-success)]');
+    expect(btn.className).toContain('bg-status-success');
 
     rerender(<Button variant="danger">Danger</Button>);
     btn = screen.getByRole('button', { name: 'Danger' });
-    expect(btn.className).toContain('bg-[var(--color-status-danger)]');
+    expect(btn.className).toContain('bg-status-danger');
 
     rerender(<Button variant="ghost">Ghost</Button>);
     btn = screen.getByRole('button', { name: 'Ghost' });
@@ -52,7 +52,7 @@ describe('Common UI Primitives - Button', () => {
 
     rerender(<Button variant="outline">Outline</Button>);
     btn = screen.getByRole('button', { name: 'Outline' });
-    expect(btn.className).toContain('border-[var(--color-edge)]');
+    expect(btn.className).toContain('border-edge');
   });
 
   it('renders all sizes with mobile touch target minimum (44px)', () => {

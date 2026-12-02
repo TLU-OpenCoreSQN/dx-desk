@@ -166,7 +166,7 @@ export const TicketDetailPage: React.FC = () => {
 
           <section className="overflow-hidden rounded-lg border border-edge bg-surface">
             <div className="flex items-center gap-2 border-b border-edge px-5 py-3">
-              <FileText className="h-4 w-4 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+              <FileText className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
               <h2 className="dx-section-title">
                 Mô tả sự cố
               </h2>
@@ -180,7 +180,7 @@ export const TicketDetailPage: React.FC = () => {
             {fieldEntries.length > 0 && (
               <div className="border-t border-edge px-5 py-4">
                 <h3 className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-content">
-                  <ClipboardList className="h-3.5 w-3.5 text-[var(--color-primary-ink)]" aria-hidden="true" />
+                  <ClipboardList className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />
                   <span>Thông tin bổ sung theo danh mục</span>
                 </h3>
                 <dl className="mt-2.5 grid grid-cols-1 gap-2 @md:grid-cols-2">
@@ -216,9 +216,9 @@ export const TicketDetailPage: React.FC = () => {
               chỉ nằm ở form "Đánh dấu đã giải quyết", nơi nó có tác dụng. */}
           {!isStaff && (
             <div className="flex items-start gap-3 rounded-lg border border-edge bg-surface-muted p-4 text-[0.8125rem] text-content-muted">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
               <p className="leading-relaxed">
-                <span className="font-semibold text-[var(--color-content)]">Lưu ý:</span> Khi phiếu cần
+                <span className="font-semibold text-content">Lưu ý:</span> Khi phiếu cần
                 bạn, thao tác sẽ xuất hiện tại đây: trả lời khi kỹ thuật viên hỏi thêm, hoặc xác nhận
                 đóng phiếu khi sự cố đã được giải quyết.
               </p>

@@ -87,7 +87,7 @@ export const AiTriageDiff: React.FC<AiTriageDiffProps> = ({
     <section aria-labelledby={headingId} className={`rounded-lg border border-edge bg-surface p-4 sm:p-5 ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-edge pb-3">
         <div className="flex items-start gap-2">
-          <Bot className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+          <Bot className="mt-0.5 h-5 w-5 shrink-0 text-primary-ink" aria-hidden="true" />
           <div>
             <h2 id={headingId} className="dx-section-title">Đề xuất phân loại từ trợ lý AI</h2>
             <p className="mt-0.5 text-[0.8125rem] text-content-muted">
@@ -123,7 +123,7 @@ export const AiTriageDiff: React.FC<AiTriageDiffProps> = ({
                     <span className={item.isChanged ? 'font-semibold text-content' : 'text-content'}>{item.proposed}</span>
                     {/* Thay đổi được nói bằng chữ, không chỉ bằng màu. */}
                     {item.isChanged ? (
-                      <span className="rounded-sm border border-primary-border bg-primary-tint px-1.5 text-xs font-medium text-[var(--color-primary-text)]">
+                      <span className="rounded-sm border border-primary-border bg-primary-tint px-1.5 text-xs font-medium text-primary-text">
                         Thay đổi
                       </span>
                     ) : (

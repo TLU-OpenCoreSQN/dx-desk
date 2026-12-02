@@ -155,7 +155,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
           {isAuthenticated ? (
             <div className="flex items-center gap-2">
               <div className="hidden lg:flex max-w-md items-center gap-2 h-9 px-3 bg-surface border border-edge rounded-md">
-                <div aria-hidden="true" className="w-6 h-6 rounded-full bg-primary-tint border border-primary-border text-[var(--color-primary-text)] font-semibold text-xs flex items-center justify-center shrink-0">
+                <div aria-hidden="true" className="w-6 h-6 rounded-full bg-primary-tint border border-primary-border text-primary-text font-semibold text-xs flex items-center justify-center shrink-0">
                   {username ? username.charAt(0).toUpperCase() : <User className="w-3 h-3" />}
                 </div>
                 <span className="min-w-0 truncate text-xs font-semibold text-content" title={username || 'Người dùng'}>

@@ -86,6 +86,11 @@ export default {
         lg: 'var(--radius-lg, 8px)',
         full: 'var(--radius-full, 9999px)',
       },
+      // Chỉ hai mức đổ bóng (DESIGN.md); thẻ và panel dùng viền.
+      boxShadow: {
+        raised: 'var(--shadow-raised)',
+        overlay: 'var(--shadow-overlay)',
+      },
       fontFamily: {
         sans: ['var(--font-sans)'],
         mono: ['var(--font-mono)'],

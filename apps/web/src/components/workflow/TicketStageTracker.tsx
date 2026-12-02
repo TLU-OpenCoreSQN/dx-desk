@@ -133,7 +133,7 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
           <button
             type="button"
             onClick={() => setMobileExpanded(!mobileExpanded)}
-            className="-my-3 inline-flex min-h-11 items-center gap-1 rounded-sm px-2 font-semibold text-[var(--color-primary-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="-my-3 inline-flex min-h-11 items-center gap-1 rounded-sm px-2 font-semibold text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-expanded={mobileExpanded}
           >
             <span>{mobileExpanded ? 'Thu gọn' : 'Xem tiến trình'}</span>
@@ -224,7 +224,7 @@ export const TicketStageTracker: React.FC<TicketStageTrackerProps> = ({
                   <span
                     className={`text-xs font-semibold ${
                       isCurrent || isBranchPoint
-                        ? 'text-[var(--color-primary-ink)] font-semibold'
+                        ? 'text-primary-ink font-semibold'
                         : isCompleted
                         ? 'text-content'
                         : 'text-content-muted'

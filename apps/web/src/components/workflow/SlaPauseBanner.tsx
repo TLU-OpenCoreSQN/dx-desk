@@ -249,13 +249,13 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Clock className="h-4 w-4 text-[var(--color-primary-ink)] shrink-0" aria-hidden="true" />
+          <Clock className="h-4 w-4 text-primary-ink shrink-0" aria-hidden="true" />
           <span className="text-xs font-semibold text-content">
             {forRequester ? 'Thời hạn xử lý dự kiến' : 'Cam kết thời hạn xử lý (SLA)'}
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="tabular-nums text-xs font-semibold text-[var(--color-primary-ink)]">
+          <span className="tabular-nums text-xs font-semibold text-primary-ink">
             {formatDuration(remainingMs)} còn lại
           </span>
           <span className="tabular-nums text-xs text-content-muted">

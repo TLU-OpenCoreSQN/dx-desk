@@ -49,24 +49,24 @@ export const ToastItem: React.FC<ToastItemProps> = ({ toast, onDismiss }) => {
 
   const typeConfig = {
     success: {
-      icon: <CheckCircle2 className="h-5 w-5 text-[var(--color-status-success)] shrink-0" aria-hidden="true" />,
-      border: 'border-[var(--color-status-success-border)]',
-      bg: 'bg-[var(--color-surface)]',
+      icon: <CheckCircle2 className="h-5 w-5 text-status-success shrink-0" aria-hidden="true" />,
+      border: 'border-status-success-border',
+      bg: 'bg-surface',
     },
     error: {
-      icon: <AlertCircle className="h-5 w-5 text-[var(--color-status-danger)] shrink-0" aria-hidden="true" />,
-      border: 'border-[var(--color-status-danger-border)]',
-      bg: 'bg-[var(--color-surface)]',
+      icon: <AlertCircle className="h-5 w-5 text-status-danger shrink-0" aria-hidden="true" />,
+      border: 'border-status-danger-border',
+      bg: 'bg-surface',
     },
     warning: {
-      icon: <AlertTriangle className="h-5 w-5 text-[var(--color-status-warning)] shrink-0" aria-hidden="true" />,
-      border: 'border-[var(--color-status-warning-border)]',
-      bg: 'bg-[var(--color-surface)]',
+      icon: <AlertTriangle className="h-5 w-5 text-status-warning shrink-0" aria-hidden="true" />,
+      border: 'border-status-warning-border',
+      bg: 'bg-surface',
     },
     info: {
-      icon: <Info className="h-5 w-5 text-[var(--color-status-info)] shrink-0" aria-hidden="true" />,
-      border: 'border-[var(--color-status-info-border)]',
-      bg: 'bg-[var(--color-surface)]',
+      icon: <Info className="h-5 w-5 text-status-info shrink-0" aria-hidden="true" />,
+      border: 'border-status-info-border',
+      bg: 'bg-surface',
     },
   }[type];
 
@@ -76,17 +76,17 @@ export const ToastItem: React.FC<ToastItemProps> = ({ toast, onDismiss }) => {
       aria-live={ariaLive}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`pointer-events-auto relative flex w-full items-start gap-3 rounded-lg border ${typeConfig.border} ${typeConfig.bg} p-3.5 shadow-md`}
+      className={`pointer-events-auto relative flex w-full items-start gap-3 rounded-lg border ${typeConfig.border} ${typeConfig.bg} p-3.5 shadow-overlay`}
       data-testid={`toast-${id}`}
     >
       <div className="pt-0.5">{typeConfig.icon}</div>
       <div className="flex-1 space-y-0.5 min-w-0">
         {title && (
-          <p className="text-sm font-semibold text-[var(--color-content)] leading-snug">
+          <p className="text-sm font-semibold text-content leading-snug">
             {title}
           </p>
         )}
-        <p className="text-[0.8125rem] text-[var(--color-content-muted)] leading-relaxed break-words">
+        <p className="text-[0.8125rem] text-content-muted leading-relaxed break-words">
           {message}
         </p>
       </div>
@@ -94,7 +94,7 @@ export const ToastItem: React.FC<ToastItemProps> = ({ toast, onDismiss }) => {
         type="button"
         onClick={() => onDismiss(id)}
         aria-label="Đóng thông báo"
-        className="rounded-md p-1.5 text-[var(--color-content-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-content)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors shrink-0"
+        className="rounded-md p-1.5 text-content-muted hover:bg-surface-muted hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors shrink-0"
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

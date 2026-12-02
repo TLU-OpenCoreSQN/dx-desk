@@ -47,7 +47,7 @@ const Legend: React.FC<{ step: string; icon: React.ReactNode; children: React.Re
   children,
 }) => (
   <legend className="mb-3 flex w-full items-center gap-2 border-b border-edge-subtle pb-2">
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-primary-tint text-xs font-semibold text-[var(--color-primary-text)]">
+    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-primary-tint text-xs font-semibold text-primary-text">
       {step}
     </span>
     {icon}
@@ -570,7 +570,7 @@ export const CreateTicketPage: React.FC = () => {
                 <fieldset className="min-w-0">
                   <Legend
                     step="2"
-                    icon={<ClipboardList className="h-3.5 w-3.5 text-[var(--color-primary-ink)]" aria-hidden="true" />}
+                    icon={<ClipboardList className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />}
                   >
                     Nội dung sự cố
                   </Legend>
@@ -658,7 +658,7 @@ export const CreateTicketPage: React.FC = () => {
                 <fieldset className="min-w-0">
                   <Legend
                     step="3"
-                    icon={<Clock className="h-3.5 w-3.5 text-[var(--color-primary-ink)]" aria-hidden="true" />}
+                    icon={<Clock className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />}
                   >
                     Mức độ ưu tiên
                   </Legend>
@@ -699,7 +699,7 @@ export const CreateTicketPage: React.FC = () => {
                                   : isSelected
                                     ? isCritical
                                       ? 'text-status-danger'
-                                      : 'text-[var(--color-primary-ink)]'
+                                      : 'text-primary-ink'
                                     : 'text-content'
                               }`}
                             >
@@ -717,7 +717,7 @@ export const CreateTicketPage: React.FC = () => {
                               isSelected
                                 ? isCritical
                                   ? 'text-status-danger'
-                                  : 'text-[var(--color-primary-text)]'
+                                  : 'text-primary-text'
                                 : 'text-content-muted'
                             }`}
                           >
@@ -815,7 +815,7 @@ export const CreateTicketPage: React.FC = () => {
                   }`}
                 >
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-edge bg-surface text-content-muted transition-colors group-hover:border-primary-border group-hover:text-[var(--color-primary-ink)]"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-edge bg-surface text-content-muted transition-colors group-hover:border-primary-border group-hover:text-primary-ink"
                     aria-hidden="true"
                   >
                     <Paperclip className="h-5 w-5" />
@@ -837,7 +837,7 @@ export const CreateTicketPage: React.FC = () => {
                       PNG, JPEG, GIF, WebP, PDF, TXT; tối đa 10 MiB. Phiếu được tạo trước khi quét và lưu tệp.
                     </span>
                   </span>
-                  <span className="hidden shrink-0 rounded-md border border-edge-strong bg-surface px-3 py-1.5 font-semibold text-content transition-colors group-hover:border-primary group-hover:text-[var(--color-primary-ink)] sm:inline-flex">
+                  <span className="hidden shrink-0 rounded-md border border-edge-strong bg-surface px-3 py-1.5 font-semibold text-content transition-colors group-hover:border-primary group-hover:text-primary-ink sm:inline-flex">
                     {attachmentFile ? 'Đổi tệp' : 'Chọn tệp'}
                   </span>
                   <input
@@ -908,7 +908,7 @@ export const CreateTicketPage: React.FC = () => {
                     Danh mục
                   </dt>
                   <dd className="mt-1 flex min-w-0 items-center gap-2">
-                    <Tag className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
+                    <Tag className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden="true" />
                     <span className="min-w-0 flex-1 break-words text-xs font-semibold text-content">
                       {selectedCategory ? selectedCategory.name : 'Chưa chọn'}
                     </span>
@@ -925,8 +925,8 @@ export const CreateTicketPage: React.FC = () => {
                     Mức ưu tiên
                   </dt>
                   <dd className="mt-1 flex items-start gap-2">
-                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-primary-ink)]" aria-hidden="true" />
-                    <span className="text-xs font-semibold text-[var(--color-primary-ink)]">
+                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden="true" />
+                    <span className="text-xs font-semibold text-primary-ink">
                       {PRIORITY_META[priority].name}
                     </span>
                   </dd>
@@ -969,7 +969,7 @@ export const CreateTicketPage: React.FC = () => {
 
             <section className="rounded-lg border border-edge bg-surface-muted p-4">
               <h2 className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-content">
-                <HelpCircle className="h-3.5 w-3.5 text-[var(--color-primary-ink)]" aria-hidden="true" />
+                <HelpCircle className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />
                 <span>Mẹo viết phiếu nhanh được xử lý</span>
               </h2>
               <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-content-muted">
