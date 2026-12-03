@@ -98,6 +98,11 @@ apps/api/assets/fonts/* (Noto Sans,     OFL-1.1       2022 The Noto Project
 docs/wiki/*.md (knowledge articles)     CC-BY-4.0     2026 TLU-OpenCoreSQN
 apps/web/public/data/synthetic/*.json   CC0-1.0       2026 TLU-OpenCoreSQN
 config/doanh-nghiep/*.csv               CC0-1.0       2026 TLU-OpenCoreSQN
+docs/images/architecture.svg           Apache-2.0    2026 TLU-OpenCoreSQN (layout)
+docs/images/architecture.png           Apache-2.0    2026 TLU-OpenCoreSQN (PNG export)
+  (embedded technology logos)          CC0-1.0       Simple Icons contributors,
+                                                     versions 16.39.0 / 13.21.0
+                                                     (SVG paths)
 
 The license texts are in the LICENSES/ directory. All data in this repository
 is synthetic; it contains no real personal data, tickets or employee records.

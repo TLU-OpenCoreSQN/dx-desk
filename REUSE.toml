@@ -66,3 +66,10 @@ path = ["config/doanh-nghiep/*.csv"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 TLU-OpenCoreSQN"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Architecture diagram linked from both READMEs.
+[[annotations]]
+path = ["docs/images/architecture.svg", "docs/images/architecture.png"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 TLU-OpenCoreSQN", "Simple Icons contributors"]
+SPDX-License-Identifier = "Apache-2.0 AND CC0-1.0"

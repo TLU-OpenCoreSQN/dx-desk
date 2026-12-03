@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Changed
+- #115: both READMEs include a commented project tree and the reviewed component architecture PNG, with
+  the SVG source retained. The diagram follows the reference layout; embedded technology logos have license
+  and copyright notices. No UI screenshot gallery or additional product features were added.
 - AI assistant supports a separate embeddings endpoint/key from chat, so a gateway that offers only chat can still be
   used while Wiki retrieval (RAG) keeps working; keys are never forwarded between the two endpoints. Qdrant separates
   indexes by endpoint and embedding model and keeps the old collection on upgrade; added key-isolation tests and a
