@@ -1,10 +1,10 @@
-# Credentials n8n
+# n8n credentials
 
-Workflow hello tuần 2 không cần credentials. Khi workflow cần gọi dịch vụ ngoài,
-đặt bản export n8n vào `credentials.json` trong thư mục này (gitignored).
-Không commit credentials, access token hoặc encryption key.
+The week 2 hello workflow needs no credentials. When a workflow must call an external service,
+put the n8n export in `credentials.json` in this directory (gitignored).
+Never commit credentials, access tokens or encryption keys.
 
-Nạp bằng `node scripts/dxdesk.mjs credentials-import`, sau đó
+Import with `node scripts/dxdesk.mjs credentials-import`, then
 `node scripts/dxdesk.mjs n8n-reload`.
-Giữ `N8N_ENCRYPTION_KEY` ổn định giữa các lần chạy.
-Lệnh import dùng chính image n8n và database của stack; không sửa mã n8n.
+Keep `N8N_ENCRYPTION_KEY` stable between runs.
+The import command uses the stack's own n8n image and database; it does not modify n8n code.

@@ -14,7 +14,7 @@ demo tuần 5"): `tools/testing/week5-wiki.mjs` (cảnh 1), `tools/testing/week5
       `AUTOMATION_ENABLED=true`. Không có Metabase thì bỏ bước 3.1 (hồ sơ `demo-light`).
 - [ ] Chạy `node scripts/dxdesk.mjs up` (hoặc `make up`); mọi dịch vụ healthy, có container `device-request`.
 - [ ] Muốn thẻ "VPN client 4.2 · kịch bản giả lập" có số liệu (+37%, 2,4 → 4,1 giờ, 72%): nạp kịch bản
-      vào DB demo theo [thẻ dữ liệu](data/README.md) trước buổi demo. Không nạp thì thẻ đó trống, phần
+      vào DB demo theo [thẻ dữ liệu](../data/README.md) trước buổi demo. Không nạp thì thẻ đó trống, phần
       còn lại của cảnh 3 vẫn chạy.
 - [ ] Dùng stack mới dựng (hoặc chưa chạy kiểm thử nghiệm thu): `week5-device` và kiểm thử browser để lại các
       đề nghị `[SYNTHETIC W5 …]` trong danh sách, dễ gây rối khi trình diễn.
@@ -22,8 +22,8 @@ demo tuần 5"): `tools/testing/week5-wiki.mjs` (cảnh 1), `tools/testing/week5
       `agent.1`, và một cửa sổ ẩn danh không đăng nhập cho bước 3.2. Mật khẩu demo ở README.
 - [ ] Tab Mattermost `http://localhost:18065` (tài khoản nội bộ cùng tên, mật khẩu
       `MATTERMOST_DEMO_PASSWORD` trong `.env`). Nếu đăng nhập báo sai mật khẩu trên volume cũ, xem ghi chú
-      ở [tai-nguyen.md](tai-nguyen.md#đo-lại-trước-v050--có-ứng-dụng-2-w5-09-17112026).
-- [ ] Ghi commit, máy, RAM và hệ điều hành vào biên bản. Số đo RAM tham khảo: [tai-nguyen.md](tai-nguyen.md).
+      ở [tai-nguyen.md](../tai-nguyen.md#đo-lại-trước-v050--có-ứng-dụng-2-w5-09-17112026).
+- [ ] Ghi commit, máy, RAM và hệ điều hành vào biên bản. Số đo RAM tham khảo: [tai-nguyen.md](../tai-nguyen.md).
 
 Đơn vị demo (thuộc tính Keycloak `department`, gán bởi `scripts/setup-directory.mjs`):
 
@@ -50,7 +50,7 @@ demo tuần 5"): `tools/testing/week5-wiki.mjs` (cảnh 1), `tools/testing/week5
    `dxdesk-device`, PKCE) nhưng chạy cùng cổng 9080 sau APISIX, dùng chung phiên Keycloak và chung
    dữ liệu PostgreSQL/RLS với DX-Desk — đây là "ứng dụng thứ hai trên cùng nền tảng".
 5. **Không** đăng nhập Mattermost bằng Keycloak: Mattermost Team Edition không có SSO trong bản nguồn mở
-   (QĐ-2, [ADR 0008](adr/0008-sso-keycloak-cho-ung-dung-co-san.md)); Mattermost chỉ là kênh bot thông báo.
+   (QĐ-2, [ADR 0008](../adr/0008-sso-keycloak-cho-ung-dung-co-san.md)); Mattermost chỉ là kênh bot thông báo.
 
 Câu nói gợi ý: "Một lần đăng nhập dùng được cho DX-Desk, Wiki.js và ứng dụng Xin cấp thiết bị.
 Ứng dụng 2 không có hệ thống tài khoản hay cơ sở dữ liệu riêng; quyền vẫn do PostgreSQL quyết định."

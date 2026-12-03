@@ -3,95 +3,95 @@ SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Hướng thiết kế giao diện DX-Desk (#83)
+# DX-Desk user interface design direction (#83)
 
-Trạng thái: **đề xuất, chờ nhóm duyệt**. Áp dụng cho `apps/web` và `apps/device-request`.
-Lý do đổi hệ token và bỏ preset ghi ở [ADR 0012](docs/adr/0012-he-token-giao-dien-doanh-nghiep.md).
+Status: **proposal, pending team approval**. Applies to `apps/web` and `apps/device-request`.
+The reasons for the new token system and for removing presets are in [ADR 0012](docs/adr/0012-he-token-giao-dien-doanh-nghiep.md).
 
-DX-Desk là công cụ nội bộ dùng cả ngày: ưu tiên đọc nhanh, mật độ thông tin vừa phải và nhất quán.
-Không dùng trang trí không mang thông tin.
+DX-Desk is an internal tool used all day: it favours fast reading, moderate information density and consistency.
+No decoration that carries no information.
 
-## Màu
+## Colour
 
-- Mọi màu đi qua token trong `src/styles/tokens.css` và theme Tailwind (`tailwind.config.js`).
-  Component dùng class như `text-content-muted`, `border-edge-subtle`, `text-primary-ink`; không viết
-  `[var(--color-...)]` hay mã màu rời.
-- Hai ứng dụng dùng chung **một tệp** `tokens.css` và **một** `tailwind.config.js` (bản sao giống hệt);
-  `npm run check` so khớp. Sửa một bên thì chép nguyên tệp sang bên kia.
-- `tokens.css` chia ba tầng: giá trị gốc (màu, cỡ chữ, khoảng cách, bo góc), token ngữ nghĩa cho
-  chế độ sáng và tối (cùng tên, nên component không cần biến thể `dark:`), token thành phần
-  (nút, ô nhập, bảng, stepper, kanban). Component chỉ dùng tầng ngữ nghĩa qua class Tailwind.
+- Every colour goes through tokens in `src/styles/tokens.css` and the Tailwind theme (`tailwind.config.js`).
+  Components use classes such as `text-content-muted`, `border-edge-subtle`, `text-primary-ink`; never write
+  `[var(--color-...)]` or raw colour codes.
+- Both apps share **one** `tokens.css` file and **one** `tailwind.config.js` (identical copies);
+  `npm run check` compares them. When you change one, copy the whole file to the other app.
+- `tokens.css` has three layers: base values (colours, font sizes, spacing, radii), semantic tokens for light and
+  dark mode (same names, so components need no `dark:` variants), and component tokens (buttons, inputs, tables,
+  stepper, kanban). Components only use the semantic layer through Tailwind classes.
 
-| Nhóm | Token | Dùng cho |
+| Group | Tokens | Used for |
 |---|---|---|
-| Nền, bề mặt | `background`, `surface`, `surface-muted`, `surface-card`, `surface-hover`, `surface-sidebar` | Nền ứng dụng, panel, đầu bảng |
-| Chữ | `content`, `content-muted`, `content-subtle` | Chữ chính, phụ, metadata |
-| Viền | `edge`, `edge-subtle`, `edge-strong`, `edge-control` | Panel, phân cách, ô nhập |
-| Chủ đạo | `primary`, `primary-hover`, `primary-active`, `primary-tint`, `primary-border`, `primary-text` | Nút chính, mục chọn |
-| Chữ chủ đạo | `primary-ink` | Liên kết, chữ/icon màu chủ đạo trên nền thường (tối: xanh nhạt đủ tương phản) |
-| Tương tác | `state-hover`, `state-selected`, `state-selected-edge`, `state-disabled-bg`, `state-disabled-text`, `ring` | Rê chuột, dòng được chọn, điều khiển bị khóa, viền focus |
-| Trạng thái | `status-<loại>`, `-bg`, `-border`, `-solid` (`success`, `warning`, `danger`, `info`, `pending`, `neutral`) | Nhãn trạng thái, chấm, thanh |
-| Chữ trên nền đặc | `on-status` | Chữ/icon đặt trên `bg-status-*` hoặc `bg-status-*-solid` |
+| Background, surface | `background`, `surface`, `surface-muted`, `surface-card`, `surface-hover`, `surface-sidebar` | App background, panels, table headers |
+| Text | `content`, `content-muted`, `content-subtle` | Main text, secondary text, metadata |
+| Border | `edge`, `edge-subtle`, `edge-strong`, `edge-control` | Panels, dividers, inputs |
+| Primary | `primary`, `primary-hover`, `primary-active`, `primary-tint`, `primary-border`, `primary-text` | Primary buttons, selected items |
+| Primary text | `primary-ink` | Links, primary-coloured text/icons on a normal background (dark mode: a light blue with enough contrast) |
+| Interaction | `state-hover`, `state-selected`, `state-selected-edge`, `state-disabled-bg`, `state-disabled-text`, `ring` | Hover, selected rows, disabled controls, focus ring |
+| Status | `status-<kind>`, `-bg`, `-border`, `-solid` (`success`, `warning`, `danger`, `info`, `pending`, `neutral`) | Status labels, dots, bars |
+| Text on solid fill | `on-status` | Text/icons placed on `bg-status-*` or `bg-status-*-solid` |
 
-`status-<loại>` là **màu chữ**: ở chế độ tối nó rất nhạt. Khi dùng nó làm nền đặc (chấm bước, nút
-xác nhận) thì chữ phía trên phải là `text-on-status` (trắng ở chế độ sáng, đậm ở chế độ tối), không
-phải `text-white`. Trạng thái luôn kèm chữ hoặc icon, không chỉ phân biệt bằng màu.
+`status-<kind>` is a **text colour**: in dark mode it is very light. When it is used as a solid background (step dots,
+confirm buttons), the text on top must be `text-on-status` (white in light mode, dark in dark mode), not
+`text-white`. A status always comes with text or an icon; it is never distinguished by colour alone.
 
-Màu chủ đạo cố định (xanh doanh nghiệp `#2563eb`); người dùng chỉ chọn **sáng** hoặc **tối**
-(mặc định theo hệ điều hành, lưu ở khóa `dx-desk-theme` dùng chung cho hai ứng dụng). Lựa chọn lưu
-theo định dạng cũ (`{ mode, accent, ... }`) vẫn được đọc, chỉ giữ lại sáng/tối.
+The primary colour is fixed (enterprise blue `#2563eb`); users only choose **light** or **dark**
+(following the operating system by default, stored under the `dx-desk-theme` key shared by both apps). Choices stored
+in the old format (`{ mode, accent, ... }`) are still read; only light/dark is kept.
 
-## Chữ
+## Typography
 
-- Cả hai ứng dụng: Be Vietnam Pro (tự host), dự phòng font hệ thống (`--font-sans`).
-- Thang: tiêu đề trang 24/600 (`dx-page-title`), tiêu đề nhóm 16/600 (`dx-section-title`),
-  nội dung 14, metadata 12–13 (`dx-meta`). Không dùng chữ nội dung nhỏ hơn 12 px; cỡ 11 px chỉ
-  cho nhãn phụ ngắn đã có.
-- Số cần so sánh theo cột dùng `tabular-nums`.
+- Both apps: Be Vietnam Pro (self-hosted) with system fonts as fallback (`--font-sans`).
+- Scale: page title 24/600 (`dx-page-title`), section title 16/600 (`dx-section-title`), body 14,
+  metadata 12–13 (`dx-meta`). Body text is never smaller than 12 px; 11 px is only for existing short secondary
+  labels.
+- Numbers compared in columns use `tabular-nums`.
 
-## Khoảng cách và mật độ
+## Spacing and density
 
-Thang 4 px (`--space-*`, thang mặc định của Tailwind). Vùng chạm tối thiểu 44 px dưới breakpoint
-`lg`; trên màn rộng được thu gọn còn 32–40 px.
+4 px scale (`--space-*`, Tailwind's default scale). Touch targets are at least 44 px below the `lg` breakpoint;
+on wide screens they may shrink to 32–40 px.
 
-Phần tử co giãn trong hàng (`flex-1`) chứa chữ phải có `min-w-0` để chữ xuống dòng thay vì đẩy
-trang rộng ra. Vùng cuộn ngang riêng (thanh tab) phải là `relative` để nhãn `sr-only` bên trong
-không tính theo cả trang.
+Flexible items in a row (`flex-1`) that contain text must have `min-w-0` so the text wraps instead of widening the
+page. A separate horizontal scroll area (the tab strip) must be `relative` so `sr-only` labels inside it are not
+positioned against the whole page.
 
-## Bo góc
+## Corner radius
 
-| Mức | Dùng cho |
+| Level | Used for |
 |---|---|
-| `rounded-xs`, `rounded-sm` | Nhãn, badge, bộ đếm |
-| `rounded`, `rounded-md` | Nút, ô nhập |
-| `rounded-lg` | Panel, thẻ, hộp thoại, bong bóng chat |
-| `rounded-full` | **Chỉ** hình tròn (avatar, chấm, nút tiến trình, spinner) và thanh tiến độ |
+| `rounded-xs`, `rounded-sm` | Labels, badges, counters |
+| `rounded`, `rounded-md` | Buttons, inputs |
+| `rounded-lg` | Panels, cards, dialogs, chat bubbles |
+| `rounded-full` | **Only** circles (avatars, dots, progress step buttons, spinners) and progress bars |
 
-Không dùng `rounded-2xl`, `rounded-3xl`. Giá trị bo góc cố định (4/6/8 px), không có preset.
+Never use `rounded-2xl` or `rounded-3xl`. Radius values are fixed (4/6/8 px); there are no presets.
 
-## Đổ bóng
+## Shadows
 
-Thẻ và panel dùng **viền**, không đổ bóng. Chỉ có hai mức, định nghĩa riêng cho sáng và tối:
+Cards and panels use **borders**, not shadows. There are only two levels, defined separately for light and dark:
 
-| Token | Dùng cho |
+| Token | Used for |
 |---|---|
-| `shadow-raised` | Menu thả, thanh thao tác dính đáy (bóng đều bốn phía) |
-| `shadow-overlay` | Hộp thoại, ngăn kéo, thông báo nổi, liên kết "bỏ qua tới nội dung" khi hiện |
+| `shadow-raised` | Drop-down menus, bottom sticky action bars (even shadow on all four sides) |
+| `shadow-overlay` | Dialogs, drawers, floating notifications, the "skip to content" link when shown |
 
-Không dùng gradient, hiệu ứng kính mờ (`backdrop-blur`) hay thẻ nhấc lên khi rê chuột.
+No gradients, frosted-glass effects (`backdrop-blur`) or cards that lift on hover.
 
-## Icon
+## Icons
 
-Chỉ dùng khi mang thông tin (loại thao tác, trạng thái, tác giả là trợ lý AI dùng icon robot).
-Không dùng icon "lấp lánh". Nút chỉ có icon phải có tên truy cập; icon trang trí đặt `aria-hidden`.
+Use icons only when they carry information (action type, status, a robot icon for AI-assistant authorship).
+No "sparkle" icons. Icon-only buttons must have an accessible name; decorative icons get `aria-hidden`.
 
-## Kiểm tra
+## Checks
 
-| Kiểm | Lệnh | Phạm vi |
+| Check | Command | Scope |
 |---|---|---|
-| Token và cấu hình Tailwind giống nhau, không có style bị cấm, đủ token bóng cho sáng/tối | `npm run check --prefix tools/testing` | Mã nguồn hai ứng dụng |
-| Tương phản AA, cuộn ngang, nút không tên | `npm run ui-audit --prefix tools/testing` | Dữ liệu giả: mọi route, sáng/tối, 1440×1000, 375×812, 812×375 |
-| Không cuộn ngang ở hàng đợi và phê duyệt | `node tools/testing/week4-browser.mjs` | Stack thật, 375×812 và 812×375 |
+| Identical tokens and Tailwind config, no forbidden styles, shadow tokens for both light and dark | `npm run check --prefix tools/testing` | Source of both apps |
+| AA contrast, horizontal scroll, unnamed buttons | `npm run ui-audit --prefix tools/testing` | Fixture data: every route, light/dark, 1440×1000, 375×812, 812×375 |
+| No horizontal scroll on the queue and approval pages | `node tools/testing/week4-browser.mjs` | Real stack, 375×812 and 812×375 |
 
-Công cụ rà **không** thay thế kiểm bàn phím, trình đọc màn hình, tương phản của viền và icon,
-trạng thái hover/focus, hay duyệt trên stack thật.
+These tools do **not** replace keyboard testing, screen readers, the contrast of borders and icons,
+hover/focus states, or a review on a real stack.

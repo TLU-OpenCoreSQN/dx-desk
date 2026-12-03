@@ -1,0 +1,288 @@
+# DX-Desk
+
+[English](README.md) | **Tiếng Việt**
+
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-green.svg)](https://reuse.software/)
+[![CI](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/workflows/ci.yml)
+
+DX-Desk là hệ thống tiếp nhận, điều phối và tự động xử lý yêu cầu IT nội bộ, xây dựng trên nền tảng
+DX-OS Open-Core theo mô hình H-P-D-I (Con người, Quy trình, Dữ liệu, Trí tuệ).
+
+> **Trạng thái:** bản phát hành mới nhất là **v0.5.0** (mốc M4). Nhánh `main` đã có thêm nhiều thay đổi chưa
+> phát hành hướng tới v1.0.0 (trợ lý AI, lọc phiếu phía máy chủ, sao lưu/khôi phục, nhập nhân viên từ CSV...).
+> Xem [CHANGELOG](CHANGELOG.md) và kết quả CI của đúng commit đang dùng.
+
+## Mục lục
+
+1. [Giới thiệu](#1-giới-thiệu)
+2. [Tính năng](#2-tính-năng)
+3. [Kiến trúc](#3-kiến-trúc)
+   1. [Ba tầng DX-OS](#31-ba-tầng-dx-os)
+   2. [Dịch vụ Tầng 1](#32-dịch-vụ-tầng-1)
+   3. [Công nghệ sử dụng](#33-công-nghệ-sử-dụng)
+4. [Yêu cầu](#4-yêu-cầu)
+5. [Cài đặt và chạy](#5-cài-đặt-và-chạy)
+   1. [Linux, macOS hoặc WSL2](#51-linux-macos-hoặc-wsl2)
+   2. [Windows PowerShell](#52-windows-powershell)
+   3. [Hồ sơ dịch vụ và cấu hình](#53-hồ-sơ-dịch-vụ-và-cấu-hình)
+   4. [Lệnh thường dùng](#54-lệnh-thường-dùng)
+6. [Sử dụng DX-Desk](#6-sử-dụng-dx-desk)
+   1. [Địa chỉ truy cập](#61-địa-chỉ-truy-cập)
+   2. [Tài khoản mẫu](#62-tài-khoản-mẫu)
+   3. [Kiểm tra nhanh](#63-kiểm-tra-nhanh)
+7. [Kiểm thử](#7-kiểm-thử)
+   1. [Kiểm thử đơn vị và tích hợp](#71-kiểm-thử-đơn-vị-và-tích-hợp)
+   2. [Tự động hóa và hàng đợi](#72-tự-động-hóa-và-hàng-đợi)
+8. [Cấu trúc kho mã](#8-cấu-trúc-kho-mã)
+9. [Tài liệu](#9-tài-liệu)
+10. [Giấy phép và bản quyền](#10-giấy-phép-và-bản-quyền)
+11. [Đóng góp](#11-đóng-góp)
+
+## 1. Giới thiệu
+
+Nhân viên gửi sự cố IT hoặc xin cấp thiết bị tại một nơi. Kỹ thuật viên (Agent) nhận, điều phối và xử lý phiếu
+có theo dõi SLA. Quản lý (Manager) duyệt việc nhạy cảm và theo dõi vận hành qua bảng báo cáo. Workflow tự động
+và trợ lý AI đảm nhận các bước lặp lại, còn mọi quyết định vẫn chịu phân quyền theo vai trò do chính cơ sở dữ
+liệu thực thi.
+
+Dự án tách thành nền tảng dùng chung chạy ngầm (Tầng 1) và các ứng dụng xây trên đó, đúng yêu cầu của khung
+DX-OS. Tầng 1 không có giao diện người dùng riêng; ứng dụng chỉ truy cập qua cổng API.
+
+## 2. Tính năng
+
+| Trục | DX-Desk cung cấp |
+|---|---|
+| **H — Con người** | Đăng nhập một lần bằng Keycloak, OTP tùy chọn; vai trò Employee, Agent, Manager; tri thức tự phục vụ (Wiki.js); kênh riêng cho nhóm hỗ trợ trên Mattermost; nhập giọng nói và đọc phản hồi trong trợ lý AI |
+| **P — Quy trình** | Máy trạng thái phiếu kiểm ở cả API và PostgreSQL; SLA có nhắc hạn và tạm dừng; tự định tuyến (ví dụ sự cố VPN); hàng đợi phê duyệt của Manager; luồng xin thiết bị (đề nghị → quản lý duyệt → IT chuẩn bị → bàn giao kèm biên bản PDF); outbox có thử lại tới workflow n8n |
+| **D — Dữ liệu** | Phân quyền theo dòng (RLS) của PostgreSQL cho mọi request; tệp đính kèm quét mã độc, lưu SeaweedFS, tải bằng URL ký ngắn hạn; dashboard Metabase cho Manager; dữ liệu tham chiếu công khai dạng JSON-LD/DCAT tại `/ld/*`; bộ sinh dữ liệu giả lập |
+| **I — Trí tuệ** | Trợ lý AI tìm kiếm bài Wiki (Qdrant), lưu hội thoại, gợi ý phân loại phiếu; thao tác ghi chỉ chạy sau khi người dùng xác nhận |
+
+Cấu hình riêng của doanh nghiệp (module, danh mục, workflow, chủ đề trợ lý) nằm trong cấu hình có phiên bản ở
+`config/doanh-nghiep`, nên doanh nghiệp mới chỉ cần sửa cấu hình đã review thay vì sửa mã nguồn.
+
+## 3. Kiến trúc
+
+### 3.1 Ba tầng DX-OS
+
+| Tầng | Trách nhiệm | Thành phần trong kho |
+|---|---|---|
+| Tầng 1 — nền tảng dùng chung | Định danh, gateway, dữ liệu, kho tệp, quét tệp, môi trường chạy workflow | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n; Compose và cấu hình có phiên bản |
+| Tầng 2 — năng lực và cấu hình | Máy trạng thái, SLA, phân quyền dữ liệu, định tuyến, workflow, chủ đề và công cụ của trợ lý | API NestJS, RLS/trigger/RPC, outbox, `config/doanh-nghiep`, assistant và wiki-index |
+| Tầng 3 — ứng dụng | Thao tác người dùng, tri thức, thông báo, phân tích | Web DX-Desk, ứng dụng xin thiết bị, Wiki.js, Mattermost, Metabase |
+
+Đường đi của request: trình duyệt → APISIX (`:9080`, điểm vào duy nhất) → `/api/*` API NestJS, `/rest/*` PostgREST,
+`/webhook/*` n8n, `/*` web. APISIX tự xác minh JWT. API và PostgREST kết nối bằng vai trò hạn chế (`NOBYPASSRLS`),
+nên RLS của PostgreSQL là ranh giới phân quyền cuối cùng, kể cả khi gọi REST trực tiếp. Chi tiết:
+[docs/kien-truc.md](docs/kien-truc.md).
+
+### 3.2 Dịch vụ Tầng 1
+
+| Dịch vụ | Vai trò | Truy cập từ máy chủ |
+|---|---|---|
+| Keycloak | Định danh, SSO, OTP | http://localhost:8080 |
+| Apache APISIX | Cổng API (điểm vào duy nhất) | http://localhost:9080 |
+| PostgreSQL + PostgREST | Dữ liệu có cấu trúc và REST API | qua APISIX: `/rest/` |
+| SeaweedFS | Kho tệp tương thích S3 | chỉ trong mạng nội bộ |
+| ClamAV | Quét mã độc tệp tải lên | chỉ trong mạng nội bộ |
+| n8n | Tự động hóa quy trình | qua APISIX: `/webhook/` |
+
+Dịch vụ bổ sung trong hồ sơ `demo-light` và `full`:
+
+| Dịch vụ | Vai trò | Truy cập từ máy chủ | Hồ sơ |
+|---|---|---|---|
+| Mattermost Team Edition | Thông báo cho nhóm hỗ trợ | http://localhost:18065 | `demo-light`, `full` |
+| Wiki.js | Tri thức tự phục vụ | http://localhost:18030 | `demo-light`, `full` |
+| Metabase OSS | Dashboard cho Manager | http://localhost:18031 | `full` |
+| Qdrant + assistant | Chỉ mục véc-tơ và trợ lý AI | chỉ trong mạng nội bộ | `full` |
+
+### 3.3 Công nghệ sử dụng
+
+| Mảng | Công nghệ |
+|---|---|
+| Giao diện web | React 18, TypeScript, Vite, Tailwind CSS 4, keycloak-js |
+| API | NestJS 11 (TypeScript), node-postgres, jose, PDFKit |
+| Dữ liệu | PostgreSQL 17 có RLS, PostgREST, SeaweedFS (S3) |
+| Bảo mật | Keycloak (OIDC, PKCE, OTP), Apache APISIX (JWT, giới hạn tần suất), ClamAV |
+| Tự động hóa | Transactional outbox, workflow n8n, Mattermost |
+| AI | API mô hình tương thích OpenAI (mặc định Google Gemini), Qdrant |
+| Vận hành | Docker Compose, runner Node.js (`scripts/dxdesk.mjs`), GNU Make, GitHub Actions, REUSE |
+
+Mọi thành phần đều là nguồn mở, trừ n8n (fair-code, không thuộc danh sách OSI) và Google Gemini API mặc định.
+Xem [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) và [báo cáo rà soát giấy phép](docs/ra-soat-giay-phep.md).
+
+## 4. Yêu cầu
+
+- Docker Engine kèm Docker Compose v2 (cấu hình đã kiểm với Compose 2.40.3).
+- Node.js 22.12 trở lên cho runner đa nền tảng. GNU Make là giao diện lệnh tùy chọn dùng chung runner.
+- Git.
+- Máy demo 16 GB RAM. Số đo hiện có: mỗi hồ sơ dùng khoảng 3 GiB RAM container (mô hình AI chạy qua API bên thứ
+  ba, không tốn RAM máy). Số đo theo dịch vụ: [docs/tai-nguyen.md](docs/tai-nguyen.md).
+- Với hồ sơ `full`: khóa `AI_API_KEY` của một nhà cung cấp mô hình tương thích OpenAI
+  ([ADR 0011](docs/adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md)).
+
+## 5. Cài đặt và chạy
+
+### 5.1 Linux, macOS hoặc WSL2
+
+```bash
+git clone https://github.com/TLU-OpenCoreSQN/dx-desk.git
+cd dx-desk
+cp .env.example .env     # cấu hình local; runner chưa hỗ trợ triển khai public
+make up                  # dựng stack, chờ mọi dịch vụ healthy
+make ps                  # xem trạng thái
+```
+
+Lần đầu ClamAV cần vài phút để tải cơ sở dữ liệu mẫu virus.
+
+### 5.2 Windows PowerShell
+
+Cách khuyến nghị, hoàn toàn nguồn mở, là cài Docker Engine trong một bản Linux trên WSL2 rồi chạy các lệnh ở
+mục 5.1 trong đó. Docker Desktop chạy Linux containers cũng dùng được, nhưng là phần mềm nguồn đóng và không bắt
+buộc. Khi đã gọi được Docker từ PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+node scripts/dxdesk.mjs up
+node scripts/dxdesk.mjs verify
+```
+
+### 5.3 Hồ sơ dịch vụ và cấu hình
+
+- `COMPOSE_PROFILES` chọn dịch vụ: stack mặc định (chỉ Tầng 1), `demo-light` (thêm tự động hóa, Mattermost,
+  Wiki.js) hoặc `full` (thêm Metabase, Qdrant và trợ lý AI). `.env.example` dùng `full`.
+- `DXDESK_DEPLOYMENT=local` (mặc định) chỉ cho URL trình duyệt dùng host loopback. `up` kiểm secret và URL trước mọi
+  thao tác ghi bootstrap hoặc gọi Docker; biến shell được ưu tiên hơn `.env` như Compose.
+- `public` chặn secret mẫu, thiếu secret tĩnh và URL ngoài máy dùng HTTP. **Qua kiểm tra không có nghĩa đã sẵn sàng
+  cho Internet**: runner vẫn từ chối mọi `up` public vì bootstrap `localDemo` chưa an toàn cho Internet. Xem
+  [vận hành](docs/van-hanh.md#2-secret-preflight-90).
+- Đổi `.env` không tự xoay mật khẩu đã lưu trong volume hiện có.
+
+### 5.4 Lệnh thường dùng
+
+| Lệnh | Tác dụng |
+|---|---|
+| `make down` | Dừng stack, giữ dữ liệu |
+| `make reset` | Xóa toàn bộ dữ liệu và dựng lại từ đầu |
+| `make logs SERVICE=keycloak` | Xem log của một dịch vụ |
+| `make backup` / `make restore BACKUP=<thư-mục>` | Sao lưu và khôi phục mọi CSDL và tệp ([chi tiết](docs/cai-dat.md#11-backup-and-restore-w7-01)) |
+| `node scripts/dxdesk.mjs config validate` | Kiểm tra cấu hình doanh nghiệp |
+| `node scripts/dxdesk.mjs import-nhan-vien <csv>` | Nhập nhân viên từ CSV vào Keycloak (mặc định chạy thử; thêm `--thuc-hien` để ghi) |
+
+## 6. Sử dụng DX-Desk
+
+### 6.1 Địa chỉ truy cập
+
+| Địa chỉ | Nội dung |
+|---|---|
+| http://localhost:9080 | Web DX-Desk: tạo và theo dõi phiếu IT, bảng việc (`/work-queue`), phê duyệt (`/approvals`), trợ lý AI (`/tro-ly`), báo cáo (`/bao-cao`), dữ liệu mở (`/du-lieu`) |
+| http://localhost:9080/thiet-bi/ | Ứng dụng 2 "Xin cấp thiết bị": dùng chung đăng nhập, gọi thẳng PostgREST bằng token người dùng |
+| http://localhost:18030 | Tri thức Wiki.js |
+| http://localhost:18065 | Kênh hỗ trợ Mattermost |
+
+Mọi request web đi qua APISIX. Employee chỉ xem dữ liệu của mình, Agent và Manager xem dữ liệu hỗ trợ, chỉ Manager
+được đặt mức ưu tiên `critical`.
+
+### 6.2 Tài khoản mẫu
+
+Chỉ dùng cho phát triển: `employee.a`, `employee.b`, `agent.1`, `agent.2`, `manager.1`, cùng mật khẩu `DxDesk@2026`.
+Tài khoản quản trị Keycloak nằm trong `.env`. Tài khoản Mattermost dùng mật khẩu riêng được sinh trong `.env`
+(`MATTERMOST_DEMO_PASSWORD`).
+
+### 6.3 Kiểm tra nhanh
+
+```bash
+# Cổng API còn sống
+curl http://localhost:9080/healthz
+
+# Workflow n8n mẫu (nạp tự động khi make up)
+curl http://localhost:9080/webhook/dxdesk-hello
+
+# Lấy token của người dùng mẫu rồi gọi PostgREST qua APISIX
+TOKEN=$(curl -s -X POST http://localhost:8080/realms/dxdesk/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=dxdesk-web \
+  -d username=employee.a -d password='DxDesk@2026' | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+curl -H "Authorization: Bearer $TOKEN" http://localhost:9080/rest/
+```
+
+## 7. Kiểm thử
+
+### 7.1 Kiểm thử đơn vị và tích hợp
+
+```sh
+npm ci --prefix apps/api
+npm test --prefix apps/api
+npm ci --prefix apps/web
+npm run build --prefix apps/web
+npm test --prefix apps/web
+npm ci --prefix tools/testing
+npm run integration --prefix tools/testing
+```
+
+Kiểm thử tích hợp dùng PostgreSQL portable và binary PostgREST thật, không cần Docker. Nghiệm thu đầy đủ Keycloak,
+APISIX, n8n cần Docker: `node scripts/stack-test.mjs --restart-n8n`. Kiểm secret độc lập, không cần Docker:
+`node --test tests/check-secrets.test.mjs`. Rà tương phản và bố cục bằng dữ liệu giả:
+`npm run ui-audit --prefix tools/testing` (quy tắc giao diện ở [DESIGN.md](DESIGN.md)). RAM theo dịch vụ:
+`node scripts/benchmark-stack.mjs`, kết quả ở [docs/tai-nguyen.md](docs/tai-nguyen.md).
+
+### 7.2 Tự động hóa và hàng đợi
+
+`node scripts/dxdesk.mjs up` sinh secret local, cấu hình client automation, roster Keycloak và kênh Mattermost riêng.
+Agent dùng `/work-queue`, Manager dùng `/approvals`.
+
+```sh
+node tools/testing/week4-stack.mjs
+node tools/testing/week4-browser.mjs
+node scripts/replay-outbox.mjs status
+node scripts/replay-outbox.mjs <event-uuid>
+node scripts/seed-synthetic.mjs --help
+node scripts/benchmark-stack.mjs --profile=demo-light --project=dx-desk --duration=30 --interval=1000
+```
+
+Bài nghiệm thu stack dừng rồi khởi động lại n8n và tạm đổi policy để tạo một phiếu SLA 1 phút, sau đó khôi phục
+policy. Không chạy đồng thời hai bài trên cùng một stack. Script seed mặc định chạy thử; muốn ghi cần CSDL demo/test
+và identity map thật.
+
+## 8. Cấu trúc kho mã
+
+| Thư mục | Nội dung |
+|---|---|
+| `infra/compose` | `docker-compose.yml` của toàn bộ stack |
+| `infra/keycloak`, `infra/apisix`, `infra/n8n`, `infra/postgres` | Realm, route, bộ nạp workflow và khởi tạo CSDL |
+| `config/doanh-nghiep` | Cấu hình doanh nghiệp, projection module và workflow n8n |
+| `db/migrations`, `db/policies` | Lược đồ CSDL và chính sách RLS (chạy theo thứ tự, có checksum) |
+| `apps/web`, `apps/api` | Ứng dụng 1 DX-Desk: web React và API NestJS |
+| `apps/device-request` | Ứng dụng 2 "Xin cấp thiết bị" (React, không có backend riêng) tại `/thiet-bi/` |
+| `apps/assistant` | Trợ lý AI tìm kiếm Wiki/Qdrant, trong hồ sơ `full` |
+| `tools/testing` | Harness PostgreSQL portable + PostgREST, kiểm tra trình duyệt và cấu hình |
+| `scripts/` | Runner (`dxdesk.mjs`), bootstrap, sao lưu, seed và nhập dữ liệu |
+| `docs/` | Tài liệu và các quyết định kiến trúc (`docs/adr/`) |
+
+## 9. Tài liệu
+
+Tài liệu chi tiết trong `docs/` viết bằng tiếng Anh; kế hoạch, báo cáo tuần và kịch bản demo cũ giữ tiếng Việt
+trong [`docs/archive/`](docs/archive/README.md).
+
+| Tài liệu | Nội dung |
+|---|---|
+| [docs/README.md](docs/README.md) | Mục lục toàn bộ tài liệu |
+| [docs/kien-truc.md](docs/kien-truc.md) | Kiến trúc, ánh xạ H-P-D-I, Zero Trust, luồng phiếu, AI |
+| [docs/cai-dat.md](docs/cai-dat.md) | Cài đặt, kiểm thử, xử lý sự cố |
+| [docs/van-hanh.md](docs/van-hanh.md) | Vận hành: khởi động/dừng, cấu hình, log, sao lưu/khôi phục |
+| [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md) | Hướng dẫn sử dụng theo vai trò |
+| [docs/api/contract.md](docs/api/contract.md), [docs/api/openapi.yaml](docs/api/openapi.yaml) | Hợp đồng API và OpenAPI |
+| [docs/adr/README.md](docs/adr/README.md) | Các quyết định kiến trúc (ADR) |
+| [CHANGELOG.md](CHANGELOG.md) | Lịch sử phát hành |
+
+## 10. Giấy phép và bản quyền
+
+DX-Desk là phần mềm tự do nguồn mở, phát hành theo [Apache License 2.0](LICENSE). Bản quyền © 2026 TLU-OpenCoreSQN.
+Mỗi tệp mã nguồn ghi bản quyền và giấy phép ở phần đầu tệp theo chuẩn [REUSE](https://reuse.software/); một số phông
+chữ, bài tri thức và dữ liệu giả lập dùng OFL-1.1, CC-BY-4.0 hoặc CC0-1.0 như liệt kê trong
+[NOTICE](NOTICE) và [REUSE.toml](REUSE.toml). Thành phần bên thứ ba giữ giấy phép riêng: xem
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## 11. Đóng góp
+
+Xem [CONTRIBUTING.md](CONTRIBUTING.md). Báo lỗi hoặc đề xuất qua
+[GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).

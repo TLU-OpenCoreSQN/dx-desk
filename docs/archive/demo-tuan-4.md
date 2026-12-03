@@ -9,7 +9,7 @@ Dùng cho demo nội bộ 07/11/2026 và làm khung cho demo giám khảo. Kiể
 - [ ] Sao chép `.env.example` thành `.env`, giữ `COMPOSE_PROFILES=demo-light`, `AUTOMATION_ENABLED=true`.
 - [ ] Chạy `node scripts/dxdesk.mjs up`; mọi dịch vụ healthy.
 - [ ] Mở sẵn ba phiên trình duyệt riêng (Employee, Agent, Manager) và một tab Mattermost `http://localhost:18065`.
-- [ ] Ghi commit, máy, RAM và hệ điều hành vào biên bản. Số đo RAM tham khảo: [tai-nguyen.md](tai-nguyen.md).
+- [ ] Ghi commit, máy, RAM và hệ điều hành vào biên bản. Số đo RAM tham khảo: [tai-nguyen.md](../tai-nguyen.md).
 
 ## Cảnh 1 — Đăng nhập một cửa (SSO)
 
@@ -19,7 +19,7 @@ Dùng cho demo nội bộ 07/11/2026 và làm khung cho demo giám khảo. Kiể
    bấm **Đăng nhập** một lần, Keycloak không hỏi lại mật khẩu và quay về đúng bài. Quay lại DX-Desk,
    bấm **Đã tự xử lý được**: hệ thống ghi một lượt tự phục vụ, không tạo phiếu.
 3. **Không** đăng nhập Mattermost bằng Keycloak. Mattermost Team Edition không có SSO
-   trong bản nguồn mở (QĐ-2, [ADR 0008](adr/0008-sso-keycloak-cho-ung-dung-co-san.md));
+   trong bản nguồn mở (QĐ-2, [ADR 0008](../adr/0008-sso-keycloak-cho-ung-dung-co-san.md));
    Mattermost chỉ là kênh bot thông báo, xuất hiện ở cảnh 3 với tài khoản nội bộ.
 
 Câu nói gợi ý: "SSO áp dụng cho ứng dụng do đội phát triển và ứng dụng có SSO trong bản

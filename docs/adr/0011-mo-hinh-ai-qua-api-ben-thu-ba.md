@@ -1,76 +1,77 @@
-# 0011. Mô hình AI qua API bên thứ ba thay cho Ollama cục bộ
+# 0011. AI model through a third-party API instead of local Ollama
 
-- Trạng thái: **Đã chốt** 23/11/2026 (quyết định của nhóm)
-- Ngày: 23/11/2026
-- Người ghi: TV1 (Nguyên, nền tảng)
-- Mã kế hoạch: QĐ-5, TN-05 vòng 2; thay phần mô hình của [ADR 0005](0005-tn05-tai-nguyen.md)
+- Status: **Decided** 23/11/2026 (team decision)
+- Date: 23/11/2026
+- Recorded by: TV1 (Nguyên, platform)
+- Plan code: QĐ-5, TN-05 round 2; replaces the model part of [ADR 0005](0005-tn05-tai-nguyen.md)
 
-## Bối cảnh
+## Context
 
-Hồ sơ `full` chạy Ollama trong Compose cho ba việc: chat có gọi công cụ của trợ lý IT
-(`qwen3:4b`), gợi ý phân loại phiếu ở API và nhúng bài Wiki vào Qdrant (`bge-m3:567m`).
-Mô hình phải tải tay; khi chưa tải, trợ lý chỉ báo "Trợ lý chưa xử lý được yêu cầu" và
-`wiki-index` lỗi HTTP 404 liên tục. Mô hình 1,5–4B còn cần thêm 2–4 GiB RAM và nhiều CPU
-([ADR 0010](0010-noi-chay-ban-internet.md)), vượt khả năng của máy demo và VPS.
+The `full` profile ran Ollama inside Compose for three jobs: tool-calling chat for the IT assistant
+(`qwen3:4b`), ticket triage suggestions in the API, and embedding Wiki pages into Qdrant (`bge-m3:567m`).
+Models had to be pulled by hand; until they were, the assistant only replied "Trợ lý chưa xử lý được yêu cầu"
+(the assistant could not handle the request) and `wiki-index` kept failing with HTTP 404. A 1.5–4B model also needs
+an extra 2–4 GiB of RAM and a lot of CPU ([ADR 0010](0010-noi-chay-ban-internet.md)), beyond the demo machine and
+the VPS.
 
-## Quyết định
+## Decision
 
-- Bỏ dịch vụ `ollama`, volume `ollama-data` và `scripts/benchmark.mjs` (chỉ đo Ollama).
-- Mọi lời gọi mô hình đi qua **API chuẩn OpenAI-compatible** (`chat/completions`, `embeddings`):
-  - trợ lý: `apps/assistant/llm.mjs` (chat stream SSE có công cụ, embedding);
-  - gợi ý phân loại phiếu: `apps/api/src/ticket-ai-suggestion.ts` (`response_format: json_object`,
-    định dạng ghi trong prompt; `json_schema` của Gemini không ổn định khi thử 23/11/2026).
-- Nhà cung cấp trước mắt là **Google Gemini** qua endpoint tương thích OpenAI
-  `https://generativelanguage.googleapis.com/v1beta/openai/`; model mặc định `gemini-flash-latest`
-  (chat) và `gemini-embedding-001` (nhúng).
-- Cấu hình trong `.env`: `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`,
-  `ASSISTANT_EMBED_MODEL`. Đổi nhà cung cấp không cần sửa mã. Từ 30/11/2026, hỗ trợ
-  `ASSISTANT_EMBED_API_BASE_URL` và `ASSISTANT_EMBED_API_KEY` để embeddings dùng nhà cung cấp riêng.
-  Để trống hai biến mới thì giữ hành vi dùng chung endpoint/khóa chat; nếu endpoint khác thì
-  bắt buộc khóa embeddings riêng, không chuyển tiếp khóa chat.
-- Qdrant và `wiki-index` giữ nguyên. Tên collection băm theo endpoint và model nhúng, nên đổi
-  nhà cung cấp embeddings hoặc model sẽ tự lập chỉ mục lại. Đổi chat hoặc xoay khóa không đổi
-  collection nếu embeddings giữ nguyên. Khi nâng cấp từ cách băm cũ chỉ theo model, `wiki-index`
-  tự tạo lại chỉ mục; collection cũ được giữ để có thể quay lại phiên bản trước.
+- Remove the `ollama` service, the `ollama-data` volume and `scripts/benchmark.mjs` (which only measured Ollama).
+- Every model call goes through a **standard OpenAI-compatible API** (`chat/completions`, `embeddings`):
+  - assistant: `apps/assistant/llm.mjs` (SSE chat streaming with tools, embeddings);
+  - ticket triage suggestions: `apps/api/src/ticket-ai-suggestion.ts` (`response_format: json_object`,
+    with the format described in the prompt; Gemini's `json_schema` was unstable when tested on 23/11/2026).
+- The provider for now is **Google Gemini** through its OpenAI-compatible endpoint
+  `https://generativelanguage.googleapis.com/v1beta/openai/`; default models `gemini-flash-latest`
+  (chat) and `gemini-embedding-001` (embeddings).
+- Configuration in `.env`: `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`,
+  `ASSISTANT_EMBED_MODEL`. Switching providers needs no code change. Since 30/11/2026,
+  `ASSISTANT_EMBED_API_BASE_URL` and `ASSISTANT_EMBED_API_KEY` let embeddings use a separate provider.
+  Leaving the two new variables empty keeps sharing the chat endpoint/key; if the endpoint differs, a separate
+  embeddings key is required and the chat key is never forwarded.
+- Qdrant and `wiki-index` are unchanged. The collection name is hashed from the embeddings endpoint and model, so
+  changing the embeddings provider or model re-indexes automatically. Changing chat or rotating keys does not change
+  the collection if embeddings stay the same. When upgrading from the old model-only hashing, `wiki-index`
+  rebuilds the index itself; the old collection is kept so the previous version can be restored.
 
-## Phương án đã xem xét
+## Options considered
 
-| Phương án | Ưu điểm | Nhược điểm | Kết luận |
+| Option | Pros | Cons | Conclusion |
 |---|---|---|---|
-| Giữ Ollama cục bộ | Dữ liệu không rời hạ tầng | Tải model tay, +2–4 GiB RAM, chậm trên CPU | Bỏ |
-| API Gemini gốc | Đủ chat và nhúng | Khóa chặt một nhà cung cấp | Không chọn |
-| API OpenAI-compatible, mặc định Gemini | Đổi nhà cung cấp bằng `.env`, đủ chat + công cụ + nhúng | Phụ thuộc mạng và hạn mức của nhà cung cấp | **Chọn** |
-| Bỏ tìm kiếm vector, tìm Wiki theo từ khóa | Không gửi nội dung Wiki ra ngoài | Kém chính xác với câu hỏi tự nhiên | Không chọn |
+| Keep local Ollama | Data never leaves the infrastructure | Manual model pulls, +2–4 GiB RAM, slow on CPU | Dropped |
+| Native Gemini API | Covers chat and embeddings | Locked to one provider | Not chosen |
+| OpenAI-compatible API, Gemini by default | Switch providers through `.env`; covers chat + tools + embeddings | Depends on the network and the provider's quota | **Chosen** |
+| Drop vector search and search the Wiki by keyword | Wiki content is not sent outside | Less accurate for natural questions | Not chosen |
 
-## Hệ quả
+## Consequences
 
-- **Gateway chat và định hướng theo chủ đề (30/11/2026).** Trước khi đổi provider, lấy `/models`
-  rồi thử chat stream, tool calls và JSON phân loại: một ID được liệt kê vẫn có thể bị vô hiệu
-  hóa. Không suy giá/khả năng fine-tune từ tên model hay việc có API key. Nếu gateway hỗ trợ
-  OpenAI-compatible trực tiếp thì không cần thêm 9router; router chỉ cần khi phải đổi giao thức
-  hoặc quản lý nhiều provider. Few-shot trong `config/doanh-nghiep/assistant.json`, đánh giá
-  độc lập trong `assistant-evaluation.json` và RAG Wiki là lớp định hướng lúc suy luận, không
-  thay đổi trọng số model. Fine-tune thực sự cần model/provider cho phép, dữ liệu đã duyệt,
-  tập đánh giá tách riêng và ngân sách được chốt. Dịch vụ/model bên ngoài không được gọi là
-  model nguồn mở chỉ vì adapter/router có license mở.
+- **Chat gateways and topic steering (30/11/2026).** Before switching providers, fetch `/models`
+  and then try chat streaming, tool calls and classification JSON: a listed ID may still be disabled.
+  Never infer price/fine-tuning ability from a model name or from having an API key. If the gateway supports
+  OpenAI-compatible calls directly, 9router is not needed; a router is only needed for protocol translation or
+  managing several providers. The few-shot examples in `config/doanh-nghiep/assistant.json`, the independent
+  evaluation in `assistant-evaluation.json` and Wiki RAG are inference-time steering layers that do not change model
+  weights. Real fine-tuning needs a model/provider that allows it, reviewed data, a separate evaluation set and an
+  agreed budget. External services/models must not be called open source models just because an adapter/router has
+  an open license.
 
-- **Dữ liệu ra ngoài.** Câu hỏi trợ lý, đoạn bài Wiki liên quan, kết quả công cụ (thống kê,
-  phiếu tương tự) và tiêu đề/mô tả phiếu khi gợi ý phân loại được gửi tới nhà cung cấp.
-  Chỉ dùng dữ liệu tổng hợp/synthetic khi demo; xem lại điều khoản dữ liệu của gói API trước
-  khi dùng dữ liệu thật.
-- **Bổ sung 29/11/2026 — hội thoại và giọng nói.** Lịch sử các lượt gần đây và bản tóm tắt hội thoại được đưa vào ngữ cảnh gửi tới nhà cung cấp mô hình; yêu cầu tạo bản tóm tắt cũng gửi nội dung hội thoại ra ngoài. Nhập giọng nói dùng SpeechRecognition của trình duyệt, có thể chuyển âm thanh tới dịch vụ trực tuyến do trình duyệt cung cấp; không đồng nghĩa xử lý âm thanh hoàn toàn cục bộ. Đọc câu trả lời dùng speechSynthesis, việc xử lý cục bộ hay trực tuyến tùy giọng và trình duyệt. Không đọc/nói dữ liệu nhạy cảm khi chưa được tổ chức cho phép; kiểm điều khoản của cả nhà cung cấp mô hình lẫn dịch vụ giọng nói trước khi dùng dữ liệu thật.
-- **Bí mật.** `AI_API_KEY` chỉ đặt trong `.env` (đã ignore). Lỗi từ nhà cung cấp chỉ ghi mã HTTP,
-  không ghi nội dung phản hồi.
-- **Thiếu khóa hoặc hết hạn mức**: trợ lý và gợi ý AI báo lỗi chung; phần còn lại của DX-Desk
-  chạy bình thường. Log `assistant`/`wiki-index` ghi nguyên nhân.
-- **RAM** hồ sơ `full` giảm phần Ollama; không còn bước tải mô hình.
-- **Hạn mức Gemini Free Tier** (đo 23/11/2026): mỗi model chat chỉ **20 request/ngày/dự án**
-  (`gemini-flash-latest` đang trỏ tới `gemini-3.8-flash`); một câu hỏi có gọi công cụ tốn 2–3 request.
-  Model mới thường báo 503 "high demand" vào giờ cao điểm; `gemini-2.5-flash` không còn mở cho dự án
-  mới (404). Client tự thử lại 2 lần với 429/503. Trước buổi demo cần bật thanh toán cho dự án
-  Google AI Studio hoặc chọn model có hạn mức phù hợp.
-- **Gemini 3 bắt buộc thought signature**: tool call trả về có `extra_content.google.thought_signature`
-  và phải gửi lại nguyên vẹn ở lượt sau, nếu không API trả 400; `llm.mjs`/`chat.mjs` giữ trường này.
-- **Công cụ đánh giá W6** (`tools/testing/week6-evaluate.mjs`) đã chuyển sang API tương thích OpenAI
-  (`/models`, `/chat/completions`). Nhà cung cấp không công bố digest trọng số nên báo cáo chỉ ghi tên
-  model và không loại trừ được việc model đổi ngầm. Chưa chạy lại đánh giá với API thật.
+- **Data leaving the system.** Assistant questions, relevant Wiki excerpts, tool results (statistics, similar
+  tickets) and ticket titles/descriptions for triage suggestions are sent to the provider.
+  Use only synthetic data in demos; review the API plan's data terms before using real data.
+- **Addendum 29/11/2026 — conversations and voice.** Recent turns and the conversation summary are included in the context sent to the model provider; summary requests also send conversation content outside. Voice input uses the browser's SpeechRecognition, which may send audio to an online service provided by the browser; it does not mean fully local audio processing. Reading answers aloud uses speechSynthesis, which may be local or online depending on the voice and browser. Do not read/speak sensitive data without the organisation's permission; check the terms of both the model provider and the speech service before using real data.
+- **Secrets.** `AI_API_KEY` lives only in `.env` (ignored). Provider errors log only the HTTP code, never the
+  response body.
+- **Missing key or exhausted quota**: the assistant and AI suggestions report a generic error; the rest of DX-Desk
+  works normally. The `assistant`/`wiki-index` logs record the cause.
+- **RAM** of the `full` profile drops by the Ollama share; there is no more model download step.
+- **Gemini Free Tier quota** (measured 23/11/2026): each chat model allows only **20 requests/day/project**
+  (`gemini-flash-latest` currently points to `gemini-3.8-flash`); one question with tool calls costs 2–3 requests.
+  New models often return 503 "high demand" at peak hours; `gemini-2.5-flash` is no longer open to new projects
+  (404). The client retries twice on 429/503. Before the demo, enable billing for the Google AI Studio project or
+  choose a model with a suitable quota.
+- **Gemini 3 requires a thought signature**: returned tool calls carry `extra_content.google.thought_signature`,
+  which must be sent back unchanged in the next turn, otherwise the API returns 400; `llm.mjs`/`chat.mjs` keep this
+  field.
+- **The W6 evaluation tool** (`tools/testing/week6-evaluate.mjs`) has moved to the OpenAI-compatible API
+  (`/models`, `/chat/completions`). The provider publishes no weight digest, so reports record only the model name
+  and cannot rule out silent model changes. The evaluation has not been rerun against the real API.

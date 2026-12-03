@@ -51,7 +51,7 @@ Vì vậy **chưa issue nào trong 8 issue còn mở đủ điều kiện đóng
 | #90 | Phần lớn đã làm, **chưa nghiệm thu trên hạ tầng thật** | Chặn secret mẫu; header gateway; `/rest` bỏ `details`/`hint`; tạo realm công khai; mẫu proxy HTTPS; kiểm cổng và ảnh tự động | Chạy APISIX và Keycloak thật; quét cổng từ máy ngoài; chuyển CSP sang chặn; `up` vẫn từ chối `public`; nhóm chốt token và rủi ro `/rest` |
 | #83 | Làm ở local, **làm riêng với nhánh của Enrique** | Token, bỏ trang trí, `DESIGN.md`, công cụ rà, sửa lỗi tương phản và cuộn ngang | Duyệt thiết kế; kiểm bàn phím; chụp lại ảnh hướng dẫn; browser trên stack; giải quyết xung đột (xem 0.3) |
 | #92 | **Chưa chạy** | Thêm bài `e2e` vào `regression.mjs` | Toàn bộ hồi quy trên SHA phát hành và cài máy sạch |
-| #93 | **Chưa phát hành** | [Bản nháp](phat-hanh-v1.0.0.md) | Version, CHANGELOG, tag, Release, milestone, theo quyết định của đội |
+| #93 | **Chưa phát hành** | [Bản nháp](../phat-hanh-v1.0.0.md) | Version, CHANGELOG, tag, Release, milestone, theo quyết định của đội |
 
 Ngoài 8 issue trên:
 
@@ -793,7 +793,7 @@ Lịch sử nhánh có commit khóa giao diện sáng và commit khôi phục ch
 
 #### Tiêu chí xong (đối chiếu issue)
 
-- [ ] Có tài liệu hướng thiết kế (token, kiểu chữ, quy tắc màu và bo góc) được nhóm duyệt. *Đã viết [DESIGN.md](../DESIGN.md), chờ duyệt.*
+- [ ] Có tài liệu hướng thiết kế (token, kiểu chữ, quy tắc màu và bo góc) được nhóm duyệt. *Đã viết [DESIGN.md](../../DESIGN.md), chờ duyệt.*
 - [x] Không còn gradient, kính mờ hay icon trang trí không mang thông tin; bo góc và đổ bóng theo token. *`npm run check` chặn tái phát.*
 - [x] Màu đi qua token trong theme Tailwind, không còn `[var(--color-...)]` trong component.
 - [ ] Đạt WCAG 2.1 AA ở cả hai chế độ; giữ nguyên điều hướng bằng bàn phím. *Mới đo tự động tương phản chữ (dữ liệu giả, 10 preset trên 4 trang). Chưa kiểm viền, icon, hover, focus, bàn phím, trình đọc màn hình.*
@@ -898,7 +898,7 @@ Mỗi dòng ghi một trong ba kết quả vào PR hoặc tài liệu: **đạt 
 | 7 | Mọi ảnh Docker ghim phiên bản, không `latest` | Kết quả tìm kiếm, CI | **Đạt** ở local (`npm run check`) |
 | 8 | `npm audit` mức high sạch cho `api`, `web`, `device-request`, `assistant` | Log trên SHA phát hành; ghi rõ `assistant` không có `package.json` | **Đạt trên `5856c53`** (thêm `tools/testing`); `assistant` không có `package.json`. Chạy lại trên SHA phát hành |
 | 9 | Lỗi trả client không lộ thông báo PostgreSQL hay SQL | Test gồm cả mã 45006–45009 | `/api` **đạt** (integration). `/rest` đã bỏ `details`/`hint`; `message` gốc vẫn nêu tên cột, bảng: **đề xuất chấp nhận rủi ro, chờ nhóm** |
-| 10 | ADR 0011 và tài liệu ghi rõ dữ liệu phiếu gửi ra API bên thứ ba | Link tới đoạn tài liệu | **Đã sửa**: [ADR 0011](adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md) |
+| 10 | ADR 0011 và tài liệu ghi rõ dữ liệu phiếu gửi ra API bên thứ ba | Link tới đoạn tài liệu | **Đã sửa**: [ADR 0011](../adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md) |
 
 **Tiêu chí xong:**
 

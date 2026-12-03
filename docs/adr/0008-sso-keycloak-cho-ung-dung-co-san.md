@@ -1,114 +1,114 @@
-# 0008. SSO Keycloak cho Wiki.js, Mattermost Team Edition, Metabase OSS
+# 0008. Keycloak SSO for Wiki.js, Mattermost Team Edition and Metabase OSS
 
-> Cập nhật 30/10/2026: có PoC cô lập `infra/compose/tn04.yml` và
-> `tools/testing/tn04-runtime.mjs`: Wiki.js 2.5.315 bootstrap và module Keycloak trong
-> image; Mattermost Team Edition 12.0.1 login/webhook; Metabase OSS 0.64.3 login nội bộ.
-> Xem artifact 3 job TN-04 để biết runtime đạt trên SHA nào. Không gọi đây là full
-> Wiki.js SSO hoặc dashboard có quyền dữ liệu; tích hợp sản phẩm vẫn thuộc tuần 4.
-> Superset dùng Flask-AppBuilder `AUTH_OAUTH` với provider Keycloak (đính chính
-> `AUTH_OIDC` trong nhật ký dưới đây). Các nhận định 27/10 được giữ làm lịch sử.
+> Update 30/10/2026: there is an isolated PoC `infra/compose/tn04.yml` and
+> `tools/testing/tn04-runtime.mjs`: Wiki.js 2.5.315 bootstrap and the Keycloak module in the image; Mattermost
+> Team Edition 12.0.1 login/webhook; Metabase OSS 0.64.3 internal login.
+> See the artifacts of the 3 TN-04 jobs for the SHA on which the runtime passed. Do not call this full
+> Wiki.js SSO or a dashboard with data permissions; product integration still belongs to week 4.
+> Superset uses Flask-AppBuilder `AUTH_OAUTH` with a Keycloak provider (correcting
+> `AUTH_OIDC` in the log below). The 27/10 findings are kept as history.
 
-- Trạng thái: QĐ-2 chốt theo tài liệu chính thức; Mattermost Team Edition 12.0.1 đã chạy thật trong CI và trên máy dev (xem "Cập nhật tuần 4" bên dưới). Ngày 27/10 chưa thử runtime — giữ phần đó làm lịch sử.
-- Ngày: 27/10/2026
-- Người ghi: TV1 (Nền tảng và DevOps)
-- Mã kế hoạch: W3-08, TN-04, QĐ-2
+- Status: QĐ-2 decided from official documentation; Mattermost Team Edition 12.0.1 has run for real in CI and on the dev machine (see "Week 4 update" below). On 27/10 there was no runtime trial — that part is kept as history.
+- Date: 27/10/2026
+- Recorded by: TV1 (Platform and DevOps)
+- Plan code: W3-08, TN-04, QĐ-2
 
-## Cập nhật tuần 5 (04/11/2026) — Wiki.js SSO trên stack sản phẩm (W5-08)
+## Week 5 update (04/11/2026) — Wiki.js SSO on the product stack (W5-08)
 
-Phần "còn mở" về Wiki.js đã làm xong trên máy dev; QĐ-2 **không đổi**.
+The "still open" Wiki.js part has been completed on the dev machine; QĐ-2 is **unchanged**.
 
-- Wiki.js 2.5.315 + PostgreSQL riêng vào hồ sơ `full`/`demo-light`; client `wikijs` có trong cả hai
-  realm và được `scripts/setup-wiki.mjs` cập nhật qua admin API (secret từ `.env`).
-- Dùng chiến lược **Generic OIDC** của Wiki.js thay vì module "Keycloak": chỉ OIDC có `mapGroups`,
-  nên claim `dxdesk_roles` (mapper realm role) gán nhóm `Employee`/`Agent`/`Manager` mỗi lần đăng nhập.
-  Trình duyệt dùng URL công khai của Keycloak, còn token/userinfo gọi `http://keycloak:8080` trong
-  mạng compose; issuer cố định nhờ `KC_HOSTNAME`.
-- Token của `wikijs` không có audience `dxdesk-api` nên API/PostgREST không chấp nhận
-  (`tools/testing/check-config.mjs` kiểm).
-- Kiểm chứng runtime: `node tools/testing/week5-wiki.mjs` — khách bị chặn, đăng nhập bằng
-  Authorization Code thật qua Keycloak, đọc đủ 6 bài, Employee không mở được trình sửa, Agent mở được.
-- Giới hạn đã biết: khách mở thẳng một bài thấy trang 403 của Wiki.js và phải bấm Đăng nhập một
-  lần (Wiki.js 2.5 chỉ tự chuyển tới trang đăng nhập với trang chủ); sau đó quay về đúng bài.
+- Wiki.js 2.5.315 + its own PostgreSQL are in the `full`/`demo-light` profiles; the `wikijs` client exists in both
+  realms and is updated by `scripts/setup-wiki.mjs` through the admin API (secret from `.env`).
+- Wiki.js's **Generic OIDC** strategy is used instead of the "Keycloak" module: only OIDC has `mapGroups`,
+  so the `dxdesk_roles` claim (realm role mapper) assigns the `Employee`/`Agent`/`Manager` groups at every sign-in.
+  The browser uses Keycloak's public URL while token/userinfo calls go to `http://keycloak:8080` inside the
+  compose network; the issuer is fixed through `KC_HOSTNAME`.
+- `wikijs` tokens do not carry the `dxdesk-api` audience, so the API/PostgREST reject them
+  (checked by `tools/testing/check-config.mjs`).
+- Runtime verification: `node tools/testing/week5-wiki.mjs` — guests are blocked, sign-in uses a real
+  Authorization Code flow through Keycloak, all 6 pages are readable, Employees cannot open the editor, Agents can.
+- Known limitation: a guest opening a page directly sees Wiki.js's 403 page and must press Sign in once
+  (Wiki.js 2.5 only redirects to the sign-in page from the home page); afterwards they return to the same page.
 
-## Cập nhật tuần 4 (03/11/2026) — Mattermost đã chạy runtime
+## Week 4 update (03/11/2026) — Mattermost has run at runtime
 
-Các nhận định "chờ Docker/CI" về Mattermost trong ADR này đã được kiểm chứng; quyết định QĐ-2 **không đổi**.
+The "awaiting Docker/CI" statements about Mattermost in this ADR have been verified; decision QĐ-2 is **unchanged**.
 
-- **Runtime trong CI.** Run [41427289265](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/runs/41427289265) trên `main` (SHA `6a4f5a7`, PR #14) xanh toàn bộ, gồm:
-  - [TN-04 runtime (mattermost)](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/runs/41427289265/job/125216859343): PoC cô lập `infra/compose/tn04.yml`, đăng nhập tài khoản nội bộ và webhook.
-  - [nghiệm thu stack và browser OTP tuần 3](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/runs/41427289265/job/125216859310), bước "Outbox, Mattermost, claim race và phục hồi n8n" (`tools/testing/week4-stack.mjs`): kiểm thử *Mattermost receives the routed ticket in its private team channel* trên stack đầy đủ, hồ sơ `demo-light`.
-- **Tích hợp sản phẩm (W4-04, PR #12).** Dịch vụ `mattermost` + `mattermost-db` nằm trong hồ sơ `full` và `demo-light`, cổng `127.0.0.1:18065`. `scripts/setup-automation.mjs` tạo bot và một kênh riêng cho từng team IT, sinh mật khẩu và token vào `.env` (không đưa vào git). Người dùng nghiệp vụ không đăng nhập Mattermost bằng Keycloak; bot dùng personal access token — đúng phương án dự phòng của QĐ-2.
-- **Xác nhận giấy phép với image đang ghim** `mattermost/mattermost-team-edition:12.0.1`:
-  - `LICENSE.txt` tại tag [`v12.0.1`](https://github.com/mattermost/mattermost/blob/v12.0.1/LICENSE.txt): bản biên dịch do Mattermost, Inc. phát hành được cấp phép **MIT** (chi tiết trong `MIT-COMPILED-LICENSE.md` đi kèm bản biên dịch); mã nguồn theo AGPL-3.0 hoặc giấy phép thương mại; Admin Tools và tệp cấu hình theo Apache-2.0. Tên "Mattermost" là nhãn hiệu, cần xin phép nếu dùng ngoài mục đích mô tả.
-  - Kiểm tra trực tiếp image trên máy dev (03/11, digest `sha256:8ca1050cb8a2…cf31b`): thư mục `/mattermost` chứa `MIT-COMPILED-LICENSE.md` (MIT, "Copyright (c) 2016-present Mattermost, Inc.") và không có `ENTERPRISE-EDITION-LICENSE.txt`; API `/api/v4/config/client` của container đang chạy trả `Version=12.0.1`, `BuildEnterpriseReady=false` — đúng là bản Team Edition, không phải binary Enterprise.
-  - DX-Desk chỉ chạy image chính thức như dịch vụ độc lập, giao tiếp qua REST API, không sửa hay đóng gói lại mã Mattermost, nên không phát sinh nghĩa vụ AGPL. Khớp dòng Mattermost trong [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md) ("Team Edition, không thay bằng Enterprise").
-  - SSO (SAML/OIDC) vẫn chỉ có ở gói trả phí hoặc chế độ Entry của binary Enterprise, nên việc treo "nâng quyết định Mattermost nếu Entry cho phép SAML miễn phí" **đóng lại**: đội không chuyển sang binary Enterprise.
-- **Kịch bản demo.** Cảnh 1 trình diễn SSO trên DX-Desk (và Wiki.js khi client `wikijs` đã vào realm); Mattermost chỉ xuất hiện ở cảnh thông báo ticket, không đăng nhập bằng Keycloak. Xem [kịch bản demo tuần 4](../demo-tuan-4.md).
-- Còn mở (không thuộc Mattermost): ~~client `wikijs` trong realm và SSO Wiki.js trên stack sản phẩm~~ (xong tuần 5, xem trên); RAM ba ứng dụng — số đo Mattermost trong hồ sơ `demo-light` ở [tai-nguyen.md](../tai-nguyen.md).
+- **Runtime in CI.** Run [41427289265](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/runs/41427289265) on `main` (SHA `6a4f5a7`, PR #14) was fully green, including:
+  - [TN-04 runtime (mattermost)](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/runs/41427289265/job/125216859343): the isolated PoC `infra/compose/tn04.yml`, internal account sign-in and webhook.
+  - [week 3 stack and browser OTP acceptance](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/runs/41427289265/job/125216859310), step "Outbox, Mattermost, claim race và phục hồi n8n" (`tools/testing/week4-stack.mjs`): the test *Mattermost receives the routed ticket in its private team channel* on the full stack, `demo-light` profile.
+- **Product integration (W4-04, PR #12).** The `mattermost` + `mattermost-db` services are in the `full` and `demo-light` profiles, port `127.0.0.1:18065`. `scripts/setup-automation.mjs` creates a bot and a private channel for each IT team and generates passwords and tokens into `.env` (never into git). Business users do not sign in to Mattermost with Keycloak; the bot uses a personal access token — exactly the QĐ-2 fallback.
+- **License confirmation for the pinned image** `mattermost/mattermost-team-edition:12.0.1`:
+  - `LICENSE.txt` at tag [`v12.0.1`](https://github.com/mattermost/mattermost/blob/v12.0.1/LICENSE.txt): the compiled release published by Mattermost, Inc. is licensed under **MIT** (details in `MIT-COMPILED-LICENSE.md` shipped with the compiled release); the source code is under AGPL-3.0 or a commercial license; Admin Tools and configuration files are under Apache-2.0. The name "Mattermost" is a trademark and needs permission for uses beyond description.
+  - Direct inspection of the image on the dev machine (03/11, digest `sha256:8ca1050cb8a2…cf31b`): the `/mattermost` folder contains `MIT-COMPILED-LICENSE.md` (MIT, "Copyright (c) 2016-present Mattermost, Inc.") and no `ENTERPRISE-EDITION-LICENSE.txt`; the running container's `/api/v4/config/client` API returns `Version=12.0.1`, `BuildEnterpriseReady=false` — it is indeed Team Edition, not the Enterprise binary.
+  - DX-Desk only runs the official image as an independent service, communicating through the REST API, without modifying or repackaging Mattermost code, so no AGPL obligation arises. This matches the Mattermost row in [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md) ("Team Edition, not replaced by Enterprise").
+  - SSO (SAML/OIDC) is still only available in paid plans or the Entry mode of the Enterprise binary, so the pending item "upgrade the Mattermost decision if Entry allows free SAML" is **closed**: the team does not switch to the Enterprise binary.
+- **Demo script.** Scene 1 demonstrates SSO on DX-Desk (and Wiki.js once the `wikijs` client is in the realm); Mattermost appears only in the ticket notification scene, without Keycloak sign-in. See the [week 4 demo script](../archive/demo-tuan-4.md) (Vietnamese).
+- Still open (not about Mattermost): ~~the `wikijs` client in the realm and Wiki.js SSO on the product stack~~ (done in week 5, see above); RAM of the three applications — Mattermost figures for the `demo-light` profile are in [tai-nguyen.md](../tai-nguyen.md).
 
-## Bối cảnh
+## Context
 
-Kế hoạch triển khai (mục 5.2 W3-08, TN-04) đưa ba ứng dụng "có sẵn" vào Tầng 3 của DX-OS: Wiki.js (tài liệu vận hành), Mattermost (thông báo ticket cho Agent/Manager), Metabase (báo cáo SLA). Câu hỏi QĐ-2: từng ứng dụng có thể đăng nhập một cửa qua Keycloak (OIDC) **bản miễn phí** hay không; nếu không thì dùng phương án dự phòng đã ghi trong kế hoạch. Nguyên tắc TN-04: chỉ kết luận theo tài liệu chính thức của nhà phát hành; không được suy từ blog bên thứ ba. Máy phát triển không có Docker nên toàn bộ nội dung dưới đây là kiểm chứng tài liệu, chưa phải kiểm chứng chạy thật — các mục runtime đều ghi "chờ Docker/CI".
+The implementation plan (section 5.2 W3-08, TN-04) brings three "off-the-shelf" applications into DX-OS Tier 3: Wiki.js (operations documentation), Mattermost (ticket notifications for Agents/Managers), Metabase (SLA reports). Question QĐ-2: can each application use single sign-on through Keycloak (OIDC) in its **free edition**; if not, the fallback recorded in the plan is used. TN-04 principle: conclusions are drawn only from the publisher's official documentation, never from third-party blogs. The development machine has no Docker, so everything below is documentary verification, not runtime verification — runtime items are all marked "awaiting Docker/CI".
 
-Bản chất câu hỏi là giấy phép: cả ba ứng dụng đều open-core, tính năng SSO trưởng thành thường nằm ở gói trả phí.
+At heart this is a licensing question: all three applications are open-core, and mature SSO features usually sit in paid plans.
 
-## Kết quả xác minh theo nguồn chính thức
+## Verification results from official sources
 
-### Wiki.js — OIDC miễn phí: ĐẠT
+### Wiki.js — free OIDC: PASS
 
-- Repository chính thức `requarks/wiki` mang nhãn **AGPL-3.0** (GitHub API, 27/10/2026), mã nguồn phát hành dưới dạng tag ổn định mới nhất `v2.5.315`; cây thư mục tag này chứa icon và strategy OIDC ngay trong lõi miễn phí (`client/static/svg/auth-icon-oidc.svg`, `auth-icon-keycloak.svg` — Wiki.js đóng sẵn biểu tượng Keycloak cho trang đăng nhập).
-- Nhánh phát triển 3.0 (`scarlett`) có module xác thực OIDC độc lập, không có phân tách "edition" trong cùng kho: `backend/modules/authentication/oidc/` (kèm `saml`, `ldap`, `local`, `entra`…). Không tìm thấy bất kỳ mô-đun xác thực nào bị tách sang kho trả phí trong tài liệu chính thức.
-- Kết luận: **SSO Keycloak qua OIDC làm được ở bản miễn phí**. Cần thêm client `wikijs` vào realm (tuần 4, TV1) và cấu hình OIDC trỏ `.well-known/openid-configuration` của realm `dxdesk`. Ghi chú: trang tài liệu chiến lược xác thực (docs.requarks.io/auth) dựng bằng JavaScript nên không trích được nguyên văn trong tuần này; bằng chứng lấy từ kho mã chính thức — đủ cho kết luận "có trong bản miễn phí", còn thao tác cấu hình cụ thể chờ lúc chạy container.
+- The official repository `requarks/wiki` is labelled **AGPL-3.0** (GitHub API, 27/10/2026); the source is released with the latest stable tag `v2.5.315`; that tag's tree contains the OIDC icon and strategy in the free core (`client/static/svg/auth-icon-oidc.svg`, `auth-icon-keycloak.svg` — Wiki.js even ships a Keycloak icon for the sign-in page).
+- The 3.0 development branch (`scarlett`) has a standalone OIDC authentication module, with no "edition" split in the same repository: `backend/modules/authentication/oidc/` (alongside `saml`, `ldap`, `local`, `entra`…). No authentication module split into a paid repository was found in the official documentation.
+- Conclusion: **Keycloak SSO through OIDC works in the free edition**. A `wikijs` client must be added to the realm (week 4, TV1) and OIDC configured to point at the `dxdesk` realm's `.well-known/openid-configuration`. Note: the authentication strategy documentation (docs.requarks.io/auth) is rendered with JavaScript, so it could not be quoted verbatim this week; the evidence comes from the official code repository — enough for the conclusion "available in the free edition", while the exact configuration steps await running the container.
 
-### Mattermost Team Edition — SSO không thuộc bản mã nguồn mở: KHÔNG ĐẠT, dùng dự phòng
+### Mattermost Team Edition — SSO is not part of the open source edition: FAIL, use the fallback
 
-- Trang "Editions and Offerings" chính thức mô tả Team Edition là bản nguồn mở cấp phép MIT "where single sign-on (SSO) is not required" (tạm dịch: dành cho trường hợp không yêu cầu SSO) — https://docs.mattermost.com/product-overview/editions-and-offerings.
-- Các trang hướng dẫn SAML và OpenID Connect trên docs.mattermost.com đều ghi dòng "Available on Entry, Professional, Enterprise, and Enterprise Advanced plans"; trang giá chính thức (mattermost.com/pricing, 27/10/2026) liệt kê SSO/OIDC và AD/LDAP ở mức Professional trở lên, còn "Entry" là chế độ miễn phí của binary **Enterprise Edition** (thương mại, "functionally equivalent to the open source Mattermost Team Edition… " theo trang self-hosted-subscriptions) — tức không phải image Team Edition mà kế hoạch đã chọn. Hai nguồn có chỗ mâu thuẫn/nhập nhằng (docs ghi cả "Entry", pricing chỉ từ Professional) — tự thân mâu thuẫn đó là tín hiệu rủi ro giấy phép, đúng loại rủi ro kế hoạch muốn tránh khi cam kết với giám khảo.
-- Kết luận: **không dựa vào SAML/OIDC của Mattermost Team Edition** cho SSO demo. Áp dụng dự phòng đã chốt trong kế hoạch: Mattermost chỉ là **kênh bot thông báo ticket** — bot dùng personal access token / webhook (có trong bản miễn phí), người dùng không đăng nhập bằng Keycloak vào Mattermost trong phạm vi cam kết của đề tài. Nếu sau này cần SSO thật cho chat, chỉ còn đường binary Enterprise ở chế độ Entry (rủi ro giấy phép) hoặc thay bằng ứng dụng chat khác — ghi thành nợ cần theo dõi, không thuộc cam kết M2.
+- The official "Editions and Offerings" page describes Team Edition as the MIT-licensed open source edition for cases where single sign-on is not required — https://docs.mattermost.com/product-overview/editions-and-offerings.
+- The SAML and OpenID Connect guides on docs.mattermost.com all state they are available on the Entry, Professional, Enterprise and Enterprise Advanced plans; the official pricing page (mattermost.com/pricing, 27/10/2026) lists SSO/OIDC and AD/LDAP from Professional upwards, while "Entry" is a free mode of the commercial **Enterprise Edition** binary (described on the self-hosted subscriptions page as functionally equivalent to the open source Team Edition) — i.e. not the Team Edition image the plan chose. The two sources conflict/are ambiguous (the docs mention "Entry", pricing starts at Professional) — that conflict is itself a licensing risk signal, exactly the kind of risk the plan wants to avoid when committing to the judges.
+- Conclusion: **do not rely on Mattermost Team Edition SAML/OIDC** for demo SSO. Apply the fallback agreed in the plan: Mattermost is only a **ticket notification bot channel** — the bot uses a personal access token / webhook (available in the free edition), and users do not sign in to Mattermost with Keycloak within the project's commitments. If real chat SSO is needed later, the only paths are the Enterprise binary in Entry mode (licensing risk) or a different chat application — recorded as tracked debt, not part of the M2 commitment.
 
-### Metabase OSS — OIDC là tính năng trả phí: KHÔNG ĐẠT, dùng dự phòng
+### Metabase OSS — OIDC is a paid feature: FAIL, use the fallback
 
-- Trang chính thức "OIDC-based authentication" (metabase.com/docs/latest/people-and-groups/authenticating-with-oidc): "OIDC authentication is only available on Pro and Enterprise plans."
-- Trang "Authentication" nguồn mở trong kho `metabase/metabase` (docs/people-and-groups/start.md): SSO cho bản Open Source/Starter chỉ gồm **Google Sign-in và LDAP**; JWT, OIDC, SAML nằm ở Pro/Enterprise. Google Sign-in trong bản miễn phí giới hạn theo miền Google Workspace, không phải OIDC tổng quát nên không khớp thẳng vào Keycloak realm `dxdesk` như một IdP bất kỳ.
-- Kết luận: **Metabase OSS không làm được SSO Keycloak chuẩn OIDC miễn phí**. Dự phòng theo kế hoạch: Metabase chạy với tài khoản nội bộ cho demo; dashboard nghiệp vụ expose bằng **linked/embedded question dùng token chia sẻ** (có trong bản mã nguồn mở), đăng nhập Metabase không qua Keycloak. Phương án thay thế nếu tiêu chí giám khảo bắt buộc SSO đủ mọi ứng dụng: **Apache Superset** (mã nguồn mở Apache 2.0, hỗ trợ OIDC qua Flask-AppBuilder `AUTH_OIDC` trong chính tài liệu chính thức superset.apache.org) — chưa đánh giá chi tiết, ghi là lựa chọn dự phòng cấp 2, chờ PoC Docker.
+- The official "OIDC-based authentication" page (metabase.com/docs/latest/people-and-groups/authenticating-with-oidc): "OIDC authentication is only available on Pro and Enterprise plans."
+- The open source "Authentication" page in the `metabase/metabase` repository (docs/people-and-groups/start.md): SSO for Open Source/Starter covers only **Google Sign-in and LDAP**; JWT, OIDC and SAML are in Pro/Enterprise. Google Sign-in in the free edition is limited to Google Workspace domains and is not generic OIDC, so it does not plug straight into the `dxdesk` Keycloak realm as an arbitrary IdP.
+- Conclusion: **Metabase OSS cannot do standard OIDC Keycloak SSO for free**. Fallback per the plan: Metabase runs with internal accounts for the demo; business dashboards are exposed through **linked/embedded questions with shared tokens** (available in the open source edition), and Metabase sign-in does not go through Keycloak. Alternative if the judging criteria require SSO for every application: **Apache Superset** (Apache 2.0 open source, supporting OIDC through Flask-AppBuilder `AUTH_OIDC` in the official superset.apache.org documentation) — not evaluated in detail, recorded as a second-level fallback awaiting a Docker PoC.
 
-## Quyết định (QĐ-2)
+## Decision (QĐ-2)
 
-| Ứng dụng | SSO Keycloak bản miễn phí? | Quyết định cho demo |
+| Application | Keycloak SSO in the free edition? | Decision for the demo |
 |---|---|---|
-| Wiki.js | Có (OIDC trong lõi AGPL) | Nối SSO Keycloak ở tuần 4 (thêm client `wikijs` vào realm) |
-| Mattermost Team Edition | Không chắc chắn, theo tài liệu là không thuộc bản nguồn mở | Chỉ dùng làm kênh bot thông báo ticket (API token miễn phí), không hứa SSO |
-| Metabase OSS | Không (OIDC chỉ có ở Pro/Enterprise) | Tài khoản nội bộ + dashboard nhúng/token chia sẻ; Superset là dự phòng cấp 2 nếu buộc phải SSO |
+| Wiki.js | Yes (OIDC in the AGPL core) | Connect Keycloak SSO in week 4 (add the `wikijs` client to the realm) |
+| Mattermost Team Edition | Uncertain; per the documentation not part of the open source edition | Use only as a ticket notification bot channel (free API token), no SSO promised |
+| Metabase OSS | No (OIDC only in Pro/Enterprise) | Internal accounts + embedded dashboards/shared tokens; Superset as a second-level fallback if SSO is mandatory |
 
-Quyết định chưa đụng tới `infra/compose/docker-compose.yml`: ba ứng dụng sẽ được bổ sung nguyên tử trong tuần 4 kèm cấu hình OIDC/tài khoản, để tránh thay đổi Tầng 1 khi chưa có Docker kiểm chứng.
+The decision does not touch `infra/compose/docker-compose.yml` yet: the three applications will be added atomically in week 4 with their OIDC/account configuration, to avoid changing Tier 1 before Docker verification is available.
 
-## Phương án đã xem xét
+## Options considered
 
-| Phương án | Ưu điểm | Nhược điểm | Kết luận |
+| Option | Pros | Cons | Conclusion |
 |---|---|---|---|
-| Cả ba đều SSO Keycloak | Đẹp nhất trên slide | Hai trong ba ứng dụng cần gói trả phí theo tài liệu chính thức | Loại |
-| Chốt theo tài liệu, dự phòng theo kế hoạch (làm ở trên) | Không vi phạm giấy phép; demo vẫn đủ 3 ứng dụng ở mức đã cam kết; rủi ro được ghi rõ | Câu chuyện "SSO toàn Tầng 3" chỉ thật với Wiki.js | **Chọn** |
-| Chuyển hết sang binary "Entry" của Mattermost EE + tự xây lớp SSO phía trước Metabase | Đỡ được phần cứng | Mâu thuẫn giấy phép nhập nhằng; thêm tầng reverse-proxy tự xây vượt phạm vi sinh viên 3 người | Loại |
+| All three with Keycloak SSO | Looks best on a slide | Two of the three need paid plans according to the official documentation | Rejected |
+| Decide from the documentation, fall back per the plan (above) | No license violation; the demo still has all 3 applications at the committed level; risks are stated clearly | The "SSO across Tier 3" story is only true for Wiki.js | **Chosen** |
+| Switch to Mattermost EE "Entry" binary + build our own SSO layer in front of Metabase | Saves hardware | Ambiguous licensing conflict; a home-made reverse-proxy layer is beyond the scope of a 3-student team | Rejected |
 
-## Kết quả
+## Result
 
-- Biên bản tài liệu hoàn thành, đủ nguồn dẫn từng nhận định (mục trên). Không có kiểm chứng runtime: không Docker trên máy; toàn bộ quyền cấu hình OIDC thực tế (client `wikijs`, màn hình đăng nhập Keycloak của Wiki.js, token bot Mattermost, trang admin Metabase) **chờ Docker/CI**.
-- Harness `tools/testing/check-config.mjs` PASS (realm hiện hành không đổi phần client; chưa thêm client `wikijs` vì ứng dụng chưa chạy).
+- The documentary record is complete, with sources for every finding (above). No runtime verification: no Docker on the machine; all actual OIDC configuration (the `wikijs` client, Wiki.js's Keycloak sign-in screen, the Mattermost bot token, the Metabase admin page) is **awaiting Docker/CI**.
+- The harness `tools/testing/check-config.mjs` PASSES (the current realm's clients are unchanged; the `wikijs` client is not added yet because the application is not running).
 
-## Hệ quả
+## Consequences
 
-- Tiêu chí M2/TN-04 đạt ở mức "kết luận có bằng chứng tài liệu + dự phòng đã định", đúng tinh thần kế hoạch; không tổng kết sai rằng "cả stack đều SSO".
-- Việc kế tiếp (tuần 4, cần Docker): thêm client `wikijs` realm; chạy thử Wiki.js + OIDC; xác nhận lại một lần nữa trạng thái giấy phép Mattermost khi dựng image thật (nếu Entry cho phép SAML miễn phí thì nâng quyết định Mattermost — ghi lại bằng ADR mới thay 0008); đo RAM ba ứng dụng cho TN-05.
+- The M2/TN-04 criterion is met at the level of "conclusion backed by documentary evidence + agreed fallback", in the spirit of the plan; it does not wrongly conclude that "the whole stack has SSO".
+- Next (week 4, needs Docker): add the `wikijs` realm client; trial Wiki.js + OIDC; reconfirm Mattermost's licensing status once the real image is built (if Entry allows free SAML, upgrade the Mattermost decision — recorded in a new ADR replacing 0008); measure the RAM of the three applications for TN-05.
 
-## Nguồn tham khảo chính thức
+## Official references
 
-- Wiki.js repository (AGPL-3.0; tag v2.5.315; module OIDC trong lõi): https://github.com/requarks/wiki
+- Wiki.js repository (AGPL-3.0; tag v2.5.315; OIDC module in the core): https://github.com/requarks/wiki
 - Mattermost — Editions and Offerings: https://docs.mattermost.com/product-overview/editions-and-offerings
 - Mattermost — OpenID Connect Single Sign-On: https://docs.mattermost.com/administration-guide/onboard/sso-openidconnect
 - Mattermost — SAML Single Sign-On: https://docs.mattermost.com/administration-guide/onboard/sso-saml
-- Mattermost — Self-hosted subscriptions (Entry là bản EE thương mại miễn phí): https://docs.mattermost.com/product-overview/self-hosted-subscriptions
-- Mattermost pricing (SSO/OIDC từ Professional): https://mattermost.com/pricing/
+- Mattermost — Self-hosted subscriptions (Entry is the free commercial EE): https://docs.mattermost.com/product-overview/self-hosted-subscriptions
+- Mattermost pricing (SSO/OIDC from Professional): https://mattermost.com/pricing/
 - Metabase — OIDC-based authentication: https://www.metabase.com/docs/latest/people-and-groups/authenticating-with-oidc
-- Metabase — start.md trong kho chính thức (SSO cho Open Source/Starter): https://github.com/metabase/metabase/blob/master/docs/people-and-groups/start.md
+- Metabase — start.md in the official repository (SSO for Open Source/Starter): https://github.com/metabase/metabase/blob/master/docs/people-and-groups/start.md
 - Metabase — Google Sign-In: https://www.metabase.com/docs/latest/people-and-groups/google-sign-in
-- Apache Superset — OIDC (dự phòng cấp 2 cho lớp báo cáo): https://superset.apache.org/docs/security/
+- Apache Superset — OIDC (second-level fallback for the reporting layer): https://superset.apache.org/docs/security/

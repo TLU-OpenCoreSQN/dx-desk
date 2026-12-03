@@ -1,54 +1,55 @@
-# 0012. Hệ token giao diện dùng chung và bỏ preset tùy biến
+# 0012. Shared UI token system and removal of customisation presets
 
-- Trạng thái: Đề xuất (chờ nhóm duyệt cùng [DESIGN.md](../../DESIGN.md))
-- Ngày: 02/12/2026
-- Người ghi: TV1 (nền tảng)
-- Mã kế hoạch: #83 (hướng thiết kế giao diện)
+- Status: Proposed (awaiting team approval together with [DESIGN.md](../../DESIGN.md))
+- Date: 02/12/2026
+- Recorded by: TV1 (platform)
+- Plan code: #83 (UI design direction)
 
-## Bối cảnh
+## Context
 
-Bản đầu của DESIGN.md (#83) mô tả token nằm trong `src/index.css` của từng ứng dụng, chỉ so khớp
-khối token ngữ nghĩa giữa hai ứng dụng, và cho người dùng chọn 10 preset màu nhấn cùng ba kiểu
-giao diện (`clear`, `classic`, `modern`) đổi bo góc. Đợt làm lại giao diện doanh nghiệp
-(nhánh `feature/enterprise-ui-lockdown`) phát hiện:
+The first version of DESIGN.md (#83) described tokens living in each app's own `src/index.css`, compared only the
+semantic token block between the two apps, and let users pick one of 10 accent colour presets plus three UI styles
+(`clear`, `classic`, `modern`) that changed corner radii. The enterprise UI rework (branch
+`feature/enterprise-ui-lockdown`) found that:
 
-- Preset màu nhấn nhân số tổ hợp cần kiểm tương phản (10 màu × sáng/tối) mà không giúp công việc
-  xử lý phiếu; màu do người dùng tự nhập không bảo đảm được tương phản AA.
-- Ở chế độ tối, màu chữ trạng thái (`status-*`) rất nhạt: dùng nó làm nền dưới `text-white` cho
-  chữ không đọc được.
-- Hai tệp `index.css` lệch nhau dần ngoài khối đã so khớp (bo góc, chữ, khoảng cách).
+- Accent presets multiply the combinations whose contrast must be checked (10 colours × light/dark) without helping
+  anyone handle tickets; colours typed in by users cannot be guaranteed to reach AA contrast.
+- In dark mode the status text colours (`status-*`) are very light: used as a background under `text-white`, the
+  text becomes unreadable.
+- The two `index.css` files kept drifting apart outside the compared block (radii, typography, spacing).
 
-## Quyết định
+## Decision
 
-- Một tệp `src/styles/tokens.css` ba tầng (giá trị gốc → token ngữ nghĩa sáng/tối → token thành
-  phần), bản sao giống hệt ở `apps/web` và `apps/device-request`; `tailwind.config.js` của hai ứng
-  dụng cũng giống hệt. `tools/testing/check-config.mjs` so khớp cả hai tệp.
-- Bỏ preset màu nhấn và kiểu giao diện. Người dùng chỉ chọn sáng/tối (mặc định theo hệ điều hành),
-  lưu ở khóa `dx-desk-theme`; giá trị cũ dạng đối tượng vẫn đọc được phần `mode`.
-- Thêm token `on-status` cho chữ trên nền trạng thái đặc; bỏ `surface-warm` và `action-*` của bản
-  đầu (`on-status` cùng `status-*-solid` thay cho `action-*`).
-- Hai token đổ bóng `--shadow-raised`, `--shadow-overlay` có giá trị riêng cho sáng và tối, ánh xạ
-  thành `shadow-raised`, `shadow-overlay` trong Tailwind.
-- Giữ các luật cấm của #83 (màu `[var(--color-…)]` viết tay, gradient, kính mờ, bo góc lớn, bóng
-  ngoài hai token, icon lấp lánh) và kiểm chúng trong `npm run check`.
+- One three-layer `src/styles/tokens.css` (base values → light/dark semantic tokens → component tokens), with an
+  identical copy in `apps/web` and `apps/device-request`; the two apps' `tailwind.config.js` files are identical too.
+  `tools/testing/check-config.mjs` compares both files.
+- Remove accent presets and UI styles. Users only choose light or dark (following the operating system by default),
+  stored under the `dx-desk-theme` key; old object-shaped values still have their `mode` part read.
+- Add an `on-status` token for text on solid status backgrounds; drop `surface-warm` and the first version's
+  `action-*` tokens (`on-status` together with `status-*-solid` replaces `action-*`).
+- Two shadow tokens, `--shadow-raised` and `--shadow-overlay`, with separate light and dark values, mapped to
+  `shadow-raised` and `shadow-overlay` in Tailwind.
+- Keep the #83 bans (hand-written `[var(--color-…)]` colours, gradients, frosted glass, large radii, shadows other than
+  the two tokens, sparkle icons) and check them in `npm run check`.
 
-## Phương án đã xem xét
+## Options considered
 
-| Phương án | Ưu điểm | Nhược điểm | Kết luận |
+| Option | Pros | Cons | Conclusion |
 |---|---|---|---|
-| Giữ preset màu nhấn và kiểu giao diện | Người dùng tự chọn | Nhiều tổ hợp phải kiểm tương phản; màu tự nhập không bảo đảm AA; không phục vụ công việc | Không chọn |
-| Token riêng trong `index.css` mỗi ứng dụng, so một khối | Ít thay đổi | Hai ứng dụng vẫn lệch ở phần không so | Không chọn |
-| Một `tokens.css` và một cấu hình Tailwind dùng chung | Hai ứng dụng đồng nhất, kiểm bằng so khớp nguyên tệp | Sửa phải chép sang cả hai tệp | **Chọn** |
-| Cho phép `[var(--color-…)]` trong component | Viết nhanh | Không phát hiện được màu viết tay; class theme đã có cùng tên | Không chọn |
+| Keep accent presets and UI styles | Users choose for themselves | Many combinations to check for contrast; typed-in colours cannot guarantee AA; no benefit to the work | Rejected |
+| Separate tokens in each app's `index.css`, compare one block | Few changes | The two apps still drift in the parts not compared | Rejected |
+| One shared `tokens.css` and one shared Tailwind config | Both apps stay identical, checked by comparing whole files | A change must be copied to both files | **Chosen** |
+| Allow `[var(--color-…)]` in components | Quick to write | Hand-written colours cannot be detected; theme classes with the same names already exist | Rejected |
 
-## Kết quả
+## Result
 
-- `npm run check --prefix tools/testing`: PASS khối token dùng chung và khối luật #83.
-- `npm run ui-audit --prefix tools/testing`: mọi route, sáng/tối, ba cỡ màn hình; không còn trang
-  cuộn ngang sau khi sửa thanh tab hàng đợi (`relative`) và stepper thiết bị (`min-w-0`).
+- `npm run check --prefix tools/testing`: PASS for the shared token block and the #83 rule block.
+- `npm run ui-audit --prefix tools/testing`: every route, light/dark, three screen sizes; no page scrolls
+  horizontally any more after fixing the queue tab strip (`relative`) and the device stepper (`min-w-0`).
 
-## Hệ quả
+## Consequences
 
-- Người dùng đã chọn màu nhấn khác sẽ thấy lại màu chủ đạo mặc định; cần ghi trong CHANGELOG.
-- Thêm token mới phải thêm vào cả hai tầng sáng và tối, rồi chép `tokens.css` sang ứng dụng kia.
-- Hướng dẫn sử dụng và ảnh chụp trong `docs/` cần cập nhật theo giao diện mới.
+- Users who picked a different accent colour will see the default primary colour again; this must be recorded in the
+  CHANGELOG.
+- A new token must be added to both the light and the dark layer, then `tokens.css` copied to the other app.
+- The user guide and screenshots in `docs/` need updating for the new UI.

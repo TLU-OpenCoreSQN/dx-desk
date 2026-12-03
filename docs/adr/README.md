@@ -1,18 +1,20 @@
-# Quyết định kiến trúc (ADR)
+# Architecture decision records (ADR)
 
-Mỗi quyết định hoặc biên bản thử nghiệm ghi thành một tệp `NNNN-ten-ngan.md` theo [mẫu](0000-mau.md): bối cảnh, quyết định, phương án đã xem xét, kết quả hoặc biên bản thử nghiệm, hệ quả. Số tệp được cấp trước trong bảng dưới đây để tránh trùng; khi cần số mới, thêm một dòng vào bảng trong cùng pull request.
+Each decision or trial record is written as one file `NNNN-short-name.md` following the [template](0000-mau.md): context, decision, options considered, result or trial record, consequences. File numbers are reserved in advance in the table below to avoid clashes; when a new number is needed, add a row to the table in the same pull request.
 
-| Số | Nội dung | Mã kế hoạch | Người ghi | Trạng thái |
+File names stay in Vietnamese so existing links keep working. TV1–TV3 are team member codes.
+
+| No. | Subject | Plan code | Recorded by | Status |
 |---|---|---|---|---|
-| [0001](0001-apisix-standalone.md) | APISIX chạy chế độ standalone | W2-03 | TV1 | Đã chốt 19/10/2026 |
-| [0002](0002-vai-tro-csdl-rls.md) | Vai trò CSDL và RLS dùng chung | W2-06 | TV2 | Đã triển khai, chờ review |
-| [0003](0003-tn02-jwt-claims.md) | TN-02: claims trong giao dịch NestJS | W2-07, TN-02 | TV2 | Kiểm chứng theo kế hoạch tuần 2 |
-| [0004](0004-tn01-appsmith-react.md) | TN-01: chọn phương án dự phòng React | W2-09, TN-01 | TV3 | Đã chấp nhận ở W5-01 |
-| [0005](0005-tn05-tai-nguyen.md) | TN-05 vòng 1: công cụ và quy trình đo | W2-10, TN-05 | TV3 | Có số đo tạm trên máy dev (W4-09) |
-| [0006](0006-n8n-import.md) | n8n, import workflow và credentials | W2-04 | TV1 | Có quy trình, chờ runtime |
-| [0007](0007-vi-tri-quet-clamav.md) | TN-03: vị trí quét ClamAV cho tệp đính kèm | W3-06, TN-03, QĐ-3 | TV1 | Đã chốt (QĐ-3), chờ EICAR trên Docker/CI |
-| [0008](0008-sso-keycloak-cho-ung-dung-co-san.md) | TN-04: SSO cho Wiki.js, Mattermost TE, Metabase OSS | W3-08, TN-04, QĐ-2 | TV1 | QĐ-2 chốt; Mattermost TE đã chạy runtime trong CI (03/11) |
-| [0009](0009-gateway-jwt-va-url-tai-tep.md) | JWT tại gateway và capability tải tệp | W3-06/07 | Đợt hoàn thiện tuần 3 | Đã triển khai, có kiểm gateway thật |
-| [0010](0010-noi-chay-ban-internet.md) | Nơi chạy bản Internet (VPS, đường hầm dự phòng) | QĐ-7 | TV1 | Đã chốt 12/11/2026 (thuê VPS) |
-| [0011](0011-mo-hinh-ai-qua-api-ben-thu-ba.md) | Mô hình AI qua API bên thứ ba (OpenAI-compatible, mặc định Gemini) thay Ollama | QĐ-5, TN-05 | TV1 | Đã chốt 23/11/2026 |
-| [0012](0012-he-token-giao-dien-doanh-nghiep.md) | Hệ token giao diện dùng chung, bỏ preset tùy biến | #83 | TV1 | Đề xuất, chờ nhóm duyệt |
+| [0001](0001-apisix-standalone.md) | APISIX in standalone mode | W2-03 | TV1 | Decided 19/10/2026 |
+| [0002](0002-vai-tro-csdl-rls.md) | Shared database roles and RLS | W2-06 | TV2 | Implemented, awaiting review |
+| [0003](0003-tn02-jwt-claims.md) | TN-02: claims inside NestJS transactions | W2-07, TN-02 | TV2 | Verified per the week 2 plan |
+| [0004](0004-tn01-appsmith-react.md) | TN-01: choosing the React fallback | W2-09, TN-01 | TV3 | Accepted in W5-01 |
+| [0005](0005-tn05-tai-nguyen.md) | TN-05 round 1: measurement tools and procedure | W2-10, TN-05 | TV3 | Provisional measurements on a dev machine (W4-09) |
+| [0006](0006-n8n-import.md) | n8n, importing workflows and credentials | W2-04 | TV1 | Procedure in place, awaiting runtime |
+| [0007](0007-vi-tri-quet-clamav.md) | TN-03: where ClamAV scans attachments | W3-06, TN-03, QĐ-3 | TV1 | Decided (QĐ-3), awaiting EICAR on Docker/CI |
+| [0008](0008-sso-keycloak-cho-ung-dung-co-san.md) | TN-04: SSO for Wiki.js, Mattermost TE, Metabase OSS | W3-08, TN-04, QĐ-2 | TV1 | QĐ-2 decided; Mattermost TE ran at runtime in CI (03/11) |
+| [0009](0009-gateway-jwt-va-url-tai-tep.md) | JWT at the gateway and file download capabilities | W3-06/07 | Week 3 completion round | Implemented, tested on the real gateway |
+| [0010](0010-noi-chay-ban-internet.md) | Where the Internet version runs (VPS, fallback tunnel) | QĐ-7 | TV1 | Decided 12/11/2026 (rent a VPS) |
+| [0011](0011-mo-hinh-ai-qua-api-ben-thu-ba.md) | AI model through a third-party API (OpenAI-compatible, Gemini by default) instead of Ollama | QĐ-5, TN-05 | TV1 | Decided 23/11/2026 |
+| [0012](0012-he-token-giao-dien-doanh-nghiep.md) | Shared UI token system, accent presets removed | #83 | TV1 | Proposed, awaiting team approval |

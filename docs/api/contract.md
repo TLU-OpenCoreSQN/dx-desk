@@ -1,464 +1,497 @@
-# Hợp đồng API tuần 3–4
+# API contract (weeks 3–4 onwards)
 
-## Phần thêm: tìm kiếm và lọc danh sách phiếu phía máy chủ (chưa phát hành)
+The product returns fixed Vietnamese error messages; they are quoted verbatim below with an English translation.
 
-`GET /tickets` nhận thêm bốn tham số, kết hợp được với `queue`, `status`, `team_id`, `assignee_id`
-và `limit/offset` ở dưới. `total` luôn đếm sau khi lọc, nên phân trang và số đếm "cần chú ý"
-đúng trên toàn bộ dữ liệu, không chỉ 25 dòng của trang đang xem. RLS giữ nguyên: tìm kiếm không
-bao giờ trả phiếu mà người gọi không đọc được.
+## Table of contents
 
-- `q` (chuỗi, tối đa 200 ký tự): tìm không phân biệt hoa thường trong tiêu đề, mô tả, mã phiếu,
-  tên người phụ trách, tên nhóm và tên người yêu cầu. Ký tự `%`, `_`, `\` của người dùng được
-  thoát (`ESCAPE '\'`), không làm ký tự đại diện. Chuỗi rỗng hoặc chỉ khoảng trắng bị bỏ qua.
+1. [Server-side ticket search and filters (unreleased)](#1-server-side-ticket-search-and-filters-unreleased)
+2. [Week 4 additions (0.3.0)](#2-week-4-additions-030)
+3. [Base API](#3-base-api)
+4. [Attachment scanning flow (W3-06, ADR 0007 QĐ-3)](#4-attachment-scanning-flow-w3-06-adr-0007-qđ-3)
+5. [State machine: 9 values, 17 edges](#5-state-machine-9-values-17-edges)
+6. [Ticket (week 3 schema)](#6-ticket-week-3-schema)
+7. [Poka-yoke error table](#7-poka-yoke-error-table)
+8. [Ticket data protection (sec-dev)](#8-ticket-data-protection-sec-dev)
+9. [File storage contract and acceptance](#9-file-storage-contract-and-acceptance)
+10. [JSON-LD/DCAT linked data (W5-04)](#10-json-lddcat-linked-data-w5-04)
+11. [Metabase reports (W5-06)](#11-metabase-reports-w5-06)
+12. [Device requests and approval flow (W5-02, migration 018)](#12-device-requests-and-approval-flow-w5-02-migration-018)
+13. [Device handover records (W5-03, migration 019)](#13-device-handover-records-w5-03-migration-019)
+14. [Desk assistant (W6-03)](#14-desk-assistant-w6-03)
+
+## 1. Server-side ticket search and filters (unreleased)
+
+`GET /tickets` accepts four more parameters that combine with `queue`, `status`, `team_id`, `assignee_id`
+and `limit/offset` below. `total` is always counted after filtering, so pagination and the "needs attention"
+count are correct over all data, not only the 25 rows of the current page. RLS is unchanged: search never
+returns tickets the caller cannot read.
+
+- `q` (string, up to 200 characters): case-insensitive search in title, description, ticket code, assignee
+  name, team name and requester name. User `%`, `_`, `\` characters are escaped (`ESCAPE '\'`) and never act as
+  wildcards. An empty or whitespace-only string is ignored.
 - `priority=low|normal|high|critical`.
-- `sla=breached|at_risk`: `breached` là đã vi phạm (cờ `sla_breached`) hoặc còn mở mà hạn hiệu
-  lực đã qua; `at_risk` là còn chạy (không tạm dừng, chưa kết thúc) và đã dùng ≥ 80% cửa sổ SLA.
-  Hạn hiệu lực = `sla_due_at + sla_paused_ms` (+ thời gian đang chờ nếu `waiting_user`), cùng quy
-  ước với `apps/web/src/lib/sla.ts`.
-- `sort=newest|sla_due`: `newest` (mặc định) mới tạo trước; `sla_due` xếp việc gấp lên đầu theo
-  thứ tự quá hạn → sắp quá hạn → đang chạy → tạm dừng → không có SLA → đã kết thúc, rồi hạn hiệu
-  lực gần nhất, rồi mức ưu tiên.
-- Giá trị ngoài danh sách cho phép (ví dụ `sort=oldest`, `sla=late`, `priority=urgent`) hoặc `q`
-  dài quá 200 ký tự trả 400 với thông báo tiếng Việt cố định.
+- `sla=breached|at_risk`: `breached` means already breached (flag `sla_breached`) or still open with the effective
+  deadline passed; `at_risk` means still running (not paused, not finished) and ≥ 80% of the SLA window used.
+  Effective deadline = `sla_due_at + sla_paused_ms` (+ the current waiting time if `waiting_user`), the same
+  convention as `apps/web/src/lib/sla.ts`.
+- `sort=newest|sla_due`: `newest` (default) puts the newest first; `sla_due` puts urgent work first in the order
+  overdue → nearly overdue → running → paused → no SLA → finished, then nearest effective deadline, then priority.
+- Values outside the allowed lists (for example `sort=oldest`, `sla=late`, `priority=urgent`) or a `q` longer than
+  200 characters return 400 with a fixed Vietnamese message.
 
-## Phần thêm tuần 4 (0.3.0)
+## 2. Week 4 additions (0.3.0)
 
-- `GET /tickets` nhận `queue=my_open|team_unassigned|team_assigned|pending_approval`,
-  `status`, `team_id`, `assignee_id` hoặc `assignee=me`, `limit/offset`; trả thêm `total`.
-  Bộ lọc allow-list và truy vấn có tham số. Không có queue giữ phạm vi RLS cũ.
-  `my_open` là phiếu được giao cho staff hiện tại; với Employee là phiếu họ tạo.
-- `GET /teams` chỉ Agent/Manager: `{data:[{id,name,active,members:[{user_id,display_name,active}]}]}`.
-  Queue không mở rộng RLS; Employee không đọc team/roster hay queue staff.
-- `POST /tickets/:id/claim {}`: chỉ Agent là thành viên active của team, ticket phải
-  `assigned`. Lấy assignee từ JWT; cùng Agent retry trả 200, người khác thắng trước → 409.
-- `PATCH /tickets/:id/status` thêm `expected_version` tùy chọn. Khi có, sai phiên bản
-  trả 409 trước chuyển tiếp; client cũ vẫn hoạt động. Duyệt `pending_approval→assigned`
-  gắn team hợp lệ trong cùng giao dịch. Manager từ chối `→new` cần note 5–2000 ký tự;
-  direct PostgREST dùng header `X-Status-Note` cùng giới hạn, audit giữ nội dung này.
-  Các quyền Agent/Manager hiện có và đồ thị 17 cạnh được giữ nguyên.
-- Ticket trả thêm `ticket_version`, `assigned_team_id`, `team_name`, `assignee_name`,
-  `requester_name`, `sla_breached/sla_breached_at`. Tên thiếu được thể hiện bằng ID,
-  không tự bịa danh tính. Version đổi theo trạng thái/phân công/kết quả, không đổi
-  vì bookkeeping breach. Events thêm `actor_type=user|system` và `actor_name`.
-  Từ migration 017 (W5-10) `actor_type` nhận thêm `ai` cho bước do AI thực hiện (W6-08 mới ghi giá trị này).
-- Chỉ số tự động hóa H-P-D-I (W5-10): view `reporting.automation_weekly` đếm bước xử lý theo tuần và theo
-  `actor_type`; định nghĩa "bước" ở `docs/du-lieu.md`. Chỉ vai trò `reporting_reader` (Metabase) đọc được,
-  không lộ qua PostgREST hay `/api`.
-- Service có controller/guard riêng: Keycloak client `dxdesk-automation`, database
-  role `ticket_automation`, realm role `ticket-automation`. Không cấp Employee/
-  Manager giả cho bot và không nới guard người dùng. Service JWT vẫn kiểm issuer,
-  audience, RS256/expiry/sub/azp. Quyền DB service không cấp cho authenticator REST.
-- `POST /system/events/:id/process {schema_version:1}` đọc envelope đã lưu, không nhận
-  team/status/payload từ webhook. Mutation + inbox + audit/outbox cùng transaction.
-  Replay event thành công trả kết quả cũ; `unresolved` có thể thử lại sau sửa rule.
+- `GET /tickets` accepts `queue=my_open|team_unassigned|team_assigned|pending_approval`,
+  `status`, `team_id`, `assignee_id` or `assignee=me`, `limit/offset`; it also returns `total`.
+  Filters use an allow-list and parameterised queries. Without a queue the old RLS scope applies.
+  `my_open` is tickets assigned to the current staff member; for an Employee it is the tickets they created.
+- `GET /teams` for Agent/Manager only: `{data:[{id,name,active,members:[{user_id,display_name,active}]}]}`.
+  Queues do not widen RLS; Employees cannot read teams/rosters or staff queues.
+- `POST /tickets/:id/claim {}`: only an Agent who is an active member of the team; the ticket must be
+  `assigned`. The assignee comes from the JWT; a retry by the same Agent returns 200, and if someone else won
+  first → 409.
+- `PATCH /tickets/:id/status` adds an optional `expected_version`. When present, a version mismatch returns 409
+  before the transition; old clients keep working. Approving `pending_approval→assigned` attaches a valid team in
+  the same transaction. A Manager rejecting `→new` needs a note of 5–2000 characters; direct PostgREST uses the
+  `X-Status-Note` header with the same limit, and the audit keeps this content.
+  Existing Agent/Manager permissions and the 17-edge graph are unchanged.
+- Tickets also return `ticket_version`, `assigned_team_id`, `team_name`, `assignee_name`,
+  `requester_name`, `sla_breached/sla_breached_at`. Missing names are shown as the ID; identities are never made
+  up. The version changes with status/assignment/result, not with breach bookkeeping. Events gain
+  `actor_type=user|system` and `actor_name`.
+  From migration 017 (W5-10) `actor_type` also accepts `ai` for steps performed by AI (only W6-08 writes this value).
+- H-P-D-I automation metric (W5-10): the view `reporting.automation_weekly` counts processing steps per week and
+  per `actor_type`; "step" is defined in `docs/du-lieu.md`. Only the `reporting_reader` role (Metabase) can read
+  it; it is not exposed through PostgREST or `/api`.
+- Services have their own controller/guard: Keycloak client `dxdesk-automation`, database role
+  `ticket_automation`, realm role `ticket-automation`. Bots are never given fake Employee/Manager roles and user
+  guards are never relaxed. Service JWTs are still checked for issuer, audience, RS256/expiry/sub/azp. Service DB
+  permissions are not granted to the REST authenticator.
+- `POST /system/events/:id/process {schema_version:1}` reads the stored envelope and does not accept
+  team/status/payload from the webhook. Mutation + inbox + audit/outbox run in the same transaction.
+  Replaying a successful event returns the old result; `unresolved` can be retried after fixing the rule.
 - `POST /system/sla/evaluate {}`; `GET /system/teams`; `POST /system/roster {members}`;
-  `GET /system/outbox`; `POST /system/outbox/:id/replay {}` chỉ dùng service guard.
-  Giờ đánh giá SLA lấy phía server; không có endpoint cho client đặt breach/clock.
+  `GET /system/outbox`; `POST /system/outbox/:id/replay {}` use the service guard only.
+  SLA evaluation time comes from the server; there is no endpoint for clients to set breach/clock.
 
-SLA 24/7: nhắc tại `elapsed >= 80%`, breach khi `now > effective_deadline`; trừ pause
-đã chốt và waiting đang mở. Breach đã có không reset khi reopen. Ticket kết thúc
-không tạo notice mới; cảnh báo 80% lỗi thời được supersede. `response_minutes`
-chưa phải cam kết thời gian phản hồi đầu tiên. Hạn gốc không phải hạn sau pause.
+SLA 24/7: reminder at `elapsed >= 80%`, breach when `now > effective_deadline`; excluding closed pauses and an
+open wait. An existing breach is not reset on reopen. Finished tickets create no new notices; a stale 80% warning
+is superseded. `response_minutes` is not yet a first-response time commitment. The original deadline is not the
+deadline after pauses.
 
-Outbox private có lease token, tối đa 8 lần tự claim/failure rồi quarantine; replay
-phải do operator có service credentials. ACK chỉ sau inbox durable, completion phải
-khớp lease còn hạn. HTTP at-least-once; n8n không giữ DB transaction trong lúc gọi mạng.
-Mattermost gửi bot vào private channel có thành viên thật, thông báo chỉ chứa ID/
-loại sự kiện. Trước retry có tra tối đa 200 post gần nhất theo correlation ID;
-crash giữa POST và ghi nhận DB vẫn có thể trùng thông báo ngoài cửa sổ đối soát.
-Không quảng cáo exactly-once delivery giữa hai hệ thống.
+The private outbox has a lease token, at most 8 automatic claims/failures before quarantine; replay must be done
+by an operator with service credentials. ACK only after a durable inbox; completion must match an unexpired lease.
+HTTP is at-least-once; n8n never holds a DB transaction during network calls.
+Mattermost posts as a bot into a private channel with real members; notifications contain only IDs/event kind.
+Before a retry, up to 200 recent posts are checked by correlation ID; a crash between the POST and the DB record
+can still duplicate a notification outside the reconciliation window.
+Exactly-once delivery between the two systems is never advertised.
 
-Webhook nghiệp vụ chỉ gọi trong mạng Compose, kiểm header secret. Gateway chỉ công
-khai hello PoC, có rate limit; `/api/system/*` vẫn xác thực JWT và guard service.
-Xem [lệnh vận hành và kiểm thử](../../README.md#tự-động-hóa-và-hàng-đợi) cho setup, replay và profile.
+Business webhooks are only called inside the Compose network and check a secret header. The gateway publishes only
+the hello PoC, with a rate limit; `/api/system/*` still authenticates the JWT and the service guard.
+See [operations and test commands](../../README.md#72-automation-and-queues) for setup, replay and profiles.
 
-API NestJS/TypeScript. Trình duyệt truy cập cùng origin qua APISIX:
-`http://localhost:9080/api`. Vite dev proxy `/api` và `/rest` tới APISIX.
+## 3. Base API
+
+NestJS/TypeScript API. The browser accesses it on the same origin through APISIX:
+`http://localhost:9080/api`. Vite dev proxies `/api` and `/rest` to APISIX.
 Header: `Authorization: Bearer <Keycloak access token>`.
 Keycloak: `http://localhost:8080`, realm `dxdesk`, public client `dxdesk-web`,
-Authorization Code + PKCE S256. Giữ token trong bộ nhớ, refresh trước request.
-Issuer phải khớp chính xác, audience `dxdesk-api`, thuật toán RS256.
+Authorization Code + PKCE S256. Keep tokens in memory and refresh before requests.
+The issuer must match exactly, audience `dxdesk-api`, algorithm RS256.
 
-- `GET /api/health`: công khai, `{status:"ok",service:"dx-desk-api",version:"0.5.0"}`.
-- `GET /api/me` trả `{id,username,roles:["Employee"|"Agent"|"Manager"],assistant_enabled}`. `assistant_enabled` cho biết hồ sơ `full` đã bật các tính năng trợ lý Desk.
+- `GET /api/health`: public, `{status:"ok",service:"dx-desk-api",version:"0.5.0"}`.
+- `GET /api/me` returns `{id,username,roles:["Employee"|"Agent"|"Manager"],assistant_enabled}`. `assistant_enabled` tells whether the `full` profile has enabled the Desk assistant features.
 - `GET /api/categories`: `{data:[{id,code,name,description,requirement_fields}]}`.
-  `requirement_fields` là mảng đối tượng `{key,label,required,placeholder?,hint?}` — trường động theo loại
-  ticket (tuần 3 thêm danh mục `access` "Cấp quyền hệ thống" và `system-error` "Lỗi hệ thống",
-  tổng cộng 6 danh mục active).
-- `GET /api/categories/:id/articles` (W5-08): `{data:[{id,slug,title,summary,url}]}` — bài Wiki.js gợi ý
-  theo bảng tham chiếu `category_articles` (migration 012), sắp theo `sort_order`. `url` ghép từ
-  `WIKI_PUBLIC_URL` của API với đường dẫn bài; `null` khi chưa cấu hình Wiki.js. 404 nếu danh mục không tồn tại/không active.
+  `requirement_fields` is an array of objects `{key,label,required,placeholder?,hint?}` — dynamic fields per ticket
+  type (week 3 added the categories `access` "Cấp quyền hệ thống" (system access) and `system-error` "Lỗi hệ thống"
+  (system error), 6 active categories in total).
+- `GET /api/categories/:id/articles` (W5-08): `{data:[{id,slug,title,summary,url}]}` — suggested Wiki.js articles
+  from the reference table `category_articles` (migration 012), ordered by `sort_order`. `url` joins the API's
+  `WIKI_PUBLIC_URL` with the article path; `null` when Wiki.js is not configured. 404 if the category does not exist/is not active.
 - `POST /api/self-service` (W5-08): `{category_id:uuid,article_id:uuid}` → 201 `{id,category_id,article_id,created_at}`.
-  Ghi đúng một lượt "Đã tự xử lý được", **không** tạo ticket. Chủ thể lấy từ JWT; gửi `user_id` bị 400.
-  Bài không thuộc gợi ý của danh mục → 422. RLS: mỗi người chỉ đọc lượt của mình, kể cả Agent/Manager;
-  số đếm theo tuần (không định danh) ở view `reporting.self_service_weekly` cho Metabase (W5-06, vai trò `reporting_reader`).
-- `GET /api/tickets?limit=25&offset=0`: `{data:Ticket[],limit,offset,total}`; bộ lọc `q`, `priority`,
-  `sla`, `sort` xem mục "tìm kiếm và lọc danh sách phiếu phía máy chủ" ở đầu tài liệu.
-- `GET /api/tickets/:id`: một Ticket, 404 nếu không tồn tại hoặc không có quyền
-  (RLS ẩn bản ghi của người khác với Employee).
+  Records exactly one "solved it myself" event and does **not** create a ticket. The subject comes from the JWT;
+  sending `user_id` returns 400. An article not suggested for the category → 422. RLS: everyone reads only their
+  own records, Agents/Managers included; weekly (non-identifying) counts are in the view
+  `reporting.self_service_weekly` for Metabase (W5-06, role `reporting_reader`).
+- `GET /api/tickets?limit=25&offset=0`: `{data:Ticket[],limit,offset,total}`; for the `q`, `priority`,
+  `sla`, `sort` filters see [section 1](#1-server-side-ticket-search-and-filters-unreleased).
+- `GET /api/tickets/:id`: one Ticket, 404 if it does not exist or you lack permission
+  (RLS hides other people's records from Employees).
 - `GET /api/tickets/:id/events`: `{data:[{id,ticket_id,actor_id,event_type,payload,created_at,actor_type,actor_name}]}`.
   `event_type` ∈ `created|status_changed|assignment_changed|routing_unresolved|sla_warning|sla_breached`;
-  payload status_changed là `{from,to,note}` (có thêm `resolution_note` khi resolved).
+  the status_changed payload is `{from,to,note}` (plus `resolution_note` when resolved).
 - `POST /api/tickets`: `{category_id:uuid,title:string(5..200),description:string(10..5000),
-  priority?:"low"|"normal"|"high"|"critical",fields?:object}`. HTTP 201 trả Ticket.
-  `fields` phải điền đủ các entry `required:true` của `requirement_fields` danh mục
-  (value là chuỗi 1..500 ký tự); key ngoài danh mục bị chặn. Kết quả lưu vào `request_fields`.
-- `PATCH /api/tickets/:id/status` (MỚI tuần 3): body `{to, note?, resolution_note?}`
-  (`note` tùy cạnh như bên dưới; `resolution_note` bắt buộc khi `to="resolved"`, 5..2000 ký tự).
-  **Thay đổi không tương thích #84:** `note` sau trim bắt buộc dài 5..2000 khi chuyển
-  theo cạnh hợp lệ sang `cancelled` (mọi vai trò), `in_progress → waiting_user`, hoặc
-  `waiting_user → in_progress` do người tạo không có vai trò Agent/Manager thực hiện.
-  Staff tiếp tục xử lý không bắt buộc note, kể cả khi đồng thời là người tạo.
-  Thiếu/null hoặc lý do 1–4 ký tự trả 422 với thông báo
-  “Cần ghi lý do hoặc nội dung trao đổi từ 5 đến 2000 ký tự.”; DTO hiện tại chặn
-  chuỗi rỗng/toàn khoảng trắng hoặc dài quá 2000 bằng 400 trước kiểm tra nghiệp vụ.
-  Direct PostgREST trả 400, SQLSTATE `45008`. Không đổi trạng thái, phiên bản hay timeline
-  khi bị từ chối; lý do hợp lệ được trim và lưu ở `ticket_events.payload.note`.
-  Giữ nguyên quy tắc từ chối phê duyệt (`45004`) và mở lại (`45006`/`45007`).
-  PostgREST nhận nguyên văn header `X-Status-Note`, không giải mã percent-encoding hay Base64.
-  Dùng ASCII trong header; với tiếng Việt có dấu, gửi UTF-8 JSON `note` qua API.
-  Fetch dùng ByteString cho header và từ chối ký tự ngoài U+00FF (ví dụ “Sự cố đã tự hết”)
-  trước khi gửi mạng. `encodeURIComponent(note)` chỉ lưu chuỗi `%...`, không khôi phục tiếng Việt.
-  HTTP 200 trả Ticket sau cập nhật. Toàn bộ kiểm tra + ghi audit `ticket_events`
-  (`status_changed`, payload `{from,to,note}`) chạy trong MỘT giao dịch với RLS;
-  trigger PostgreSQL kiểm tra lại máy trạng thái + vai trò nên đường ghi thẳng PostgREST
-  cũng bị chặn như qua API. Lưu ý: PostgREST không ánh xạ SQLSTATE tự định nghĩa 45xxx nên
-  cổng ghi thẳng trả **HTTP 400** kèm `code` = 45001/45002/45003 (API đường chính trả
-  403/422 theo bảng lỗi); giao dịch luôn rollback, không phát sinh `ticket_events`.
-- `POST /api/tickets/:id/attachments` (MỚI tuần 3, ADR 0007): thân **JSON**
+  priority?:"low"|"normal"|"high"|"critical",fields?:object}`. HTTP 201 returns the Ticket.
+  `fields` must fill every `required:true` entry of the category's `requirement_fields`
+  (value is a string of 1..500 characters); keys outside the category are rejected. The result is stored in
+  `request_fields`.
+- `PATCH /api/tickets/:id/status` (NEW in week 3): body `{to, note?, resolution_note?}`
+  (`note` depends on the edge as below; `resolution_note` is required when `to="resolved"`, 5..2000 characters).
+  **Breaking change #84:** `note`, after trimming, must be 5..2000 characters long when moving along a valid edge
+  to `cancelled` (any role), `in_progress → waiting_user`, or `waiting_user → in_progress` performed by a
+  requester without the Agent/Manager role.
+  Staff continuing work need no note, even when they are also the requester.
+  A missing/null reason or one of 1–4 characters returns 422 with the message
+  “Cần ghi lý do hoặc nội dung trao đổi từ 5 đến 2000 ký tự.” (a reason or reply of 5 to 2000 characters is
+  required); the current DTO blocks empty/whitespace-only strings or strings longer than 2000 with 400 before the
+  business check. Direct PostgREST returns 400, SQLSTATE `45008`. A rejected request changes neither status,
+  version nor timeline; a valid reason is trimmed and stored in `ticket_events.payload.note`.
+  The rules for rejecting approval (`45004`) and reopening (`45006`/`45007`) are unchanged.
+  PostgREST takes the `X-Status-Note` header verbatim and does not decode percent-encoding or Base64.
+  Use ASCII in the header; for Vietnamese text with diacritics, send the UTF-8 JSON `note` through the API.
+  Fetch uses ByteString for headers and rejects characters above U+00FF (for example “Sự cố đã tự hết”)
+  before sending. `encodeURIComponent(note)` only stores the `%...` string and does not restore the Vietnamese text.
+  HTTP 200 returns the updated Ticket. All checks + the `ticket_events` audit write
+  (`status_changed`, payload `{from,to,note}`) run in ONE transaction with RLS;
+  a PostgreSQL trigger re-checks the state machine + role, so writing directly through PostgREST is blocked just
+  like through the API. Note: PostgREST does not map the custom SQLSTATEs 45xxx, so the direct-write path returns
+  **HTTP 400** with `code` = 45001/45002/45003 (the main API path returns 403/422 per the error table); the
+  transaction always rolls back and no `ticket_events` are produced.
+- `POST /api/tickets/:id/attachments` (NEW in week 3, ADR 0007): **JSON** body
   `{file_name:string(1..255), content_type:<allow-list>, content_base64:<base64>}`,
-  sau giải mã phải `> 0` và `<= 10 MiB` (khớp CHECK `attachments.size_bytes`).
-  HTTP 201 trả bản ghi metadata (`Attachment`, `scan_status:"clean"`).
-  Phiếu `closed`/`cancelled` không nhận upload mới: HTTP 409; `resolved` vẫn được bổ sung tệp.
-  Upload đã đặt chỗ metadata thành công (`begin_attachment` đã commit) trước khi phiếu khép lại có thể hoàn tất sau đó;
-  không bảo đảm hủy upload đang chạy. Tệp cũ vẫn được liệt kê/tải xuống theo RLS và trạng thái quét.
-  JSON/base64 là hợp đồng đã chốt; browser và API buffer tệp trong RAM.
-  `content_type` cho phép: `image/png image/jpeg image/gif image/webp application/pdf text/plain`.
-  `file_name` chỉ lưu vào cột, KHÔNG dùng làm object key (server sinh `attachments/<ticket>/<uuid>`).
+  which after decoding must be `> 0` and `<= 10 MiB` (matching the CHECK on `attachments.size_bytes`).
+  HTTP 201 returns the metadata record (`Attachment`, `scan_status:"clean"`).
+  `closed`/`cancelled` tickets accept no new uploads: HTTP 409; `resolved` tickets still accept extra files.
+  An upload whose metadata reservation succeeded (`begin_attachment` committed) before the ticket closed may
+  complete afterwards; cancelling an upload in progress is not guaranteed. Old files are still listed/downloadable
+  according to RLS and scan status.
+  JSON/base64 is the agreed contract; the browser and API buffer the file in RAM.
+  Allowed `content_type`: `image/png image/jpeg image/gif image/webp application/pdf text/plain`.
+  `file_name` is only stored in a column and is NOT used as the object key (the server generates
+  `attachments/<ticket>/<uuid>`).
 
-## Luồng quét tệp đính kèm (W3-06, ADR 0007 QĐ-3)
+## 4. Attachment scanning flow (W3-06, ADR 0007 QĐ-3)
 
-API là nơi sở hữu trần dung lượng và thứ tự an toàn. clamd chạy qua TCP `CLAMD_ADDR`
-(mặc định `clamav:3310` trong compose), SeaweedFS filer qua `SEAWEEDFS_ENDPOINT`
-(`http://seaweedfs:8888`). Metadata giữ vết intent trước mọi lần PUT:
+The API owns the size cap and the safety ordering. clamd runs over TCP `CLAMD_ADDR`
+(default `clamav:3310` in compose), the SeaweedFS filer over `SEAWEEDFS_ENDPOINT`
+(`http://seaweedfs:8888`). Metadata keeps a trace of the intent before every PUT:
 
-1. Chặn **trước khi** đụng clamd: allow-list `content_type` (400) + trần 10 MiB trên byte
-   đã giải mã (422) + cổng nhìn thấy ticket theo RLS (404 — không quét, không lưu).
-2. Stream **toàn bộ** byte vào clamd bằng INSTREAM (`nINSTREAM\n`, mỗi chunk 4-byte
-   big-endian độ dài, kết thúc bằng chunk độ dài 0). API chưa ghi Filer; clamd có thể
-   dùng tệp tạm nội bộ để quét INSTREAM.
-3. `clean` → tạo metadata pending (migration 006) → PUT Filer → hoàn tất clean (201).
-4. `infected` → **không** gọi SeaweedFS, INSERT metadata `scan_status='infected'`, trả 422.
-5. clamd `timeout/unreachable` → metadata failed, trả 503. Lỗi PUT hoặc hoàn tất DB
-   sẽ thử DELETE bù trừ tối đa ba lần rồi đánh dấu failed; DB chưa sẵn sàng thì intent
-   vẫn pending. Metadata đã commit giữ object_key để đối soát khi cleanup thất bại.
+1. Block **before** touching clamd: `content_type` allow-list (400) + the 10 MiB cap on decoded bytes (422) +
+   the gate that the ticket is visible under RLS (404 — no scan, no storage).
+2. Stream **all** bytes into clamd with INSTREAM (`nINSTREAM\n`, each chunk prefixed by a 4-byte big-endian
+   length, terminated by a zero-length chunk). The API has not written to the Filer yet; clamd may use an internal
+   temporary file for INSTREAM scanning.
+3. `clean` → create pending metadata (migration 006) → PUT to the Filer → complete as clean (201).
+4. `infected` → **no** SeaweedFS call, INSERT metadata `scan_status='infected'`, return 422.
+5. clamd `timeout/unreachable` → metadata failed, return 503. A failed PUT or DB completion tries a compensating
+   DELETE up to three times, then marks it failed; if the DB is not ready the intent stays pending. Committed
+   metadata keeps the object_key for reconciliation when cleanup fails.
 
-Hai hàm private.begin_attachment/private.finish_attachment chỉ dùng nội bộ API,
-không expose RPC PostgREST. Pending/failed không phải tệp đã sẵn sàng để đọc.
-Khi có log "Attachment cleanup requires reconciliation", quản trị đối chiếu
-metadata pending/failed với object_key và dọn object còn sót sau khi dịch vụ phục hồi.
+The two functions private.begin_attachment/private.finish_attachment are internal to the API and are not exposed
+as PostgREST RPC. Pending/failed is not a file ready to read.
+When the log "Attachment cleanup requires reconciliation" appears, an administrator compares pending/failed
+metadata with the object_key and cleans up leftover objects after the service recovers.
 
-Metadata chỉ ghi được qua hàm `private.record_attachment(...)` (SECURITY DEFINER,
-migration 004) — `authenticated` không có INSERT trên `attachments` nên không giả mạo
-được `scan_status` qua PostgREST.
+Metadata can only be written through `private.record_attachment(...)` (SECURITY DEFINER, migration 004) —
+`authenticated` has no INSERT on `attachments`, so `scan_status` cannot be forged through PostgREST.
 
-### Đọc tệp bằng URL ký (W3-06 / M2)
+### 4.1 Reading files through signed URLs (W3-06 / M2)
 
-- `GET /api/tickets/:id/attachments`: kiểm ticket theo RLS; trả `{data:[metadata]}`
-  gồm các trạng thái quét, không trả object_key. Ticket ngoài quyền → 404.
-- `POST /api/attachments/:id/download-url`: cần JWT, kiểm RLS và `clean` → 201
-  `{url,expires_at}`; ngoài quyền → 404; pending/infected/failed → 403.
-- `GET /api/attachments/:id/content?expires=...&signature=...`: capability HMAC-SHA256
-  ràng buộc ID và thời hạn 120 giây. Thiếu/sai/hết hạn/sửa ID/thời hạn → 403;
-  metadata không còn clean → 404; Filer lỗi → 503. Không cần JWT trên đường này.
-- URL dùng cùng origin APISIX, không phải S3 presigned URL. Chỉ API đọc Filer nội bộ;
-  không công bố listener Filer/volume/S3. Phải đổi `ATTACHMENT_SIGNING_KEY` (ít nhất
-  32 byte) trước triển khai thật; thay key vô hiệu mọi liên kết đã cấp.
-- URL là bearer capability: ai có URL còn hạn có thể tải dù quyền ticket của người
-  được cấp vừa đổi. Giới hạn rủi ro bằng TTL 120 giây; metadata clean được kiểm lại
-  mỗi lần tải. Không hứa thu hồi tức thời theo user. Access log gateway không ghi
-  query/JWT; quyền truy cập error log hạ tầng vẫn phải giới hạn vì request URI có
-  thể xuất hiện khi upstream lỗi.
-- Đáp ứng luôn `attachment`, `application/octet-stream`, `nosniff`, `no-store` và
-  `Referrer-Policy: no-referrer`; không render nội dung theo MIME do client khai.
+- `GET /api/tickets/:id/attachments`: checks the ticket under RLS; returns `{data:[metadata]}` including all scan
+  statuses, without object_key. A ticket outside your permissions → 404.
+- `POST /api/attachments/:id/download-url`: needs a JWT, checks RLS and `clean` → 201
+  `{url,expires_at}`; outside your permissions → 404; pending/infected/failed → 403.
+- `GET /api/attachments/:id/content?expires=...&signature=...`: an HMAC-SHA256 capability bound to the ID and a
+  120-second lifetime. Missing/wrong/expired/altered ID/lifetime → 403; metadata no longer clean → 404; Filer
+  error → 503. No JWT is needed on this path.
+- The URL uses the same APISIX origin and is not an S3 presigned URL. Only the API reads the internal Filer;
+  no Filer/volume/S3 listener is published. `ATTACHMENT_SIGNING_KEY` (at least 32 bytes) must be changed before a
+  real deployment; changing the key invalidates every issued link.
+- The URL is a bearer capability: anyone with an unexpired URL can download, even if the grantee's ticket
+  permissions have just changed. The risk is limited by the 120-second TTL; clean metadata is checked again on
+  each download. Immediate per-user revocation is not promised. The gateway access log does not record the
+  query/JWT; access to the infrastructure error log must still be restricted, because the request URI may appear
+  when an upstream fails.
+- Responses are always `attachment`, `application/octet-stream`, `nosniff`, `no-store` and
+  `Referrer-Policy: no-referrer`; content is never rendered according to the client-declared MIME type.
 
-## Máy trạng thái: 9 giá trị, 17 cạnh (DOCX gốc diễn đạt "8 trạng thái")
+## 5. State machine: 9 values, 17 edges
 
-> **Cập nhật 02/11/2026 (đối chiếu code `72f72d7`).** Đầu mục này trước đây ghi
-> "8 trạng thái (9 giá trị chữ thường)". Cách gọi "8 trạng thái" là diễn đạt của DOCX
-> đề án (coi `cancelled` như một cờ khép lại hơn là một trạng thái điều hướng); **code và
-> CSDL hiện hành có 9 giá trị `status`** và **17 cạnh chuyển tiếp**. Đếm trực tiếp:
-> `TICKET_STATUSES` có 9 phần tử (`apps/api/src/state-machine.ts:7-10`), `TRANSITIONS`
-> sinh 3+2+3+3+2+2+2 = 17 cạnh (`state-machine.ts:20-30`), `ROLE_EDGES` có 17 mục
-> (`state-machine.ts:52-72`), và INSERT `private.ticket_transitions` có đúng 17 hàng
-> (`db/migrations/003_ticket_workflow.sql:97-114`). Đồ thị không đổi; chỉ bỏ nhãn "8" dễ gây
-> nhầm. Chạy đơn test đồng bộ API↔DB xác nhận 1:1 (harness chống trôi ghi ở kế hoạch tuần 3).
+The original DOCX describes "8 states".
+
+> **Update 02/11/2026 (checked against code `72f72d7`).** This heading used to say
+> "8 states (9 lowercase values)". "8 states" is the wording of the project DOCX (treating `cancelled` as a
+> closing flag rather than a navigable state); **the current code and database have 9 `status` values** and
+> **17 transition edges**. Direct count: `TICKET_STATUSES` has 9 elements (`apps/api/src/state-machine.ts:7-10`),
+> `TRANSITIONS` produces 3+2+3+3+2+2+2 = 17 edges (`state-machine.ts:20-30`), `ROLE_EDGES` has 17 entries
+> (`state-machine.ts:52-72`), and the INSERT into `private.ticket_transitions` has exactly 17 rows
+> (`db/migrations/003_ticket_workflow.sql:97-114`). The graph is unchanged; only the misleading "8" label was
+> dropped. A single API↔DB sync test confirms the 1:1 match (the anti-drift harness is noted in the week 3 plan).
+> Line numbers refer to that commit.
 
 `new → triaged → assigned → in_progress → waiting_user → resolved → closed`,
-nhánh đặc biệt: `new|assigned|in_progress → pending_approval` (duyệt cấp quyền nhạy cảm),
-`pending_approval → assigned` (duyệt) hoặc `→ new` (từ chối, chỉ Manager),
-`→ cancelled` từ `new|triaged|assigned|waiting_user`; `resolved → in_progress` ( reopen).
-`closed`, `cancelled` là trạng thái cuối. Vai trò theo cạnh:
+special branches: `new|assigned|in_progress → pending_approval` (approval of sensitive access),
+`pending_approval → assigned` (approve) or `→ new` (reject, Manager only),
+`→ cancelled` from `new|triaged|assigned|waiting_user`; `resolved → in_progress` (reopen).
+`closed` and `cancelled` are final states. Roles per edge:
 
-| Cạnh | Ai được đi |
+| Edge | Who may take it |
 | --- | --- |
 | new→triaged, triaged→assigned, assigned→in_progress | Agent, Manager |
 | assigned→pending_approval, in_progress→pending_approval, new→pending_approval | Agent, Manager |
 | in_progress→waiting_user, in_progress→resolved | Agent, Manager |
-| resolved→in_progress | Agent, Manager; requester trong 7 ngày, có lý do 5–2000 ký tự |
-| waiting_user→in_progress | Requester (Employee chủ ticket), Agent, Manager |
-| new/triaged/assigned/waiting_user→cancelled | Requester (Employee chủ ticket), Agent, Manager |
-| pending_approval→assigned (duyệt) | Agent, Manager |
-| pending_approval→new (từ chối) | Chỉ Manager |
-| resolved→closed (xác nhận đóng) | Chỉ requester chủ ticket |
+| resolved→in_progress | Agent, Manager; requester within 7 days, with a reason of 5–2000 characters |
+| waiting_user→in_progress | Requester (Employee who owns the ticket), Agent, Manager |
+| new/triaged/assigned/waiting_user→cancelled | Requester (Employee who owns the ticket), Agent, Manager |
+| pending_approval→assigned (approve) | Agent, Manager |
+| pending_approval→new (reject) | Manager only |
+| resolved→closed (confirm closing) | Only the requester who owns the ticket |
 
-Người tạo chọn **Chưa khắc phục được** để `resolved → in_progress`, gửi `note` bắt buộc
-5–2000 ký tự. Thời hạn 7 ngày lấy từ sự kiện giải quyết gần nhất trong audit, bao gồm
-đúng mốc 7 ngày; sửa `updated_at` không làm mới thời hạn. Nếu không có sự kiện giải
-quyết thì không mở cửa requester. Giữ `assigned_to`, `assigned_team_id`, `sla_due_at`
-và `sla_paused_ms`; kết quả xử lý cũ vẫn có trong timeline, trường `resolution_note`
-được xóa để lần giải quyết mới phải có kết quả mới. Sự kiện/outbox dùng luồng hiện có.
-Quy tắc được kiểm ở trigger migration 028 cho cả API và PostgREST; REST trực tiếp
-phải gửi `X-Status-Note` (dùng ASCII để tương thích HTTP client; nội dung tiếng Việt gửi qua JSON `note` của API).
-API trả 422 khi lý do thiếu/quá hạn (DTO sai định dạng có
-thể trả 400), REST trả SQLSTATE `45006`/`45007`. Phiếu đã đóng không mở lại được.
-API đọc phiếu trả thêm `resolved_at` chỉ đọc, lấy từ audit khi trạng thái là `resolved`.
+The requester chooses **Chưa khắc phục được** (not fixed yet) to move `resolved → in_progress`, sending a required
+`note` of 5–2000 characters. The 7-day window starts from the latest resolution event in the audit, including the
+exact 7-day mark; editing `updated_at` does not renew it. Without a resolution event the requester path is closed.
+`assigned_to`, `assigned_team_id`, `sla_due_at` and `sla_paused_ms` are kept; the old result stays in the timeline
+and the `resolution_note` field is cleared so the next resolution must record a new result. Events/outbox use the
+existing flow. The rule is enforced by the migration 028 trigger for both API and PostgREST; direct REST must send
+`X-Status-Note` (use ASCII for HTTP client compatibility; send Vietnamese text through the API's JSON `note`).
+The API returns 422 when the reason is missing or the window has passed (a malformed DTO may return 400); REST
+returns SQLSTATE `45006`/`45007`. A closed ticket cannot be reopened.
+The ticket read API also returns a read-only `resolved_at`, taken from the audit when the status is `resolved`.
 
-Ticket mới tạo có `status:"new"`, NGOẠI TRỪ Employee (không phải Agent/Manager) tạo
-ticket danh mục `access` → khởi đầu `pending_approval` (RLS INSERT policy `tickets_create_v3`
-chỉ mở đúng cửa này). `assigned_to` luôn `null` ở tuần 3.
+A newly created ticket has `status:"new"`, EXCEPT when an Employee (not an Agent/Manager) creates a ticket in the
+`access` category → it starts as `pending_approval` (the RLS INSERT policy `tickets_create_v3` opens exactly this
+path). `assigned_to` is always `null` in week 3.
 
-## Ticket (schema tuần 3)
+## 6. Ticket (week 3 schema)
 
 `id, requester_id, category_id, title, description, priority, status, assigned_to,
-created_at, updated_at` + các cột MỚI (migration 003):
-`sla_due_at` (timestamptz, = `created_at + sla_policies.resolution_minutes` theo priority,
-tính bằng trigger lúc INSERT), `sla_paused_ms` (bigint **miligiây** tạm dừng cộng dồn khi
-rời `waiting_user`; ngưỡng hiệu lực cộng thêm `max(0, now-waiting_since)` khi còn chờ;
-cờ `sla_breached` do W4-03 dùng), `waiting_since` (timestamptz|null, nội bộ vận hành),
+created_at, updated_at` + NEW columns (migration 003):
+`sla_due_at` (timestamptz, = `created_at + sla_policies.resolution_minutes` by priority,
+computed by a trigger on INSERT), `sla_paused_ms` (bigint, accumulated pause in **milliseconds** when leaving
+`waiting_user`; the effective threshold adds `max(0, now-waiting_since)` while still waiting;
+flag `sla_breached` used by W4-03), `waiting_since` (timestamptz|null, operational internal),
 
-> **Cập nhật 02/11/2026 (đối chiếu code `72f72d7`).** Công thức trần deadline lấy từ trigger
+> **Update 02/11/2026 (checked against code `72f72d7`).** The deadline formula comes from the trigger
 > `private.compute_ticket_sla_due` (`db/migrations/003_ticket_workflow.sql:193-208`:
-> `sla_due_at = created_at + make_interval(mins => resolution_minutes)`). Ngưỡng **hiệu lực** =
-> `sla_due_at + sla_paused_ms + max(0, now − waiting_since)`; **vi phạm** khi
-> `now > ngưỡng hiệu lực` — đúng như `effectiveSlaDeadline` và `isSlaBreached`
-> (`apps/api/src/rules.ts:100-110`). `sla_paused_ms` cộng bằng miligiây khi RỜI `waiting_user`
+> `sla_due_at = created_at + make_interval(mins => resolution_minutes)`). The **effective** threshold =
+> `sla_due_at + sla_paused_ms + max(0, now − waiting_since)`; a **breach** happens when
+> `now > effective threshold` — exactly like `effectiveSlaDeadline` and `isSlaBreached`
+> (`apps/api/src/rules.ts:100-110`). `sla_paused_ms` is added in milliseconds when LEAVING `waiting_user`
 > (`003_ticket_workflow.sql:151-159`, `005_ticket_integrity.sql:110-118`); migration 005
-> REVOKE quyền UPDATE các cột SLA khỏi `authenticated` nên client không tự sửa được
-> (`005_ticket_integrity.sql:68`). Giá trị `resolution_minutes` theo priority: low 2880,
+> REVOKEs UPDATE on the SLA columns from `authenticated`, so clients cannot edit them
+> (`005_ticket_integrity.sql:68`). `resolution_minutes` by priority: low 2880,
 > normal 1440, high 480, critical 120 (`db/migrations/002_reference_data.sql:8-9`).
-> Cờ `sla_breached` vẫn dành cho W4-03; tuần 3 chỉ tính và lưu, chưa bật hiển thị.
-`resolution_note` (text|null, 5..2000 khi có giá trị), `request_fields` (jsonb object,
-lưu `fields` đã kiểm tra theo danh mục).
+> The `sla_breached` flag is reserved for W4-03; week 3 only computes and stores it, without displaying it.
 
-## Bàn lỗi Poka-yoke (message tiếng Việt, không lộ SQL)
+`resolution_note` (text|null, 5..2000 when set), `request_fields` (jsonb object storing the `fields` validated
+against the category).
 
-| Tình huống | HTTP | Message |
-| --- | --- | --- |
-| Cạnh ngoài máy trạng thái (VD `new→resolved`) | 422 | Chuyển trạng thái không hợp lệ với quy trình xử lý yêu cầu. |
-| Trạng thái không tồn tại trong quy trình | 422 | Trạng thái không thuộc quy trình xử lý yêu cầu. |
-| Ticket đã `closed`/`cancelled` hoặc đã ở trạng thái đích | 409 | Yêu cầu đã khép lại… / Yêu cầu đã ở trạng thái này… |
-| Vai trò không được phép đi cạnh (VD Employee `new→triaged`, Agent `pending_approval→new`) | 403 | Vai trò của bạn không được phép chuyển yêu cầu sang trạng thái này. |
-| Chuyển `→ resolved` thiếu/vi phạm `resolution_note` (5..2000) | 422 | Cần ghi chú kết quả xử lý (5–2000 ký tự) trước khi đánh dấu yêu cầu đã xử lý. |
-| `priority:"critical"` khi token không có Manager | 403 | Chỉ Manager mới được đặt độ ưu tiên Critical. |
-| Thiếu trường `required` theo `requirement_fields` | 422 | Thiếu trường bắt buộc: <labels tiếng Việt, phẩy>. |
-| `fields` chứa key ngoài danh mục / value không phải chuỗi 1..500 | 400 | Biểu mẫu chứa trường không thuộc danh mục đã chọn. / Giá trị trường biểu mẫu không hợp lệ (cần chuỗi 1–500 ký tự). |
-| Danh mục không tồn tại/không active | 403 | Danh mục không tồn tại hoặc không khả dụng. |
-| Body ngoài DTO, enum sai, tiêu đề/mô tả sai độ dài | 400 | (ValidationPipe liệt kê từng trường) |
-| RLS từ chối ghi (spoof trạng thái khởi tạo khác `new`/`pending_approval`-access) | 403 | Bạn không có quyền thực hiện thao tác này. |
-| Không thấy ticket theo RLS | 404 | Không tìm thấy yêu cầu. |
-| Upload mới vào phiếu `closed`/`cancelled` | 409 | Phiếu đã đóng hoặc đã hủy nên không thêm tệp được. |
-| Lỗi từ `/rest` (PostgREST) | tùy lỗi | JSON chỉ có `code` và `message`; `details`, `hint` bị bỏ (#90). |
-| Tệp đính kèm quá cỡ (> 10 MiB) hoặc rỗng | 422 | Tệp đính kèm rỗng hoặc vượt trần 10 MiB. |
-| `content_type` ngoài allow-list (tệp đính kèm) | 400 | Loại tệp không được phép tải lên. |
-| clamd báo tệp nhiễm mã độc | 422 | Tệp đính kèm bị đánh dấu mã độc nên đã bị chặn. |
-| clamd timeout/không phản hồi, hoặc SeaweedFS lỗi | 503 | Dịch vụ quét virus chưa sẵn sàng. Vui lòng thử lại. / Không lưu được tệp đính kèm. Vui lòng thử lại. |
-| Ràng buộc dữ liệu phía DB (CK/NOT NULL/FK) | 400 | Dữ liệu không hợp lệ. Kiểm tra danh mục và các trường bắt buộc. |
-| Lỗi nội bộ / DB | 500 / 503 | Không thể xử lý yêu cầu… / Cơ sở dữ liệu chưa sẵn sàng. |
+## 7. Poka-yoke error table
 
-Quy tắc chung: Lỗi: `{statusCode,message}`; message có thể là chuỗi hoặc mảng lỗi validation.
-Phân trang limit 1..100, offset 0..100000. Không trả tổng giả.
-Không chấp nhận trường ngoài DTO (`requester_id/status/assigned_to/sla_*` do hệ thống kiểm soát).
+Messages are returned in Vietnamese and never expose SQL.
 
-Employee chỉ đọc dữ liệu của mình; Agent và Manager đọc tất cả yêu cầu.
-RLS áp dụng giống nhau qua API và PostgREST; máy trạng thái + vai trò còn được trigger
-`private.guard_ticket_update()` thực thi ở mức DB (SQLSTATE 45001/45002/45003 được API
-map về các message ở bảng trên). Audit `ticket_events` do PostgreSQL sinh trong cùng giao
-dịch, không nhận thẳng từ browser. Schema `private` và tài khoản database không phơi cho web.
-Nghiệp vụ còn lại của các tuần sau: phân công `assigned_to`, dashboard, SLA breach flag.
+| Situation | HTTP | Message (verbatim) | English meaning |
+| --- | --- | --- | --- |
+| Edge outside the state machine (e.g. `new→resolved`) | 422 | Chuyển trạng thái không hợp lệ với quy trình xử lý yêu cầu. | Invalid transition for the request workflow. |
+| Status does not exist in the workflow | 422 | Trạng thái không thuộc quy trình xử lý yêu cầu. | Status is not part of the request workflow. |
+| Ticket already `closed`/`cancelled` or already in the target status | 409 | Yêu cầu đã khép lại… / Yêu cầu đã ở trạng thái này… | The request is already closed… / already in this status… |
+| Role not allowed on the edge (e.g. Employee `new→triaged`, Agent `pending_approval→new`) | 403 | Vai trò của bạn không được phép chuyển yêu cầu sang trạng thái này. | Your role may not move the request to this status. |
+| `→ resolved` with a missing/invalid `resolution_note` (5..2000) | 422 | Cần ghi chú kết quả xử lý (5–2000 ký tự) trước khi đánh dấu yêu cầu đã xử lý. | A resolution note (5–2000 characters) is required before marking the request resolved. |
+| `priority:"critical"` when the token has no Manager role | 403 | Chỉ Manager mới được đặt độ ưu tiên Critical. | Only Managers may set Critical priority. |
+| Missing `required` fields per `requirement_fields` | 422 | Thiếu trường bắt buộc: <Vietnamese labels, comma separated>. | Missing required fields: … |
+| `fields` contains a key outside the category / a value that is not a 1..500 string | 400 | Biểu mẫu chứa trường không thuộc danh mục đã chọn. / Giá trị trường biểu mẫu không hợp lệ (cần chuỗi 1–500 ký tự). | The form contains a field outside the chosen category. / Invalid form field value (a 1–500 character string is required). |
+| Category does not exist/is not active | 403 | Danh mục không tồn tại hoặc không khả dụng. | The category does not exist or is unavailable. |
+| Body outside the DTO, wrong enum, wrong title/description length | 400 | (ValidationPipe lists each field) | |
+| RLS rejects the write (spoofed initial status other than `new`/`pending_approval`-access) | 403 | Bạn không có quyền thực hiện thao tác này. | You do not have permission to perform this action. |
+| Ticket not visible under RLS | 404 | Không tìm thấy yêu cầu. | Request not found. |
+| New upload to a `closed`/`cancelled` ticket | 409 | Phiếu đã đóng hoặc đã hủy nên không thêm tệp được. | The ticket is closed or cancelled, so no files can be added. |
+| Error from `/rest` (PostgREST) | depends | JSON with only `code` and `message`; `details` and `hint` are dropped (#90). | |
+| Attachment too large (> 10 MiB) or empty | 422 | Tệp đính kèm rỗng hoặc vượt trần 10 MiB. | The attachment is empty or exceeds the 10 MiB cap. |
+| `content_type` outside the allow-list (attachments) | 400 | Loại tệp không được phép tải lên. | This file type may not be uploaded. |
+| clamd reports the file as infected | 422 | Tệp đính kèm bị đánh dấu mã độc nên đã bị chặn. | The attachment was flagged as malware and blocked. |
+| clamd timeout/no response, or SeaweedFS error | 503 | Dịch vụ quét virus chưa sẵn sàng. Vui lòng thử lại. / Không lưu được tệp đính kèm. Vui lòng thử lại. | The virus scanning service is not ready. Please try again. / Could not store the attachment. Please try again. |
+| Database constraint (CK/NOT NULL/FK) | 400 | Dữ liệu không hợp lệ. Kiểm tra danh mục và các trường bắt buộc. | Invalid data. Check the category and required fields. |
+| Internal / DB error | 500 / 503 | Không thể xử lý yêu cầu… / Cơ sở dữ liệu chưa sẵn sàng. | Cannot process the request… / The database is not ready. |
 
-## Bảo vệ dữ liệu ticket (sec-dev)
+General rules: errors are `{statusCode,message}`; message may be a string or an array of validation errors.
+Pagination limit 1..100, offset 0..100000. No fake totals.
+Fields outside the DTO are not accepted (`requester_id/status/assigned_to/sla_*` are controlled by the system).
 
-Migration 005 áp cùng quy tắc tạo ticket cho API và PostgREST: Employee tạo loại
-access phải gửi trạng thái pending_approval; các trường theo danh mục phải đầy đủ,
-đúng key, đúng kiểu và tối đa 500 ký tự. Trường optional rỗng bị loại sau trim.
-PostgREST thiếu trường trả 422; trường sai trả 400; trạng thái khởi tạo sai trả 403.
-Các ticket lịch sử được giữ nguyên khi nâng cấp.
+Employees read only their own data; Agents and Managers read all requests.
+RLS applies the same way through the API and PostgREST; the state machine + roles are also enforced at the DB level
+by the trigger `private.guard_ticket_update()` (SQLSTATE 45001/45002/45003 are mapped by the API to the messages
+in the table above). The `ticket_events` audit is produced by PostgreSQL in the same transaction and is never
+accepted directly from the browser. The `private` schema and database accounts are not exposed to the web.
+Business work left for later weeks: `assigned_to` assignment, dashboard, SLA breach flag.
 
-SLA/thời gian do trigger quản lý, client không được PATCH trực tiếp. Chỉ được ghi
-resolution_note khi chuyển sang resolved; reopen xóa ghi chú hiện tại để lần xử lý
-sau bắt buộc có kết quả mới. Event resolved giữ resolution_note của chính lần đó,
-không mất lịch sử khi reopen. Màn chi tiết hiển thị trường động và kết quả xử lý.
+## 8. Ticket data protection (sec-dev)
 
-## Hợp đồng lưu tệp và nghiệm thu
+Migration 005 applies the same ticket creation rules to the API and PostgREST: an Employee creating an access
+ticket must send the pending_approval status; category fields must be complete, with the right keys, the right type
+and at most 500 characters. Empty optional fields are dropped after trimming.
+PostgREST returns 422 for missing fields, 400 for wrong fields and 403 for a wrong initial status.
+Historical tickets are kept unchanged on upgrade.
 
-JSON/base64 là hợp đồng đã chọn, không phải giới hạn của lockfile. Browser/API buffer
-tệp trong RAM. Unit/integration dùng clamd/Filer giả để thử lỗi; stack CI quét EICAR
-68 byte bằng ClamAV thật và đối chiếu bytes SeaweedFS, sau đó browser kiểm upload/
-download trên cùng stack. Đọc kết quả artifact của đúng SHA, không suy từ số unit test.
+SLA/time are managed by triggers and clients cannot PATCH them directly. `resolution_note` can only be written when
+moving to resolved; reopening clears the current note so the next resolution must record a new result. The
+resolved event keeps that resolution's own resolution_note, so history is not lost on reopen. The detail screen
+shows the dynamic fields and the result.
 
-## Dữ liệu liên kết JSON-LD/DCAT (W5-04)
+## 9. File storage contract and acceptance
 
-Ngoài tiền tố `/api`, công khai, chỉ `GET`/`HEAD`, không cần `Authorization`:
+JSON/base64 is the chosen contract, not a limitation of the lockfile. The browser/API buffer the file in RAM.
+Unit/integration tests use fake clamd/Filer to exercise errors; the CI stack scans the 68-byte EICAR file with real
+ClamAV and compares SeaweedFS bytes, then the browser checks upload/download on the same stack. Read the artifact
+results for the exact SHA; do not infer them from unit test counts.
 
-- `GET /ld/catalog`: `dcat:Catalog` có `dct:title`, `dct:modified` và đúng ba `dcat:Dataset`
-  (`#tickets`, `#ticket-events`, `#sla-policies`), mỗi bộ có `dct:license` (CC0 1.0),
-  `dct:modified` (`xsd:date`), `dcat:keyword: "Dữ liệu giả lập"` và `dcat:distribution`
-  trỏ `/data/synthetic/{code}.json`.
+## 10. JSON-LD/DCAT linked data (W5-04)
+
+Outside the `/api` prefix, public, `GET`/`HEAD` only, no `Authorization` needed:
+
+- `GET /ld/catalog`: a `dcat:Catalog` with `dct:title`, `dct:modified` and exactly three `dcat:Dataset`
+  (`#tickets`, `#ticket-events`, `#sla-policies`), each with `dct:license` (CC0 1.0),
+  `dct:modified` (`xsd:date`), `dcat:keyword: "Dữ liệu giả lập"` (synthetic data) and a `dcat:distribution`
+  pointing to `/data/synthetic/{code}.json`.
 - `GET /ld/services/{code}` (`schema:Service`), `GET /ld/request-types/{code}`
   (`schema:DefinedTerm`), `GET /ld/device-types/{code}` (`schema:Product`): `@id`,
-  `schema:name`, `schema:identifier`, thêm `schema:description` khi có.
-- `GET /ld/services`, `GET /ld/request-types` và `GET /ld/device-types`: `@graph` của nhóm,
-  chỉ gồm tài nguyên đang hoạt động và có URI hợp lệ.
-- `@context` nhúng sẵn (`dcat`, `dct`, `schema`, `xsd`), `@id` là IRI tương đối theo origin.
+  `schema:name`, `schema:identifier`, plus `schema:description` when present.
+- `GET /ld/services`, `GET /ld/request-types` and `GET /ld/device-types`: the group's `@graph`,
+  containing only active resources with a valid URI.
+- `@context` is embedded (`dcat`, `dct`, `schema`, `xsd`); `@id` is an IRI relative to the origin.
   `Content-Type: application/ld+json; charset=utf-8`, `Cache-Control: public, max-age=300`.
-- Mã không khớp `^[a-z][a-z0-9_-]{1,39}$`, mã không tồn tại/ngừng dùng, nhóm hay đường
-  dẫn khác dưới `/ld/` trả `404 {"message":"Không tìm thấy tài nguyên dữ liệu liên kết."}`.
-  Gateway chỉ nhận `GET`/`HEAD`; phương thức khác không tới API.
+- A code that does not match `^[a-z][a-z0-9_-]{1,39}$`, a code that does not exist/is retired, or any other group or
+  path under `/ld/` returns `404 {"message":"Không tìm thấy tài nguyên dữ liệu liên kết."}` (linked data resource
+  not found). The gateway accepts only `GET`/`HEAD`; other methods never reach the API.
 
-## Báo cáo Metabase (W5-06)
+## 11. Metabase reports (W5-06)
 
-`GET /api/analytics/embed` yêu cầu JWT có vai trò `Manager`. Trả `{"url":"…"}`
-với chữ ký cho một dashboard, hạn 5 phút, và `Cache-Control: no-store`.
-Tài khoản chưa đăng nhập nhận 401, Employee và Agent nhận 403. API trả 503 khi
-Metabase chưa được cấu hình trong hồ sơ `full`.
+`GET /api/analytics/embed` requires a JWT with the `Manager` role. It returns `{"url":"…"}`
+signed for one dashboard, valid for 5 minutes, with `Cache-Control: no-store`.
+Unauthenticated calls get 401; Employees and Agents get 403. The API returns 503 when Metabase is not configured
+in the `full` profile.
 
-## Đề nghị cấp thiết bị và luồng duyệt (W5-02, migration 018)
+## 12. Device requests and approval flow (W5-02, migration 018)
 
-**Quản lý trực tiếp** là người có vai trò `Manager` và claim JWT `department` trùng đơn vị của đề nghị.
-Đơn vị là thuộc tính người dùng Keycloak `department` (mã chữ thường, số, gạch nối; chỉ quản trị viên
-sửa được), đi vào access token qua mapper của client. PostgreSQL đóng dấu `device_requests.department`
-từ claim lúc tạo; trình duyệt không gửi được trường này. Tài khoản chưa có đơn vị nhận 422
-(SQLSTATE `45014`). Tài khoản demo: `employee.a` và `manager.1` thuộc `phong-hanh-chinh`,
-`employee.b` thuộc `phong-ke-toan` (chưa có Manager nên đề nghị ở trạng thái chờ), `agent.*` thuộc `phong-cntt`.
+The **direct manager** is a user with the `Manager` role whose JWT claim `department` matches the request's
+department. The department is the Keycloak user attribute `department` (lowercase letters, digits, hyphens;
+editable by administrators only), carried into the access token by the client's mapper. PostgreSQL stamps
+`device_requests.department` from the claim at creation; the browser cannot send this field. Accounts without a
+department get 422 (SQLSTATE `45014`). Demo accounts: `employee.a` and `manager.1` belong to `phong-hanh-chinh`,
+`employee.b` to `phong-ke-toan` (no Manager yet, so its requests stay pending), `agent.*` to `phong-cntt`.
 
-Máy trạng thái chỉ định nghĩa ở PostgreSQL (ứng dụng 2 không có backend riêng):
+The state machine is defined only in PostgreSQL (app 2 has no backend of its own):
 
-| Từ | Sang | Ai được làm | Ghi chú |
+| From | To | Who | Notes |
 |---|---|---|---|
-| `pending` | `approved` | Manager cùng đơn vị, không phải người đề nghị | ghi chú tùy chọn |
-| `pending` | `rejected` | Manager cùng đơn vị, không phải người đề nghị | lý do 5–2000 ký tự |
+| `pending` | `approved` | Manager of the same department, not the requester | optional note |
+| `pending` | `rejected` | Manager of the same department, not the requester | reason of 5–2000 characters |
 | `approved` | `preparing` | Agent (IT) | |
 | `preparing` | `handed_over` | Agent (IT) | |
 
-- Đổi trạng thái: `POST /rest/rpc/transition_device_request` với `{"p_id","p_to","p_note"}` và token người
-  dùng; trả dòng `device_requests` mới. Vai trò `authenticated` không có quyền `UPDATE` trên bảng.
-- Lỗi PostgREST mang `code`: `45011` sai thứ tự, `45012` sai vai trò/đơn vị, `45013` thiếu lý do từ chối,
-  `45014` thiếu đơn vị; đề nghị không đọc được trả 404 (không lộ sự tồn tại). `/api` ánh xạ các mã này
-  sang thông báo tiếng Việt cố định (422/403).
-- Quyền đọc (RLS, thay policy "mọi staff" cũ): người đề nghị thấy đề nghị của mình; Manager thấy đề nghị
-  của đơn vị mình; Agent chỉ thấy `approved`, `preparing`, `handed_over`.
-- Lịch sử: `GET /rest/device_request_events?request_id=eq.<id>` trả `from_status`, `to_status`, `actor_id`,
-  `actor_type` (`user|system|ai`), `actor_name`, `note`, `created_at` theo đúng quyền đọc đề nghị;
-  chỉ trigger ghi được bảng này.
-- `GET/POST /api/device-requests` giữ nguyên; kết quả có thêm `department`, `decided_*`, `prepared_*`,
-  `handed_over_*`, `updated_at`. Trạng thái `fulfilled` cũ được chuyển thành `handed_over`.
+- Change status: `POST /rest/rpc/transition_device_request` with `{"p_id","p_to","p_note"}` and the user's token;
+  returns the new `device_requests` row. The `authenticated` role has no `UPDATE` permission on the table.
+- PostgREST errors carry a `code`: `45011` wrong order, `45012` wrong role/department, `45013` missing rejection
+  reason, `45014` missing department; an unreadable request returns 404 (its existence is not revealed). `/api`
+  maps these codes to fixed Vietnamese messages (422/403).
+- Read permission (RLS, replacing the old "all staff" policy): requesters see their own requests; Managers see
+  their department's requests; Agents see only `approved`, `preparing`, `handed_over`.
+- History: `GET /rest/device_request_events?request_id=eq.<id>` returns `from_status`, `to_status`, `actor_id`,
+  `actor_type` (`user|system|ai`), `actor_name`, `note`, `created_at` under the same read permissions as the
+  request; only triggers can write this table.
+- `GET/POST /api/device-requests` are unchanged; results also include `department`, `decided_*`, `prepared_*`,
+  `handed_over_*`, `updated_at`. The old `fulfilled` status was converted to `handed_over`.
 
-Thông báo: mỗi bước tạo / duyệt / từ chối / bàn giao ghi một dòng outbox `destination=device_request`
-(phong bì chỉ có ID, trạng thái và mã đơn vị). `OutboxDispatcher` gửi tới workflow n8n
-`device-request` (`DEVICE_REQUEST_WEBHOOK_URL`), n8n gọi `POST /api/system/device-events/:id/process`
-bằng token dịch vụ và nhận ACK `{event_id,result:"notification",request_id,notification:{kind,audience,team_id}}`
-(`audience`: `manager` khi có đề nghị, `it` khi đã duyệt, `requester` khi từ chối/bàn giao). Tin Mattermost
-chỉ gồm loại sự kiện, mã đề nghị và mã sự kiện. API tra khóa kênh từ đề nghị và lease đang giữ trong
-PostgreSQL. Kênh riêng của nhóm IT dùng khóa `device-it`, kênh của quản lý dùng
-`device-manager:<department>`, kênh cá nhân dùng `device-requester:<Keycloak-sub>`. Cấu hình ánh xạ trong
-`MATTERMOST_TEAM_CHANNELS`. Nếu thiếu kênh, outbox thử lại theo giới hạn hiện hành. Bước "IT chuẩn bị"
-không phát thông báo.
+Notifications: each create / approve / reject / handover step writes an outbox row `destination=device_request`
+(the envelope has only the ID, status and department code). `OutboxDispatcher` sends it to the n8n workflow
+`device-request` (`DEVICE_REQUEST_WEBHOOK_URL`); n8n calls `POST /api/system/device-events/:id/process`
+with the service token and receives the ACK `{event_id,result:"notification",request_id,notification:{kind,audience,team_id}}`
+(`audience`: `manager` for a new request, `it` once approved, `requester` on rejection/handover). Mattermost
+messages contain only the event kind, request ID and event ID. The API looks up the channel key from the request
+and the lease held in PostgreSQL. The IT team's private channel uses the key `device-it`, the manager channel
+`device-manager:<department>`, the personal channel `device-requester:<Keycloak-sub>`. The mapping is configured in
+`MATTERMOST_TEAM_CHANNELS`. If a channel is missing, the outbox retries within the current limits. The "IT
+preparing" step sends no notification.
 
-## Biên bản bàn giao thiết bị (W5-03, migration 019)
+## 13. Device handover records (W5-03, migration 019)
 
-Khi đề nghị sang `handed_over`, API sinh một tệp PDF A4 (PDFKit, phông Noto Sans nhúng) và lưu SeaweedFS tại
-`device-handover/<id>.pdf`; `device_requests` có thêm `handover_key`, `handover_size_bytes`,
-`handover_generated_at`. Nội dung: mã đề nghị, đơn vị, người nhận, loại và số lượng thiết bị, người duyệt,
-người bàn giao, thời điểm duyệt và bàn giao (giờ Việt Nam). Tên người lấy từ `device_request_events`;
-biên bản **không** chứa lý do đề nghị hay ghi chú duyệt.
+When a request moves to `handed_over`, the API generates an A4 PDF (PDFKit, embedded Noto Sans font) and stores it in
+SeaweedFS at `device-handover/<id>.pdf`; `device_requests` gains `handover_key`, `handover_size_bytes`,
+`handover_generated_at`. Content: request ID, department, recipient, device type and quantity, approver,
+handover agent, approval and handover times (Vietnam time). Names come from `device_request_events`;
+the record does **not** contain the request reason or approval notes.
 
-- Sinh tự động: workflow n8n `device-request` gọi `POST /api/system/device-events/:id/process`; với sự kiện
-  bàn giao API tạo biên bản trước khi trả ACK. Kho tệp lỗi → 503, outbox thử lại; gọi lặp không sinh lại.
-- Khi tự động hóa tắt: lần lấy liên kết đầu tiên của người có quyền sẽ tạo biên bản.
-- `POST /api/device-requests/:id/handover-url` (JWT): người đề nghị, người đã duyệt đề nghị và IT nhận
-  `{url, expires_at}`; không đọc được đề nghị → 404; chưa bàn giao → 409; kho tệp lỗi → 503.
-- `GET /api/device-handovers/:id/content?expires=&signature=`: không cần JWT, chữ ký HMAC hạn 120 giây
-  (khóa `ATTACHMENT_SIGNING_KEY`, tiền tố riêng nên không dùng lẫn với tệp đính kèm); trả
+- Automatic generation: the n8n workflow `device-request` calls `POST /api/system/device-events/:id/process`; for
+  the handover event the API creates the record before returning the ACK. File storage error → 503 and the outbox
+  retries; repeated calls do not regenerate it.
+- When automation is off: the first link request by an authorised person creates the record.
+- `POST /api/device-requests/:id/handover-url` (JWT): the requester, the approver of the request and IT receive
+  `{url, expires_at}`; request not readable → 404; not handed over yet → 409; file storage error → 503.
+- `GET /api/device-handovers/:id/content?expires=&signature=`: no JWT needed, HMAC signature valid for 120 seconds
+  (key `ATTACHMENT_SIGNING_KEY`, with its own prefix so it cannot be mixed up with attachments); returns
   `application/pdf`, `Content-Disposition: attachment`, `Cache-Control: private, no-store`.
-- Khóa tệp chỉ ghi được qua hàm `private.set_device_handover` (một lần, đúng mẫu khóa, đề nghị đã bàn giao);
-  schema `private` không lộ qua PostgREST nên trình duyệt không tự đặt được.
+- The file key can only be written through `private.set_device_handover` (once, matching the key pattern, request
+  already handed over); the `private` schema is not exposed through PostgREST, so the browser cannot set it.
 
-Hạn chế đã biết: chữ trong PDF hiển thị và in đúng tiếng Việt, nhưng sao chép/tìm kiếm văn bản trong tệp
-có thể sai dấu ở một số trình đọc (bảng ToUnicode của phông tập con).
-## Trợ lý Desk (W6-03)
+Known limitation: Vietnamese text in the PDF displays and prints correctly, but copying/searching text in the file
+may lose diacritics in some readers (ToUnicode table of the subset font).
 
-### Hội thoại có lịch sử
+## 14. Desk assistant (W6-03)
 
-Kết thúc lượt trả lời dùng `POST /internal/assistant-sessions/:id/turns/:turnId/finish`
-trong mạng Compose, nhận `{owner_id,result}` và HMAC `X-DXDesk-Assistant-Proof`
-trên `[owner_id,"finish:<session>:<turn>",result]`. Không phụ thuộc thời hạn JWT lúc
-bắt đầu stream. Chỉ cập nhật lượt đã tạo, vẫn dùng role `authenticated` và RLS của
-chủ sở hữu; không tạo lượt mới hoặc làm mới token người dùng. Route này không được
-công bố qua APISIX. Endpoint finish dưới `/api` được giữ cho tương thích và vẫn kiểm JWT.
+### 14.1 Conversations with history
 
-- `GET /api/assistant-sessions?offset=0` trả `{data,has_more}` theo hoạt động gần nhất, 50 hội thoại/trang.
-- `POST /api/assistant-sessions` nhận `{}` và tạo hội thoại riêng của tài khoản JWT.
-- `GET /api/assistant-sessions/:id?before=<ordinal>` trả `{session,turns,has_more}`, 40 lượt gần nhất theo thứ tự cũ đến mới.
-  GET chỉ đọc dưới owner RLS, không khóa hàng hoặc cập nhật dữ liệu. Lượt `pending` hết lease được chiếu thành `interrupted` với metadata lỗi cố định; các đường ghi vẫn khóa và thu hồi lease hết hạn.
-- `GET /api/assistant-sessions/proposals/:id` trả đề xuất pending còn hạn hoặc `status: applied` cùng `result` đã lưu, kể cả quá hạn. Pending hết hạn, cancelled và đề xuất của người khác trả 404.
-- `PATCH /api/assistant-sessions/:id` nhận `{title}` từ 1 đến 100 ký tự.
-- `DELETE /api/assistant-sessions/:id` trả 204 và xóa cả tin nhắn cùng bộ nhớ hội thoại.
-- `POST /api/assistant/chat` tiếp tục hỗ trợ `{question}`. Giao diện có lịch sử gửi
-  `{question,session_id,request_id}`; `request_id` là UUID do client tạo để thử lại
-  cùng một lượt mà không nhân đôi tin nhắn. Câu hỏi nhận tối đa 8.000 ký tự.
-- Luồng NDJSON có thêm sự kiện `turn` với mã lượt, mã hội thoại và tên tự động.
-  `done` được gửi sau khi lưu câu trả lời. Dừng hoặc mất kết nối lưu trạng thái
-  `interrupted`, lỗi mô hình lưu `error` kèm phần phản hồi đã có.
-- Các endpoint `POST /api/assistant-sessions/:id/turns/start` và
-  `POST /api/assistant-sessions/:id/turns/:turnId/finish` dành cho dịch vụ trợ lý.
-  Chúng yêu cầu JWT và HMAC bằng `ASSISTANT_ACTION_KEY`, ký chủ sở hữu, scope và
-  nguyên body JSON. Client web nhận quyền tạo/đổi tên/xóa hội thoại và đọc lịch sử.
-- Đề xuất trong hội thoại được lưu kèm công cụ, tham số, hạn 5 phút và trạng thái
-  xác nhận. Công cụ ghi ký thêm mã hội thoại, kiểm tra hội thoại còn tồn tại dưới
-  cùng khóa giao dịch trước khi tạo dữ liệu và cập nhật trạng thái đề xuất.
-- RLS áp dụng chủ sở hữu cho cả Employee, Agent và Manager. Hội thoại của tài khoản
-  khác trả 404. GET lịch sử dùng `Cache-Control: no-store`.
+Finishing a turn uses `POST /internal/assistant-sessions/:id/turns/:turnId/finish`
+inside the Compose network, accepting `{owner_id,result}` and the HMAC `X-DXDesk-Assistant-Proof`
+over `[owner_id,"finish:<session>:<turn>",result]`. It does not depend on the JWT lifetime at the start of the
+stream. It only updates an existing turn, still using the `authenticated` role and the owner's RLS; it never
+creates new turns or refreshes user tokens. This route is not published through APISIX. The finish endpoint under
+`/api` is kept for compatibility and still checks the JWT.
 
-- `POST /api/assistant/chat` (JWT) nhận `{question}` và trả NDJSON. Mỗi dòng có
-  `type` là `step` (label), `delta` (text), `sources` (items gồm title và URL),
-  `proposal` (id, label, fields), `done` hoặc `error` (message).
-- `POST /api/assistant/confirm` (JWT) nhận `{id,approve}`. Chỉ tài khoản đã hỏi
-  được quyết định một lần trong 5 phút. Việc xác nhận chuyển đúng tham số đã hiển thị
-  sang Service Desk API bằng JWT hiện tại và mã đề xuất làm `Idempotency-Key`.
-  Với đề xuất hội thoại đã `applied`, xác nhận lại trả 200 và kết quả cũ, không gọi công cụ; hủy trả 409. Sau lỗi xác nhận, web đọc trạng thái từ hội thoại (phân trang đến lượt cũ nếu cần); nếu đọc cũng lỗi thì giữ đề xuất, không suy diễn hết hạn từ 409.
-- Trợ lý lấy danh sách công cụ theo JWT từ
-  `GET /api/assistant-tools` (`{tools: string[]}`), và gọi
-  `POST /api/assistant-tools/{tên_cố_định}` với tham số JSON. Khi danh sách công cụ
-  không có quyền ghi, người dùng vẫn có thể tra Wiki và dùng các công cụ chỉ đọc.
-  API công cụ kiểm tra RLS, xác nhận chữ ký nội bộ của hành động ghi và lưu mã
-  chống tạo trùng cùng giao dịch. Task của Manager có thể đọc theo ID tại
-  `GET /api/assistant-tools/tasks/{id}`. Outbox gửi ID của task vào kênh vận hành Mattermost.
-- Hai endpoint trợ lý chỉ có upstream khi chạy hồ sơ `full`. Model chat dùng
-  `ASSISTANT_CHAT_MODEL` và được tải một lần như model nhúng. Tên mặc định
-  `qwen3:4b` là ứng viên để kiểm thử, quyết định mô hình thuộc W6-05.
+- `GET /api/assistant-sessions?offset=0` returns `{data,has_more}` by most recent activity, 50 conversations per page.
+- `POST /api/assistant-sessions` accepts `{}` and creates a conversation owned by the JWT account.
+- `GET /api/assistant-sessions/:id?before=<ordinal>` returns `{session,turns,has_more}`, the 40 most recent turns from oldest to newest.
+  The GET only reads under owner RLS and neither locks rows nor updates data. A `pending` turn whose lease has expired is projected as `interrupted` with fixed error metadata; write paths still lock and reclaim expired leases.
+- `GET /api/assistant-sessions/proposals/:id` returns an unexpired pending proposal or `status: applied` with the stored `result`, even after expiry. Expired pending, cancelled and other people's proposals return 404.
+- `PATCH /api/assistant-sessions/:id` accepts `{title}` of 1 to 100 characters.
+- `DELETE /api/assistant-sessions/:id` returns 204 and deletes the messages and the conversation memory.
+- `POST /api/assistant/chat` still supports `{question}`. The history-aware interface sends
+  `{question,session_id,request_id}`; `request_id` is a client-generated UUID for retrying the same turn without
+  duplicating messages. Questions accept up to 8,000 characters.
+- The NDJSON stream adds a `turn` event with the turn ID, conversation ID and automatic title.
+  `done` is sent after the answer is stored. Stopping or losing the connection stores the status
+  `interrupted`; a model error stores `error` together with the partial answer.
+- The endpoints `POST /api/assistant-sessions/:id/turns/start` and
+  `POST /api/assistant-sessions/:id/turns/:turnId/finish` are for the assistant service.
+  They require a JWT and an HMAC with `ASSISTANT_ACTION_KEY`, signing the owner, scope and the whole JSON body.
+  The web client may create/rename/delete conversations and read history.
+- Proposals in a conversation are stored with the tool, parameters, a 5-minute expiry and the confirmation status.
+  Write tools additionally sign the conversation ID and check that the conversation still exists under the same
+  transaction lock before creating data and updating the proposal status.
+- RLS applies ownership to Employees, Agents and Managers alike. Another account's conversation returns 404.
+  History GETs use `Cache-Control: no-store`.
 
-### Giao diện duyệt đề xuất AI (W6-09)
+- `POST /api/assistant/chat` (JWT) accepts `{question}` and returns NDJSON. Each line has a
+  `type` of `step` (label), `delta` (text), `sources` (items with title and URL),
+  `proposal` (id, label, fields), `done` or `error` (message).
+- `POST /api/assistant/confirm` (JWT) accepts `{id,approve}`. Only the account that asked may decide, once, within
+  5 minutes. Confirmation passes exactly the displayed parameters to the Service Desk API with the current JWT and
+  the proposal ID as the `Idempotency-Key`.
+  For a conversation proposal that is already `applied`, confirming again returns 200 with the old result without
+  calling the tool; cancelling returns 409. After a confirmation error, the web app reads the status from the
+  conversation (paging back to older turns if needed); if reading also fails it keeps the proposal and does not
+  infer expiry from a 409.
+- The assistant gets the tool list for the JWT from
+  `GET /api/assistant-tools` (`{tools: string[]}`) and calls
+  `POST /api/assistant-tools/{fixed_name}` with JSON parameters. When the tool list has no write permission, the
+  user can still search the Wiki and use read-only tools.
+  The tools API checks RLS, verifies the internal signature of write actions and stores an anti-duplication key in
+  the same transaction. A Manager's task can be read by ID at
+  `GET /api/assistant-tools/tasks/{id}`. The outbox sends the task ID to the Mattermost operations channel.
+- The two assistant endpoints only have an upstream when running the `full` profile. The chat model uses
+  `ASSISTANT_CHAT_MODEL` and is loaded once like the embedding model. The default name
+  `qwen3:4b` is a candidate for testing; the model decision belongs to W6-05.
 
-Giao diện đọc `GET /api/tickets/{id}/ai-suggestion` trong hồ sơ `full`.
-Không có đề xuất thì trả 204 hoặc 404. Một đề xuất có `id`, `category_id`,
-`team_id`, `priority` và `summary`.
+### 14.2 AI suggestion review interface (W6-09)
 
-`POST /api/tickets/{id}/ai-suggestion/decision` nhận `{id,action:"ignore"}`
-hoặc `{id,action:"accept",values:{category_id,team_id,priority,summary}}`.
-Service Desk API chỉ cho Agent/Manager quyết định một lần trên phiên bản phiếu
-còn hiệu lực. Danh mục chỉ thay đổi khi giữ được quy tắc phê duyệt và các trường
-đã nhập. Đề xuất dùng tóm tắt trích từ phiếu, giới hạn mức ưu tiên thiết lập ở
-`low`, `normal` và `high`. Chỉ khi xác nhận mới cập nhật thuộc tính phiếu.
-Sau khi xác nhận, giao diện tải lại phiếu và lịch sử để hiển thị
-`ai_suggestion_applied` theo `actor_type` do backend ghi.
+The interface reads `GET /api/tickets/{id}/ai-suggestion` in the `full` profile.
+Without a suggestion it returns 204 or 404. A suggestion has `id`, `category_id`,
+`team_id`, `priority` and `summary`.
+
+`POST /api/tickets/{id}/ai-suggestion/decision` accepts `{id,action:"ignore"}`
+or `{id,action:"accept",values:{category_id,team_id,priority,summary}}`.
+The Service Desk API lets an Agent/Manager decide only once on the current ticket version.
+The category only changes when the approval rules and the entered fields can be kept. Suggestions use a summary
+extracted from the ticket, and the priority they can set is limited to `low`, `normal` and `high`. Ticket
+attributes are updated only on confirmation.
+After confirming, the interface reloads the ticket and history to show `ai_suggestion_applied` with the
+`actor_type` written by the backend.

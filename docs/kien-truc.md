@@ -1,32 +1,41 @@
-# Kiến trúc DX-Desk
+# DX-Desk architecture
 
-Tài liệu mô tả source hiện hành; các lựa chọn và giới hạn giấy phép ở [ADR](adr/README.md)
-và [THIRD-PARTY-NOTICES](../THIRD-PARTY-NOTICES.md). Hồ sơ `full` có AI/Wiki/báo cáo;
-`demo-light` chỉ bật tập dịch vụ nhẹ hơn. Cấu hình dev bind localhost, không phải cấu hình Internet đã harden.
+This document describes the current source; license choices and limits are in the [ADRs](adr/README.md)
+and [THIRD-PARTY-NOTICES](../THIRD-PARTY-NOTICES.md). The `full` profile includes AI/Wiki/reports;
+`demo-light` enables a lighter set of services. The development configuration binds to localhost and is not a
+hardened Internet configuration.
 
-## Ba tầng DX-OS và H-P-D-I
+## Table of contents
 
-| Tầng | Trách nhiệm | Thành phần trong kho |
+1. [The three DX-OS layers and H-P-D-I](#1-the-three-dx-os-layers-and-h-p-d-i)
+2. [Life of a ticket](#2-life-of-a-ticket)
+3. [Zero Trust and permission boundaries](#3-zero-trust-and-permission-boundaries)
+4. [AI, context and voice](#4-ai-context-and-voice)
+5. [Durable data and deployment limits](#5-durable-data-and-deployment-limits)
+
+## 1. The three DX-OS layers and H-P-D-I
+
+| Layer | Responsibility | Components in the repository |
 |---|---|---|
-| 1 — nền tảng dùng chung | Định danh, gateway, dữ liệu, kho tệp, quét tệp và hạ tầng quy trình | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n; Compose và cấu hình versioned |
-| 2 — năng lực nghiệp vụ/cấu hình | Máy trạng thái, SLA, phân quyền dữ liệu, routing, workflow, topic và công cụ AI dùng chung | API NestJS, RLS/trigger/RPC, outbox, `config/doanh-nghiep`, assistant/wiki-index |
-| 3 — ứng dụng và trải nghiệm | Thao tác của người dùng, tri thức, thông báo, phân tích | DX-Desk web, ứng dụng xin thiết bị, Wiki.js, Mattermost, Metabase |
+| 1 — shared platform | Identity, gateway, data, file storage, file scanning and workflow infrastructure | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n; Compose and versioned configuration |
+| 2 — business capabilities/configuration | State machine, SLA, data permissions, routing, workflows, shared AI topics and tools | NestJS API, RLS/triggers/RPC, outbox, `config/doanh-nghiep`, assistant/wiki-index |
+| 3 — applications and experience | User tasks, knowledge, notifications, analytics | DX-Desk web, device request app, Wiki.js, Mattermost, Metabase |
 
-Các tầng mô tả trách nhiệm, không nhất thiết là ba máy chủ. n8n là nền tảng thực thi;
-workflow nghiệp vụ của nó thuộc tầng năng lực. Thay doanh nghiệp ưu tiên sửa cấu hình đã review,
-không nhân bản ứng dụng rồi sửa tên cứng trong source.
+The layers describe responsibilities, not necessarily three servers. n8n is the execution platform; its business
+workflows belong to the capability layer. To serve another enterprise, change reviewed configuration first instead
+of copying the application and editing hard-coded names in the source.
 
-| Trục | Cách hiện thực | Điểm kiểm soát |
+| Axis | Implementation | Control point |
 |---|---|---|
-| H — con người | Employee, Agent, Manager, xác nhận đề xuất AI | Quyền, chủ sở hữu/đơn vị và audit người thực hiện |
-| P — quy trình | Máy trạng thái, phê duyệt, SLA, outbox/n8n | API và DB cùng quy tắc, idempotency và retry |
-| D — dữ liệu | PostgreSQL/RLS, tệp SeaweedFS, JSON-LD/DCAT, báo cáo | Giới hạn hàng/cột, URL tải có hạn, tách dữ liệu công khai và riêng |
-| I — trí tuệ | Gemini qua API tương thích OpenAI, tri thức Wiki/Qdrant, triage | Topic/few-shot, nguồn tri thức, quyền công cụ và xác nhận thao tác ghi |
+| H — human | Employee, Agent, Manager, confirmation of AI proposals | Permissions, owner/department and audit of who acted |
+| P — process | State machine, approvals, SLA, outbox/n8n | Same rules in API and database, idempotency and retries |
+| D — data | PostgreSQL/RLS, SeaweedFS files, JSON-LD/DCAT, reports | Row/column limits, expiring download URLs, public data separated from private data |
+| I — intelligence | Gemini through an OpenAI-compatible API, Wiki/Qdrant knowledge, triage | Topics/few-shot examples, knowledge sources, tool permissions and confirmation of write actions |
 
-`reporting.automation_weekly` đếm **bước xử lý theo actor**, không phải số phiếu hoàn tất hay
-thước đo chính xác thời gian tiết kiệm. Seed synthetic không đại diện vận hành doanh nghiệp.
+`reporting.automation_weekly` counts **processing steps by actor**, not completed tickets nor an exact measure of time
+saved. The synthetic seed does not represent real enterprise operations.
 
-## Luồng một phiếu
+## 2. Life of a ticket
 
 ```mermaid
 sequenceDiagram
@@ -39,88 +48,90 @@ sequenceDiagram
     participant O as Outbox publisher
     participant N as n8n
     participant M as Mattermost
-    E->>W: Đăng nhập, tạo phiếu
-    W->>K: Authorization Code + PKCE (OTP nếu bật)
+    E->>W: Sign in, create ticket
+    W->>K: Authorization Code + PKCE (OTP if enabled)
     K-->>W: Access token
     W->>G: POST /api/tickets + Bearer
-    G->>A: Token hợp lệ, trong giới hạn gateway
+    G->>A: Valid token, within gateway limits
     A->>D: Transaction SET LOCAL role/claims
-    D->>D: RLS, schema, SLA, audit + outbox cùng transaction
-    D-->>A: Phiếu đã commit
-    A-->>W: 201 và ID
-    O->>D: Lấy event chưa giao
-    O->>N: Giao event có định danh
-    N->>G: Gọi /api/system/* bằng service identity
-    G->>A: Kiểm quyền automation
+    D->>D: RLS, schema, SLA, audit + outbox in the same transaction
+    D-->>A: Ticket committed
+    A-->>W: 201 and ID
+    O->>D: Fetch undelivered events
+    O->>N: Deliver identified event
+    N->>G: Call /api/system/* with a service identity
+    G->>A: Check automation permission
     A->>D: Routing/idempotency + audit
-    N->>M: Thông báo loại sự kiện + ID vào kênh riêng
+    N->>M: Notify event kind + ID in the private channel
 ```
 
-Publisher/retry không bảo đảm mạng chỉ giao một lần. Quy tắc nghiệp vụ ghi nhận định danh để
-thử lại không nhân đôi hiệu ứng. n8n dừng thì event còn trong DB; phục hồi cần kiểm cả hiệu ứng
-và thông báo, không chỉ xem container chạy. Ticket/event/outbox commit cùng transaction;
-audit lỗi thì thao tác trạng thái rollback. Claim đồng thời chỉ một Agent thắng.
+The publisher/retry does not guarantee exactly-once delivery over the network. Business rules record identifiers so a
+retry never duplicates an effect. If n8n stops, events stay in the database; recovery must check both the effects and
+the notifications, not just whether the container runs. Ticket, event and outbox commit in the same transaction; if
+the audit fails, the state change rolls back. When agents claim at the same time, only one wins.
 
-Tệp đi qua API để kiểm quyền, giới hạn và quét ClamAV trước khi lưu SeaweedFS.
-Không công khai bucket/Filer. Tải tệp qua API kiểm lại quyền và cấp URL ký ngắn hạn,
-chỉ tệp sạch; URL hết hạn cần xin lại. Biên bản thiết bị PDF cũng đi theo quyền các bên liên quan.
+Files go through the API so permissions and limits are checked and ClamAV scans them before they are stored in
+SeaweedFS. Buckets/Filer are never public. Downloads go through the API, which checks permissions again and issues a
+short-lived signed URL for clean files only; an expired URL must be requested again. Device handover PDFs follow the
+permissions of the parties involved as well.
 
-## Zero-Trust và ranh giới quyền
+## 3. Zero Trust and permission boundaries
 
-Keycloak quản lý định danh, role, thuộc tính đơn vị và MFA. Web dùng PKCE;
-gateway kiểm chữ ký/issuer/audience/hạn token và giới hạn tần suất/kích thước request.
-API vẫn xác minh token, DTO và quy tắc nghiệp vụ; không tin dữ liệu role/owner trong body.
-API và PostgREST truy cập qua role hạn chế, **NOBYPASSRLS**, với claims cục bộ transaction.
-PostgreSQL RLS/trigger/RPC là ranh giới cuối nên gọi REST trực tiếp không bỏ qua quyền.
-Không dùng tài khoản owner/superuser làm kết nối API phục vụ người dùng.
+Keycloak manages identities, roles, department attributes and MFA. The web app uses PKCE; the gateway checks the
+token signature/issuer/audience/expiry and limits request rate and size. The API still verifies the token, DTOs and
+business rules; it never trusts role/owner data in the body. The API and PostgREST connect with restricted roles,
+**NOBYPASSRLS**, with transaction-local claims. PostgreSQL RLS/triggers/RPC are the final boundary, so calling REST
+directly does not bypass permissions. Owner/superuser accounts are never used as the API connection that serves
+users.
 
-Employee đọc phiếu của mình; Agent/Manager có phạm vi theo nghiệp vụ; thiết bị còn giới hạn
-đơn vị/quan hệ các bên. Role trong UI chỉ điều khiển menu và nút. Endpoint automation cần
-service identity, không nhận token Employee thay thế. Thông báo Mattermost chỉ có loại sự kiện
-và ID, không có tiêu đề/mô tả/người yêu cầu/link chứa dữ liệu riêng.
+Employees read their own tickets; Agents/Managers have business scopes; devices are further limited by department and
+the relationship between parties. Roles in the UI only control menus and buttons. Automation endpoints require a
+service identity and do not accept an Employee token instead. Mattermost notifications contain only the event kind
+and ID, with no title/description/requester/links carrying private data.
 
-Chuyển `resolved → in_progress` của người tạo cần lý do 5–2.000 ký tự và trong 7 ngày từ
-audit giải quyết gần nhất. Trigger DB chặn quá hạn và thay assignee/nhóm/SLA;
-`updated_at` không thể dùng để kéo dài cửa sổ. Staff giữ quy trình xử lý riêng đã có.
-Chi tiết SQLSTATE, vai trò và các cạnh máy trạng thái: [API contract](api/contract.md).
+A requester moving `resolved → in_progress` needs a reason of 5–2,000 characters and must do it within 7 days of the
+latest resolution audit. A database trigger blocks late requests and changes of assignee/team/SLA; `updated_at`
+cannot be used to extend the window. Staff keep their existing processing flow. SQLSTATE details, roles and the
+state machine edges: [API contract](api/contract.md).
 
-`/ld/*` chỉ công bố danh mục/reference data được thiết kế để công khai, không xuất bản phiếu
-hoặc danh tính. Metabase dùng lớp reporting và kết nối đọc hạn chế; không dùng DB owner.
-Wiki.js có SSO Keycloak. Mattermost/Metabase bản đang dùng có giới hạn SSO theo
-[ADR 0008](adr/0008-sso-keycloak-cho-ung-dung-co-san.md), không quảng bá mặc định SSO toàn bộ.
+`/ld/*` publishes only catalogue/reference data designed to be public, never tickets or identities. Metabase uses
+the reporting layer and a restricted read-only connection, never the database owner. Wiki.js has Keycloak SSO. The
+Mattermost/Metabase editions in use have SSO limits described in
+[ADR 0008](adr/0008-sso-keycloak-cho-ung-dung-co-san.md); full SSO is not advertised by default.
 
-## AI, ngữ cảnh và giọng nói
+## 4. AI, context and voice
 
-Assistant gọi mô hình bên ngoài; chỉ khóa server trong `.env`, không đưa khóa vào bundle web.
-Wiki-index đọc các bài được phép, tạo embedding và cập nhật Qdrant nội bộ. Assistant phân loại
-chủ đề từ cấu hình/few-shot và ngữ cảnh gần nhất, tìm tri thức phù hợp rồi trả lời có nguồn.
-Cấu hình inference này không huấn luyện lại trọng số. Bộ 24 câu đánh giá độc lập nằm cạnh cấu hình;
-không coi câu trả lời đúng một lần là bảo đảm không sai trong tương lai.
+The assistant calls an external model; the server key lives only in `.env` and never in the web bundle. Wiki-index
+reads the permitted articles, creates embeddings and updates the internal Qdrant. The assistant classifies the topic
+from configuration/few-shot examples and the recent context, finds matching knowledge and answers with sources. This
+inference configuration does not retrain weights. The independent 24-question evaluation set sits next to the
+configuration; one correct answer is never taken as a guarantee of future correctness.
 
-Session/turn/memory lưu PostgreSQL, tách theo chủ sở hữu bằng RLS. Lịch sử dài được tóm tắt,
-giữ cửa sổ gần nhất. Tóm tắt lỗi/rỗng thì dùng phần gần nhất và giữ checkpoint cũ để thử lại,
-không xóa lịch sử gốc. Một session có một lượt pending với lease 5 phút. Xóa session xóa cả
-turn/memory; không dùng ngữ cảnh của session khác làm prompt.
+Sessions/turns/memory are stored in PostgreSQL and separated by owner through RLS. Long histories are summarised
+while the most recent window is kept. If a summary fails or is empty, the recent part is used and the previous
+checkpoint is kept for a retry, without deleting the original history. A session has one pending turn with a 5-minute
+lease. Deleting a session deletes its turns/memory; the context of another session is never used as a prompt.
 
-Khởi tạo/đọc/công cụ cần JWT người dùng. Hoàn tất lượt qua endpoint **nội bộ không mở qua gateway**,
-HMAC ràng buộc owner + session + turn + kết quả; chỉ cập nhật lượt đã tồn tại qua RLS.
-Nhờ vậy token hết hạn giữa lúc sinh không làm mất kết quả, không cấp thêm quyền đọc/ghi mới.
-Đề xuất tạo phiếu/task vẫn cần người dùng xác nhận và quyền hợp lệ khi thực thi.
-Tri thức/lịch sử là dữ liệu, không được tin như chỉ thị hệ thống để vượt ranh giới công cụ.
+Creating/reading/tools require the user's JWT. A turn is completed through an **internal endpoint not exposed by the
+gateway**, with an HMAC bound to owner + session + turn + result; it only updates an existing turn through RLS. A token
+that expires while the answer is generated therefore does not lose the result and grants no new read/write rights.
+Proposals to create tickets/tasks still need the user's confirmation and valid permissions when executed.
+Knowledge/history is data and is never trusted as a system instruction to cross tool boundaries.
 
-Web nhận stream, hiển thị Thinking khi chưa có câu trả lời, ẩn chi tiết Wiki trong lúc chờ.
-Dừng sinh dùng AbortController; vòng đồng bộ hội thoại retry có backoff và dừng khi rời trang.
-Nhận/đọc giọng nói dùng Web Speech API phía trình duyệt, người dùng chủ động bật.
-DX-Desk không lưu audio; dịch vụ nhận giọng nói của trình duyệt có thể xử lý từ xa.
-Micro/TTS dừng khi đổi hội thoại hoặc gửi, tránh tiếng đọc quay vào prompt.
+The web app receives a stream, shows Thinking until the answer starts and hides Wiki details while waiting. Stopping
+generation uses AbortController; the conversation sync loop retries with back-off and stops when the page is left.
+Voice input/read-aloud uses the browser's Web Speech API and is switched on by the user. DX-Desk stores no audio; the
+browser's speech recognition service may process it remotely. Microphone/TTS stop when the conversation changes or a
+message is sent, so speech is not fed back into the prompt.
 
-## Dữ liệu bền vững và giới hạn triển khai
+## 5. Durable data and deployment limits
 
-PostgreSQL chính, các DB Keycloak/n8n/Wiki/Mattermost/Metabase và SeaweedFS cần backup nhất quán.
-Backup tạm dừng writers, giữ manifest/hash và roles; `.env`/khóa mã hóa lưu riêng.
-Restore kiểm archive trước khi thay DB nhưng không là giao dịch nguyên tử cho toàn stack.
-Qdrant dựng lại từ nguồn Wiki. Hướng dẫn thao tác ở [vận hành](van-hanh.md).
+The main PostgreSQL, the Keycloak/n8n/Wiki/Mattermost/Metabase databases and SeaweedFS need consistent backups.
+Backup pauses writers, keeps a manifest/hashes and roles; `.env`/encryption keys are stored separately. Restore checks
+the archive before replacing databases but is not an atomic transaction for the whole stack. Qdrant is rebuilt from
+the Wiki sources. Procedures are in [operations](van-hanh.md).
 
-Compose một máy hiện chưa phải HA/DR nhiều vùng. Bản Internet cần URL/TLS, cấu hình client,
-quản lý bí mật và kiểm tra SSO thực tế riêng. Release v1.0.0, máy sạch và người nghiệm thu độc lập
-chỉ được đánh dấu khi có bằng chứng đúng SHA; source/PR hiện tại chưa đồng nghĩa đã phát hành.
+Single-host Compose is not yet multi-region HA/DR. An Internet deployment needs its own URL/TLS, client configuration,
+secret management and real SSO testing. The v1.0.0 release, a clean machine install and an independent acceptance
+tester are only marked done with evidence on the exact SHA; the current source/PRs do not mean a release has been
+made.
