@@ -38,6 +38,8 @@ DX-OS Open-Core platform and follows the H-P-D-I model (Human, Process, Data, In
 9. [Documentation](#9-documentation)
 10. [License and copyright](#10-license-and-copyright)
 11. [Contributing](#11-contributing)
+12. [Authors](#12-authors)
+13. [Contact](#13-contact)
 
 ## 1. Overview
 
@@ -323,3 +325,19 @@ Third-party components keep their own licenses: see [THIRD-PARTY-NOTICES.md](THI
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report bugs and suggest features through
 [GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).
+
+## 12. Authors
+
+DX-Desk is developed by **[TLU-OpenCoreSQN](https://github.com/TLU-OpenCoreSQN)**.
+
+| Author | GitHub | Email |
+|---|---|---|
+| Nguyen Phu Nguyen | [@Enrique-Nguyen](https://github.com/Enrique-Nguyen) | [nguyenphunguyen2005@gmail.com](mailto:nguyenphunguyen2005@gmail.com) |
+| Nguyen Van Quyen | [@itsthquyen](https://github.com/itsthquyen) | [quyen5848@gmail.com](mailto:quyen5848@gmail.com) |
+| Nguyen Van Sec | [@vansec0812](https://github.com/vansec0812) | [vanlibglibg@gmail.com](mailto:vanlibglibg@gmail.com) |
+
+## 13. Contact
+
+- Project questions, bug reports and feature requests: [GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).
+- Direct contact: use the team members' email addresses in the Authors table above.
+- Development and pull requests: see [CONTRIBUTING.md](CONTRIBUTING.md).

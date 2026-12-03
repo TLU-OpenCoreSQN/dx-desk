@@ -38,6 +38,8 @@ DX-OS Open-Core theo mô hình H-P-D-I (Con người, Quy trình, Dữ liệu, T
 9. [Tài liệu](#9-tài-liệu)
 10. [Giấy phép và bản quyền](#10-giấy-phép-và-bản-quyền)
 11. [Đóng góp](#11-đóng-góp)
+12. [Tác giả](#12-tác-giả)
+13. [Liên hệ](#13-liên-hệ)
 
 ## 1. Giới thiệu
 
@@ -317,3 +319,19 @@ chữ, bài tri thức và dữ liệu giả lập dùng OFL-1.1, CC-BY-4.0 ho�
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md). Báo lỗi hoặc đề xuất qua
 [GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).
+
+## 12. Tác giả
+
+DX-Desk do đội **[TLU-OpenCoreSQN](https://github.com/TLU-OpenCoreSQN)** phát triển.
+
+| Tác giả | GitHub | Email |
+|---|---|---|
+| Nguyen Phu Nguyen | [@Enrique-Nguyen](https://github.com/Enrique-Nguyen) | [nguyenphunguyen2005@gmail.com](mailto:nguyenphunguyen2005@gmail.com) |
+| Nguyen Van Quyen | [@itsthquyen](https://github.com/itsthquyen) | [quyen5848@gmail.com](mailto:quyen5848@gmail.com) |
+| Nguyen Van Sec | [@vansec0812](https://github.com/vansec0812) | [vanlibglibg@gmail.com](mailto:vanlibglibg@gmail.com) |
+
+## 13. Liên hệ
+
+- Hỏi đáp về dự án, báo lỗi và đề xuất tính năng: [GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).
+- Liên hệ trực tiếp: dùng email của các thành viên trong bảng Tác giả phía trên.
+- Trao đổi về phát triển và pull request: xem [CONTRIBUTING.md](CONTRIBUTING.md).
