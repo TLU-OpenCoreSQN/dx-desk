@@ -95,7 +95,8 @@ describe('TicketDetailPage Component', () => {
         screen.getByText(/Màn hình tại bàn làm việc bị chớp đen mỗi 30 giây/i)
       ).toBeInTheDocument();
       expect(screen.getByText('Đã tiếp nhận phiếu')).toBeInTheDocument();
-      expect(screen.getAllByText('emp-user-1')).toHaveLength(2);
+      // Không hiện mã người dùng (UUID) ở tiêu đề hay dòng thời gian.
+      expect(screen.queryByText('emp-user-1')).not.toBeInTheDocument();
       expect(screen.getByText('Thiết bị phần cứng')).toBeInTheDocument();
     });
   });
@@ -115,10 +116,10 @@ describe('TicketDetailPage Component', () => {
     expect(screen.getByText('Người yêu cầu Một')).toBeInTheDocument();
     // SLA chỉ được nói một lần, ở banner; header không lặp lại hạn gốc hay thời gian tạm dừng.
     expect(screen.getByText('SLA tạm dừng · chờ người tạo phiếu phản hồi')).toBeInTheDocument();
-    expect(screen.getByText(/Thời gian đã dừng: [\d.]+ phút/)).toBeInTheDocument();
-    expect(screen.queryByText(/Hạn gốc SLA/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Thời gian đã dừng: (dưới 1 phút|\d+ (ngày|giờ|phút))/)).toBeInTheDocument();
+    expect(screen.queryByText(/Hạn SLA ban đầu/)).not.toBeInTheDocument();
     expect(screen.queryByText(/SLA đang tạm dừng từ/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/ĐANG CHỜ NGƯỜI TẠO PHIẾU PHẢN HỒI/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Đang chờ người tạo phiếu phản hồi/)).not.toBeInTheDocument();
     expect(screen.getByText('Hệ thống (Tự động phân tuyến)')).toBeInTheDocument();
   });
 
@@ -140,6 +141,26 @@ describe('TicketDetailPage Component', () => {
     fireEvent.change(reason, { target: { value: 'Thiếu thông tin quyền cần cấp' } });
     fireEvent.click(confirm);
     await waitFor(() => expect(update).toHaveBeenCalledWith(mockTicket.id, { to: 'new', note: 'Thiếu thông tin quyền cần cấp', expected_version: 12 }));
+  });
+
+  it('keeps the form open when the opener is clicked before mount effects have flushed', async () => {
+    // CI chậm: nút xuất hiện và được bấm trước khi effect lúc mount chạy; effect reset không được đóng form.
+    withAuth(['Manager'], 'manager-1');
+    vi.spyOn(apiService, 'getTicketById').mockResolvedValue(ticketWith({ status: 'pending_approval', ticket_version: 12 }));
+    vi.spyOn(apiService, 'getTicketEvents').mockResolvedValue({ data: mockEvents });
+    const clicked = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        const opener = screen.queryByRole('button', { name: 'Từ chối yêu cầu' });
+        if (!opener) return;
+        observer.disconnect();
+        fireEvent.click(opener);
+        resolve();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    renderWithRoute();
+    await clicked;
+    expect(await screen.findByLabelText(/Lý do từ chối/)).toHaveFocus();
   });
 
   it('requires a cancel reason and never sends a whitespace-only note', async () => {
@@ -177,7 +198,7 @@ describe('TicketDetailPage Component', () => {
     );
   });
 
-  it('shows category fields and current result, retaining historical field names safely', async () => {
+  it('shows category fields and current result, labelling historical fields without technical keys', async () => {
     vi.spyOn(apiService, 'getTicketById').mockResolvedValue(ticketWith({
       request_fields: { asset_code: 'DELL-123', retired_field: '<script>alert(1)</script>', legacy_bad: { nested: true } },
       resolution_note: 'Đã thay cáp DisplayPort và kiểm tra ổn định.',
@@ -190,7 +211,9 @@ describe('TicketDetailPage Component', () => {
     renderWithRoute();
     expect(await screen.findByText('DELL-123')).toBeInTheDocument();
     expect(screen.getByText('Mã tài sản')).toBeInTheDocument();
-    expect(screen.getByText('retired_field')).toBeInTheDocument();
+    // Khóa đã bỏ khỏi danh mục vẫn hiện giá trị, nhưng với nhãn dự phòng thay vì khóa snake_case.
+    expect(screen.getByText('Thông tin bổ sung')).toBeInTheDocument();
+    expect(screen.queryByText('retired_field')).not.toBeInTheDocument();
     expect(screen.getByText('<script>alert(1)</script>')).toBeInTheDocument();
     expect(document.querySelector('script')).toBeNull();
     expect(screen.getByText('Đã thay cáp DisplayPort và kiểm tra ổn định.')).toBeInTheDocument();

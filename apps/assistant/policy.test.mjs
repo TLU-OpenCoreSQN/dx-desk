@@ -82,6 +82,14 @@ test('routing includes recent conversation data and returns the configured topic
   assert.match(result.system, /Không yêu cầu mật khẩu/);
 });
 
+test('a single topic object wrapped in prose is accepted; ambiguous output still fails closed', async () => {
+  const classify = content => classifySupportTopic('VPN bị lỗi.', [], async function* () { yield { content }; },
+    new AbortController().signal);
+  assert.equal((await classify('Chủ đề: {"topic":"network"}')).topic, 'network');
+  assert.equal((await classify('{"topic":"network"} hoặc {"topic":"account"}')).topic, 'unavailable');
+  assert.equal((await classify('network')).topic, 'unavailable');
+});
+
 test('out-of-scope and invalid routing cannot reach knowledge or tools', async () => {
   for (const label of ['out_of_scope', 'unknown', '__proto__']) {
     const events = [];
