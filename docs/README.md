@@ -11,8 +11,8 @@ Thư mục này chứa tài liệu kỹ thuật dài hơn [README](../README.md)
 | [van-hanh.md](van-hanh.md) | Khởi động/dừng, cấu hình, workflow/realm, log, backup/restore và nghiệm thu | Bản source W7; chờ review độc lập |
 | [huong-dan-su-dung.md](huong-dan-su-dung.md) | Thao tác Employee/Agent/Manager, thiết bị, hội thoại và giọng nói AI | Bản source W7; chờ người khác thực hiện walkthrough |
 | [api/](api/contract.md) | Contract và OpenAPI cho các endpoint | Cập nhật tuần 4 |
-| [danh-gia-ui-toan-dien.md](danh-gia-ui-toan-dien.md) | Kiểm toán và đánh giá toàn diện giao diện người dùng (UI/UX) hậu R2 theo từng màn hình và module | Tham khảo từ nhánh giao diện, mã không gộp |
-| [de-xuat-thiet-ke-toi-gian-doanh-nghiep.md](de-xuat-thiet-ke-toi-gian-doanh-nghiep.md) | Luận chứng giữ màu/bố cục R2 và đặc tả thiết kế tối giản chuyên nghiệp cho doanh nghiệp (chỉ đặc tả) | Tham khảo từ nhánh giao diện, mã không gộp |
+| [danh-gia-ui-toan-dien.md](danh-gia-ui-toan-dien.md) | Kiểm toán và đánh giá toàn diện giao diện người dùng (UI/UX) hậu R2 theo từng màn hình và module | Hoàn thành (R3) |
+| [de-xuat-thiet-ke-toi-gian-doanh-nghiep.md](de-xuat-thiet-ke-toi-gian-doanh-nghiep.md) | Luận chứng giữ màu/bố cục R2 và đặc tả thiết kế tối giản chuyên nghiệp cho doanh nghiệp (chỉ đặc tả) | Hoàn thành (R4) |
 
 ## Tài liệu tuần 2
 

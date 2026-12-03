@@ -15,3 +15,4 @@ Mỗi quyết định hoặc biên bản thử nghiệm ghi thành một tệp `
 | [0009](0009-gateway-jwt-va-url-tai-tep.md) | JWT tại gateway và capability tải tệp | W3-06/07 | Đợt hoàn thiện tuần 3 | Đã triển khai, có kiểm gateway thật |
 | [0010](0010-noi-chay-ban-internet.md) | Nơi chạy bản Internet (VPS, đường hầm dự phòng) | QĐ-7 | TV1 | Đã chốt 12/11/2026 (thuê VPS) |
 | [0011](0011-mo-hinh-ai-qua-api-ben-thu-ba.md) | Mô hình AI qua API bên thứ ba (OpenAI-compatible, mặc định Gemini) thay Ollama | QĐ-5, TN-05 | TV1 | Đã chốt 23/11/2026 |
+| [0012](0012-he-token-giao-dien-doanh-nghiep.md) | Hệ token giao diện dùng chung, bỏ preset tùy biến | #83 | TV1 | Đề xuất, chờ nhóm duyệt |

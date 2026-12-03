@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng DX-Desk
 
-Tài liệu cho giao diện sau PR #77, có hội thoại AI và mở lại phiếu trong 7 ngày.
+Tài liệu cho giao diện doanh nghiệp ([ADR 0012](adr/0012-he-token-giao-dien-doanh-nghiep.md)), có hội thoại AI và mở lại phiếu trong 7 ngày.
 Ảnh minh họa dùng tài khoản demo và phiếu có nhãn `[SYNTHETIC]`, không phải dữ liệu vận hành.
 Địa chỉ mặc định là `http://localhost:9080`; quản trị viên cung cấp địa chỉ thật khi triển khai.
 Mật khẩu nhận riêng từ quản trị viên, không gửi vào phiếu hoặc Trợ lý AI.
@@ -9,7 +9,12 @@ Mật khẩu nhận riêng từ quản trị viên, không gửi vào phiếu ho
 
 1. Mở DX-Desk, chọn **Đăng nhập hệ thống (SSO)**. Trang chuyển sang Keycloak.
 2. Nhập tài khoản của bạn; nếu được yêu cầu, thiết lập/nhập mã OTP từ ứng dụng xác thực.
-3. Sau khi quay lại, menu chỉ hiện chức năng được cấp. **Đăng xuất** khi dùng xong máy chung.
+3. Sau khi quay lại, menu chỉ hiện chức năng được cấp. Trang chủ hiện lối tắt theo vai trò của bạn
+   (gửi sự cố, theo dõi phiếu, bảng việc, phê duyệt, báo cáo). **Đăng xuất** khi dùng xong máy chung.
+
+Nút **Chế độ tối** trên thanh đầu trang chuyển giữa nền sáng và nền tối. Mặc định theo cài đặt của
+hệ điều hành; lựa chọn được nhớ trên trình duyệt và dùng chung cho ứng dụng xin cấp thiết bị.
+Giao diện không còn chọn màu nhấn hay kiểu giao diện.
 
 | Vai trò | Công việc chính | Nơi mở |
 |---|---|---|
@@ -28,9 +33,11 @@ không thấy phiếu của người khác là hành vi dự kiến. Trang báo 
    nếu chưa được, tiếp tục gửi phiếu. Bản nháp được giữ khi chọn giữ nháp, có thể xóa khi rời trang.
 3. Chọn mức ưu tiên phù hợp; **Critical** cần quyền Manager. Thêm tệp nếu cần, tối đa 10 MiB/tệp;
    hệ thống chỉ nhận loại được phép và quét ClamAV. Tệp bị chặn/quét lỗi chưa được coi là đã gửi thành công.
-4. Bấm **Gửi phiếu hỗ trợ**, chờ thông báo thành công, rồi **Xem chi tiết phiếu**.
+4. Bấm **Gửi phiếu hỗ trợ**. Nếu còn thiếu trường bắt buộc, đầu biểu mẫu hiện tóm tắt lỗi;
+   chọn từng lỗi để tới ô cần sửa rồi gửi lại. Chờ thông báo thành công, rồi chọn **Xem chi tiết phiếu**.
    Tránh gửi lại chỉ vì hàng đợi chưa xử lý ngay. Phiếu VPN được n8n chuyển đến nhóm Network khi tự động hóa bật.
 5. Theo dõi trạng thái, người phụ trách, hạn SLA và lịch sử tại `/tickets/<id>`.
+   Lịch sử xếp được **Cũ nhất trước** hoặc **Mới nhất trước**.
    Tải tệp từ chính trang phiếu; liên kết tải có hạn, hết hạn thì bấm tải lại để lấy liên kết mới.
 
 **Tệp đính kèm:** phiếu **Đã đóng** (`closed`) hoặc **Đã hủy** (`cancelled`) không nhận tệp mới;
@@ -65,12 +72,14 @@ tải lại, đọc lịch sử rồi quyết định lại; không bấm lặp 
 ## Agent: nhận, xử lý và giải quyết
 
 1. Mở **Bảng việc kỹ thuật viên** (`/work-queue`), chọn nhóm và hàng đợi **Nhóm của tôi · Chưa nhận**.
-   Nhận phiếu bằng **Nhận**. Nếu người khác nhận trước, tải lại để xem người phụ trách thực tế.
-   Manager không tự có quyền nhận phiếu chỉ vì là Manager.
-2. Chọn **Đang phụ trách**, mở phiếu và **Mở chi tiết và lịch sử**.
-   Đọc mô tả, trường danh mục, tệp đã quét, lịch sử và hạn SLA trước khi hành động.
-   Bộ lọc nhanh trong trang chỉ lọc trang dữ liệu hiện tại; dùng hàng đợi, phân trang và bộ lọc máy chủ
-   để tìm rộng hơn. SLA trên giao diện giúp ưu tiên; lịch sử là căn cứ thao tác.
+   Nhận phiếu bằng **Nhận xử lý** trên dòng phiếu hoặc trong khung xem nhanh. Nếu người khác nhận trước,
+   tải lại để xem người phụ trách thực tế. Manager không tự có quyền nhận phiếu chỉ vì là Manager.
+2. Chọn **Đang phụ trách**, bấm tiêu đề phiếu để mở khung xem nhanh (mô tả, trường bổ sung, SLA),
+   rồi **Mở chi tiết và lịch sử**. Đọc mô tả, trường danh mục, tệp đã quét, lịch sử và hạn SLA trước khi hành động.
+   Ô **Tìm trong hàng đợi**, bộ lọc SLA và sắp xếp chạy trên toàn hàng đợi, không chỉ trang đang xem;
+   mặc định phiếu quá hạn và sắp quá hạn xếp lên đầu. **Kanban luồng việc** xem cùng phiếu theo cột trạng thái,
+   **Tách làn khẩn cấp** gom phiếu khẩn cấp hoặc quá hạn lên một làn riêng.
+   SLA trên giao diện giúp ưu tiên; lịch sử là căn cứ thao tác.
 3. Chọn **Bắt đầu xử lý**. Khi cần thêm dữ liệu, chọn **Chờ người dùng phản hồi**, ghi rõ cần gì
    rồi **Gửi yêu cầu bổ sung**. Người dùng trả lời ngay trên phiếu; mở lại chi tiết để đọc.
 4. Khi đã xử lý, chọn **Đánh dấu đã giải quyết**, nhập kết quả thực tế 5–2.000 ký tự và xác nhận.
@@ -84,9 +93,10 @@ Phiếu mở lại bởi người tạo giữ nguyên phụ trách/SLA, vì vậ
 
 ## Manager: duyệt và theo dõi
 
-Mở **Phê duyệt phiếu hỗ trợ** (`/approvals`) và xem từng yêu cầu đang chờ.
-Đối chiếu hệ thống, mức quyền, hạn dùng và lý do trước khi đồng ý. Từ chối phải ghi lý do
-để người tạo biết cần bổ sung gì. Hai người quyết định cùng lúc có thể báo xung đột:
+Mở **Phê duyệt phiếu hỗ trợ** (`/approvals`). Danh sách là bảng các yêu cầu đang chờ, tìm được theo
+tiêu đề và lọc theo SLA. Bấm tiêu đề phiếu để mở khung xem nhanh, đối chiếu hệ thống, mức quyền, hạn dùng
+và lý do, rồi chọn **Duyệt phiếu** hoặc **Từ chối phiếu**, nhập **Lý do quyết định** và **Xác nhận quyết định**.
+Lý do không bắt buộc khi duyệt; từ chối phải ghi 5–2000 ký tự để người tạo biết cần bổ sung gì. Hai người quyết định cùng lúc có thể báo xung đột:
 tải lại để đọc quyết định đã ghi, không gửi lại một quyết định cũ.
 
 ![Quản lý kiểm tra yêu cầu cấp quyền giả lập trước khi duyệt](images/guide-manager-approval.png)

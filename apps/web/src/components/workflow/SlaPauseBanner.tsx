@@ -11,7 +11,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { Ticket } from '../../types/api';
-import { SLA_FINISHED_STATUSES, computeSlaSnapshot, slaGaugeColor } from '../../lib/sla';
+import { SLA_FINISHED_STATUSES, computeSlaSnapshot, formatSlaDuration, slaGaugeColor } from '../../lib/sla';
 
 export interface SlaPauseBannerProps {
   ticket: Ticket;
@@ -139,13 +139,13 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className={`rounded-md border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
+        className={`rounded-lg border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
       >
         <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-warning text-white">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-on-status">
             <Pause className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          <h2 className="text-xs font-bold uppercase tracking-wider">Đang chờ bạn phản hồi</h2>
+          <h2 className="text-[0.8125rem] font-semibold">Đang chờ bạn phản hồi</h2>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-content">
           Thời hạn xử lý được tạm dừng cho tới khi bạn gửi phản hồi, nên thời gian chờ này không
@@ -160,19 +160,19 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
       <div
         role="status"
         aria-live="polite"
-        className={`rounded-md border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
+        className={`rounded-lg border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-warning text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-on-status">
               <Pause className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
-            <h2 className="text-xs font-bold uppercase tracking-wider">
+            <h2 className="text-[0.8125rem] font-semibold">
               SLA tạm dừng · chờ người tạo phiếu phản hồi
             </h2>
           </div>
           <span className="tabular-nums text-xs font-semibold">
-            Thời gian đã dừng: {totalPausedMinutes} phút
+            Thời gian đã dừng: {formatSlaDuration(totalPausedMinutes * 60000)}
           </span>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-content">
@@ -187,13 +187,8 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
   // Case 3: Breached State (sla_breached or remainingMs < 0)
   if (isBreached) {
     // Cờ sla_breached của máy chủ có thể bật trước khi đồng hồ phía trình duyệt thấy quá hạn.
-    const overdueMinutes = Math.floor(Math.max(0, -remainingMs) / 60000);
-    const overdueHours = Math.floor(overdueMinutes / 60);
-    const overdueMinsRem = overdueMinutes % 60;
-    const overdueText =
-      overdueHours > 0
-        ? `${overdueHours} giờ ${overdueMinsRem} phút`
-        : `${overdueMinsRem} phút`;
+    // Cùng cách viết với danh sách, hàng đợi và Kanban ("Quá hạn 24 ngày 2 giờ"), không đổi sang "578 giờ".
+    const overdueText = formatSlaDuration(Math.max(0, -remainingMs));
 
     // Người tạo phiếu: báo chậm một cách bình tĩnh, không dùng ngôn ngữ vận hành
     // và không khẳng định việc leo thang mà giao diện không kiểm chứng được.
@@ -201,13 +196,13 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
       return (
         <div
           role="status"
-          className={`rounded-md border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
+          className={`rounded-lg border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning ${className}`}
         >
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-warning text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-warning text-on-status">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
-            <h2 className="text-xs font-bold uppercase tracking-wider">Phiếu đang chậm hơn dự kiến</h2>
+            <h2 className="text-[0.8125rem] font-semibold">Phiếu đang chậm hơn dự kiến</h2>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-content">
             Thời hạn xử lý dự kiến là{' '}
@@ -221,19 +216,19 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
     return (
       <div
         role="status"
-        className={`rounded-md border border-status-danger-border bg-status-danger-bg p-3.5 text-status-danger ${className}`}
+        className={`rounded-lg border border-status-danger-border bg-status-danger-bg p-3.5 text-status-danger ${className}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-danger text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-danger text-on-status">
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
-            <h2 className="text-xs font-bold uppercase tracking-wider">
+            <h2 className="text-[0.8125rem] font-semibold">
               Quá hạn SLA
             </h2>
           </div>
-          <span className="tabular-nums text-xs font-bold">
-            Trễ hạn: {overdueText}
+          <span className="tabular-nums text-xs font-semibold">
+            Quá hạn {overdueText}
           </span>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-content">
@@ -250,7 +245,7 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
 
   return (
     <div
-      className={`rounded-md border border-edge bg-surface p-3.5 ${className}`}
+      className={`rounded-lg border border-edge bg-surface p-3.5 ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -260,7 +255,7 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="tabular-nums text-xs font-bold text-primary-ink">
+          <span className="tabular-nums text-xs font-semibold text-primary-ink">
             {formatDuration(remainingMs)} còn lại
           </span>
           <span className="tabular-nums text-xs text-content-muted">
@@ -284,7 +279,7 @@ export const SlaPauseBanner: React.FC<SlaPauseBannerProps> = ({
             aria-label={`Tiến độ SLA: ${elapsedPercent}%`}
           >
             <div
-              className={`h-full transition-all duration-300 ${gaugeColor}`}
+              className={`h-full transition-[width] duration-300 motion-reduce:transition-none ${gaugeColor}`}
               style={{ width: `${elapsedPercent}%` }}
             />
           </div>
