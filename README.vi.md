@@ -281,7 +281,7 @@ trong [`docs/archive/`](docs/archive/README.md).
 DX-Desk là phần mềm tự do nguồn mở, phát hành theo [Apache License 2.0](LICENSE). Bản quyền © 2026 TLU-OpenCoreSQN.
 Mỗi tệp mã nguồn ghi bản quyền và giấy phép ở phần đầu tệp theo chuẩn [REUSE](https://reuse.software/); một số phông
 chữ, bài tri thức và dữ liệu giả lập dùng OFL-1.1, CC-BY-4.0 hoặc CC0-1.0 như liệt kê trong
-[COPYRIGHT.txt](COPYRIGHT.txt) và [REUSE.toml](REUSE.toml). Thành phần bên thứ ba giữ giấy phép riêng: xem
+[NOTICE](NOTICE) và [REUSE.toml](REUSE.toml). Thành phần bên thứ ba giữ giấy phép riêng: xem
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## 11. Đóng góp

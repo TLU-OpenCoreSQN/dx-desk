@@ -285,7 +285,7 @@ as historical records in [`docs/archive/`](docs/archive/README.md); file names a
 DX-Desk is free and open source software released under the [Apache License 2.0](LICENSE).
 Copyright © 2026 TLU-OpenCoreSQN. Every source file carries its copyright and license in a header that follows
 the [REUSE](https://reuse.software/) specification; a few fonts, knowledge articles and synthetic data files
-use OFL-1.1, CC-BY-4.0 or CC0-1.0 as listed in [COPYRIGHT.txt](COPYRIGHT.txt) and [REUSE.toml](REUSE.toml).
+use OFL-1.1, CC-BY-4.0 or CC0-1.0 as listed in [NOTICE](NOTICE) and [REUSE.toml](REUSE.toml).
 Third-party components keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## 11. Contributing

@@ -5,7 +5,7 @@ network. This repository does not contain, modify or bundle their source code. V
 
 The "OSI" column shows whether the license is on the [OSI list](https://opensource.org/licenses). The full review,
 including items that still need confirmation, is in [docs/ra-soat-giay-phep.md](docs/ra-soat-giay-phep.md).
-A summary of copyright and licensing for the whole project is in [COPYRIGHT.txt](COPYRIGHT.txt).
+A summary of copyright and licensing for the whole project is in [NOTICE](NOTICE).
 
 | Component | Version | License | OSI | Role |
 |---|---|---|---|---|

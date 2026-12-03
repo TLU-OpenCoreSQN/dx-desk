@@ -9,7 +9,7 @@ Review date: 02/12/2026. Subject: branch `main` at commit `98d590f`.
 Purpose: check whether every component DX-Desk uses meets the mandatory requirement of the OLP PMNM 2026 rules
 ("open source software released under an OSI-approved license") and PoF criteria 2, 4 and 5.
 The recorded licenses are listed in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md); the project's own
-copyright statement is in [COPYRIGHT.txt](../COPYRIGHT.txt).
+copyright statement is in [NOTICE](../NOTICE).
 
 ## Table of contents
 
@@ -85,7 +85,7 @@ exact version tag on GitHub. Other components were checked against the license p
 | --- | --- | --- | --- | --- |
 | 1 | Docker Desktop | The README and `docs/cai-dat.md` used to tell Windows users to install Docker Desktop | Docker Desktop is closed source and paid for larger organisations; it might count as "building with closed source tools" (PoF criterion 4) | Make Docker Engine (on Linux or WSL2) / Podman the main path and Docker Desktop optional. **Done** in this branch: README, README.vi and `docs/cai-dat.md`; `THIRD-PARTY-NOTICES.md` notes installation tools |
 | 2 | ClamAV virus signature database (CVD) | `freshclam` in the image downloads it at runtime; neither the repository nor the release contains it | The engine is GPL-2.0, but ClamAV's FAQ and about pages do not state the CVD distribution terms | Find an official ClamAV/Cisco Talos statement of the CVD terms to cite if judges ask |
-| 3 | Mattermost Team Edition 12.0.1 | MIT binary, AGPL-3.0 server code, Apache-2.0 webapp (all OSI); the Team Edition image is used | The name "Mattermost" is a trademark; Mattermost, Inc. must approve before the mark is used | Use the name only to describe the component; never use the logo in the interface or slides as the team's brand. License recorded in the notices and COPYRIGHT.txt |
+| 3 | Mattermost Team Edition 12.0.1 | MIT binary, AGPL-3.0 server code, Apache-2.0 webapp (all OSI); the Team Edition image is used | The name "Mattermost" is a trademark; Mattermost, Inc. must approve before the mark is used | Use the name only to describe the component; never use the logo in the interface or slides as the team's brand. License recorded in THIRD-PARTY-NOTICES.md and NOTICE |
 | 4 | Metabase v0.64.3 | The `metabase/metabase` image under AGPL-3.0 | The `enterprise/` folder and the `metabase-enterprise` image are under a commercial license | Keep the OSS image and never enable Enterprise features. Recorded in the notices |
 | 5 | `.afm` files in PDFKit 0.20.2 | 14 Core14 font metric files state "Copyright Adobe Systems Incorporated. All Rights Reserved." | The terms are not OSI and the package ships no permission text | Low risk: handover PDFs use Noto Sans. Noted in the notices |
 | 6 | Content licenses | Wiki articles CC-BY-4.0; synthetic data and CSV CC0-1.0; `caniuse-lite` (dev) CC-BY-4.0 | Not OSI software licenses; OSI has not approved CC0 for source code | Acceptable for documentation and data; never use CC0/CC-BY for code files. `REUSE.toml` declares them correctly |
@@ -157,8 +157,10 @@ Licensing and documentation changes made afterwards (branch `docs/license-header
 - Every source file that can carry comments now has the full Apache-2.0 notice under its SPDX lines, with
   `Copyright 2026 TLU-OpenCoreSQN`. Applied migrations and policies under `db/migrations/` and `db/policies/` keep
   only the SPDX lines, because the migration runner checksums each file.
-- Added `COPYRIGHT.txt` (covered by `REUSE.toml`) summarising the project license, files under other licenses,
-  trademarks and third-party components.
+- Added `NOTICE` (covered by `REUSE.toml`) summarising the project license, files under other licenses,
+  trademarks and third-party components. It is named `NOTICE`, the Apache-2.0 convention, rather than
+  `COPYRIGHT.txt`: GitHub treats a `COPYRIGHT*` file with more than bare copyright lines as a second license
+  file and then reports the repository license as NOASSERTION instead of Apache-2.0.
 - The README is now in English by default, with a Vietnamese copy in `README.vi.md`; the other main Markdown files
   were translated to English.
 - Docker Engine (Linux or WSL2) is the main installation path; Docker Desktop is optional (item 4.1).

@@ -144,12 +144,12 @@ Use `#` for shell, YAML, Makefile, Dockerfile and `.env` files, `/* … */` (wit
 - **Exception — database migrations and policies** (`db/migrations/*.sql`, `db/policies/*.sql`) carry only the
   two SPDX lines (`-- SPDX-FileCopyrightText: …`, `-- SPDX-License-Identifier: Apache-2.0`). The migration
   runner checksums the whole file, so the header of an applied file must never change.
-- JSON, Markdown, `.gitkeep`, `.gitignore`, `LICENSE`, `COPYRIGHT.txt`… are declared in [REUSE.toml](REUSE.toml)
+- JSON, Markdown, `.gitkeep`, `.gitignore`, `LICENSE`, `NOTICE`… are declared in [REUSE.toml](REUSE.toml)
   and need no header.
 - Other files that cannot carry a comment (images, CSV…) or that use a license other than Apache-2.0
   (wiki articles CC BY 4.0, data CC0-1.0) must be added to `REUSE.toml`.
 - New third-party components go into [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and
-  [COPYRIGHT.txt](COPYRIGHT.txt). Check their license against the [OSI list](https://opensource.org/licenses).
+  [NOTICE](NOTICE). Check their license against the [OSI list](https://opensource.org/licenses).
 - Check with `reuse lint`.
 
 ## 7. Documentation
