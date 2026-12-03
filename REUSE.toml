@@ -20,7 +20,7 @@ path = [
   ".gitattributes",
   "**/.dockerignore",
   "LICENSE",
-  "NOTICE",
+  "COPYRIGHT.txt",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 TLU-OpenCoreSQN"
