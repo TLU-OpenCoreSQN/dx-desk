@@ -31,24 +31,25 @@ const variantStyles: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary:
     'border border-primary bg-primary hover:bg-primary-hover active:bg-primary-active text-white focus-visible:ring-primary',
   secondary:
-    'border border-edge-subtle bg-surface text-content hover:bg-surface-muted focus-visible:ring-primary ',
+    'border border-edge-strong bg-surface text-content hover:bg-surface-muted focus-visible:ring-primary',
   success:
-    'border border-action-success bg-action-success text-white hover:bg-action-success-hover focus-visible:ring-success',
+    'border border-status-success bg-status-success text-on-status hover:bg-status-success-solid focus-visible:ring-status-success',
   danger:
-    'border border-action-danger bg-action-danger text-white hover:bg-action-danger-hover focus-visible:ring-danger',
+    'border border-status-danger bg-status-danger text-on-status hover:bg-status-danger-solid focus-visible:ring-status-danger',
   dangerOutline:
-    'border border-danger-border bg-surface text-danger hover:bg-danger-tint focus-visible:ring-danger',
+    'border border-status-danger-border bg-surface text-status-danger hover:bg-status-danger-bg focus-visible:ring-status-danger',
   ghost:
     'border border-transparent bg-transparent text-content-muted hover:bg-surface-muted hover:text-content focus-visible:ring-primary',
   outline:
-    'border border-edge bg-transparent text-content hover:bg-surface-warm hover:border-edge-strong focus-visible:ring-primary',
+    'border border-edge bg-transparent text-content hover:bg-surface-muted hover:border-edge-strong focus-visible:ring-primary',
 };
 
 const sizeStyles: Record<NonNullable<ButtonProps['size']>, string> = {
   // Chỉ dùng min-h: giữ vùng chạm 44px tới breakpoint lg và cho nhãn dài xuống dòng không bị cắt.
-  sm: 'min-h-[44px] px-3 py-1.5 text-[13px] gap-1.5 lg:min-h-8',
+  // Desktop: sm 32px, md 40px, lg 48px.
+  sm: 'min-h-[44px] px-3 py-1.5 text-[0.8125rem] gap-1.5 lg:min-h-8',
   md: 'min-h-[44px] px-3.5 py-2 text-sm font-semibold gap-2 lg:min-h-10',
-  lg: 'min-h-[44px] px-5 py-2.5 text-sm gap-2.5 lg:min-h-11',
+  lg: 'min-h-12 px-5 py-2.5 text-sm gap-2.5',
 };
 
 const spinnerSizeStyles: Record<NonNullable<ButtonProps['size']>, string> = {
@@ -56,6 +57,20 @@ const spinnerSizeStyles: Record<NonNullable<ButtonProps['size']>, string> = {
   md: 'h-4 w-4',
   lg: 'h-4.5 w-4.5',
 };
+
+const BASE =
+  'inline-flex items-center justify-center font-semibold rounded-md transition-colors duration-150 motion-reduce:transition-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+
+/**
+ * Lớp của nút, dùng cho <Link> hiển thị như nút: điều hướng phải là liên kết thật (mở tab mới,
+ * sao chép địa chỉ), không phải <button onClick={navigate}>.
+ */
+export function buttonClass(
+  variant: NonNullable<ButtonProps['variant']> = 'primary',
+  size: NonNullable<ButtonProps['size']> = 'md',
+): string {
+  return `${BASE} ${variantStyles[variant]} ${sizeStyles[size]}`;
+}
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
@@ -82,9 +97,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={isDisabled}
       aria-busy={isLoading ? true : undefined}
-      className={`inline-flex items-center justify-center font-semibold rounded-md transition-all select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${
-        variantStyles[variant]
-      } ${sizeStyles[size]} ${className}`}
+      className={`${buttonClass(variant, size)} ${className}`}
       {...props}
     >
       {isLoading ? (

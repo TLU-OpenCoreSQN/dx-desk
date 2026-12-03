@@ -82,11 +82,11 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
       {/* Header Info */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle pb-3">
         <div className="flex items-center gap-2">
-          <span className="tabular-nums text-xs font-semibold tracking-wider text-primary-ink">
-            TIẾN TRÌNH CẤP PHÁT
+          <span className="text-xs font-semibold text-primary-ink">
+            Tiến trình cấp phát
           </span>
-          <span className="tabular-nums text-xs text-content-subtle">
-            #{request.id.slice(0, 8).toUpperCase()}
+          <span data-numeric title={request.id} className="font-mono text-xs text-content-muted">
+            #{request.id.slice(0, 8)}
           </span>
         </div>
         <div className="flex items-center gap-2 text-xs">
@@ -110,9 +110,8 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
               stepDetail = formatTime(request.created_at);
             } else if (index === 1) {
               if (request.decided_at) {
-                stepDetail = `${formatTime(request.decided_at)}${
-                  request.decided_by ? ` · ${request.decided_by}` : ''
-                }`;
+                // decided_by là UUID: API chưa trả tên người duyệt nên chỉ hiện thời điểm.
+                stepDetail = formatTime(request.decided_at);
               }
             } else if (index === 2) {
               if (request.prepared_at) {
@@ -128,7 +127,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
 
             let nodeClass = 'border-2 border-edge bg-surface-muted text-content-subtle';
             if (isCompleted) {
-              nodeClass = 'border-2 border-action-success bg-action-success text-white ';
+              nodeClass = 'border-2 border-status-success bg-status-success text-on-status';
             } else if (isCurrent) {
               nodeClass = 'border-2 border-primary bg-primary text-white ring-4 ring-primary-tint';
             }
@@ -139,7 +138,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                 role="listitem"
                 aria-current={isCurrent ? 'step' : undefined}
                 aria-label={isCompleted ? `Bước ${index + 1}: ${step.label} đã hoàn thành` : undefined}
-                className="relative flex flex-1 flex-row items-center gap-3 sm:flex-col sm:items-center sm:gap-2 sm:text-center"
+                className="relative flex min-w-0 flex-1 flex-row items-center gap-3 sm:flex-col sm:items-center sm:gap-2 sm:text-center"
               >
                 {/* Connecting Line for desktop */}
                 {index > 0 && (
@@ -156,7 +155,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
 
                 {/* Node Circle */}
                 <div
-                  className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-semibold text-xs transition-all ${nodeClass}`}
+                  className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-semibold text-xs transition-colors ${nodeClass}`}
                 >
                   {isCompleted ? (
                     <Check className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
@@ -168,11 +167,11 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                 </div>
 
                 {/* Step Text */}
-                <div className="flex flex-col sm:items-center">
+                <div className="flex min-w-0 flex-col sm:items-center">
                   <span
                     className={`text-xs font-semibold ${
                       isCurrent
-                        ? 'text-primary-ink font-bold'
+                        ? 'text-primary-ink font-semibold'
                         : isCompleted
                         ? 'text-content'
                         : 'text-content-subtle'
@@ -180,7 +179,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                   >
                     {step.label}
                   </span>
-                  <span className="tabular-nums text-[10px] text-content-subtle mt-0.5 max-w-[140px] truncate">
+                  <span className="mt-0.5 break-words tabular-nums text-xs text-content-subtle">
                     {stepDetail}
                   </span>
                 </div>
@@ -198,11 +197,11 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-danger text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-danger text-on-status">
                 <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
-              <h4 className="text-xs font-bold uppercase tracking-wider">
-                YÊU CẦU ĐÃ BỊ TỪ CHỐI BỞI QUẢN LÝ
+              <h4 className="text-[0.8125rem] font-semibold">
+                Quản lý đã từ chối yêu cầu
               </h4>
             </div>
             {request.decided_at && (
@@ -216,16 +215,11 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
               <strong className="text-status-danger">Lý do từ chối:</strong>{' '}
               {request.decision_note || 'Không có lý do cụ thể.'}
             </p>
-            {request.decided_by && (
-              <p className="text-content-muted">
-                Người quyết định: <span className="font-medium text-content">{request.decided_by}</span>
-              </p>
-            )}
           </div>
         </div>
       )}
 
-      {/* Case 2: Handover Completed & SeaweedFS PDF Chip */}
+      {/* Case 2: đã bàn giao, có biên bản PDF */}
       {isHandedOver && (
         <div
           role="status"
@@ -234,20 +228,20 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-action-success text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-status-success text-on-status">
                 <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
               </span>
-              <h4 className="text-xs font-bold uppercase tracking-wider">
-                ĐÃ BÀN GIAO THÀNH CÔNG VÀO LÚC {formatTime(request.handed_over_at)}
+              <h4 className="text-[0.8125rem] font-semibold">
+                Đã bàn giao lúc {formatTime(request.handed_over_at)}
               </h4>
             </div>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-content">
             Thiết bị đã được kiểm tra, cài đặt phần mềm chuẩn hóa và bàn giao đầy đủ cho nhân viên.
-            Biên bản bàn giao lưu trữ an toàn trên hệ thống SeaweedFS.
+            Biên bản bàn giao được lưu trữ an toàn.
           </p>
 
-          {/* SeaweedFS PDF Handover Chip */}
+          {/* Biên bản bàn giao PDF */}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {handoverUrl ? (
               <a

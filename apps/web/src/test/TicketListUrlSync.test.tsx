@@ -79,9 +79,10 @@ describe('TicketListPage URL Search Parameters Synchronization', () => {
 
   it('restores filters and page from initial URL search parameters', async () => {
     const getTicketsSpy = vi.spyOn(apiService, 'getTickets').mockResolvedValue({
-      data: mockTickets,
+      data: [mockTickets[1]],
       limit: 25,
       offset: 25,
+      total: 26,
     });
 
     render(
@@ -90,22 +91,15 @@ describe('TicketListPage URL Search Parameters Synchronization', () => {
       </MemoryRouter>
     );
 
-    // Verified offset = (page 2 - 1) * 25 = 25
+    // offset = (trang 2 - 1) * 25 = 25; bộ lọc từ URL được gửi lên máy chủ ngay lần tải đầu.
     await waitFor(() => {
       expect(getTicketsSpy).toHaveBeenCalledWith(25, 25, { q: 'VPN', priority: 'normal', status: 'in_progress' });
     });
 
-    const searchInput = screen.getByLabelText('Tìm phiếu');
-    expect(searchInput).toHaveValue('VPN');
-
-    const prioritySelect = screen.getByLabelText('Mức ưu tiên');
-    expect(prioritySelect).toHaveValue('normal');
-
-    const statusSelect = screen.getByLabelText('Trạng thái');
-    expect(statusSelect).toHaveValue('in_progress');
-
-    // Máy chủ đã lọc; trang hiển thị đúng kết quả trả về mà không lọc lại phía client.
-    // Chờ danh sách hiển thị xong; kiểm tra đồng bộ ngay sau lời gọi API sẽ chập chờn.
+    expect(screen.getByLabelText('Tìm phiếu')).toHaveValue('VPN');
+    expect(screen.getByLabelText('Mức ưu tiên')).toHaveValue('normal');
+    expect(screen.getByLabelText('Trạng thái')).toHaveValue('in_progress');
+    // Kết quả là những gì máy chủ trả về; trang không lọc lại phía trình duyệt.
     expect(await screen.findByText('Cài đặt phần mềm VPN')).toBeInTheDocument();
   });
 

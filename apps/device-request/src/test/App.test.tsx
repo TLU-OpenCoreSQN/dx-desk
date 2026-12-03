@@ -16,7 +16,7 @@
 // limitations under the License.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CurrentUser, DeviceRequest } from '../workflow';
 
@@ -186,6 +186,38 @@ describe('IT', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại danh sách' }));
     expect(await within(waiting).findByRole('alert')).toHaveTextContent(/Không thể xử lý yêu cầu/);
     expect(within(waiting).queryByText('Màn hình × 1')).toBeNull();
+  });
+
+  it('renders DX-Desk aligned header with brand mark, role tag, navigation link, and no theme toggle', async () => {
+    render(<Workspace user={employee} />);
+    await screen.findByText('Bạn chưa gửi đề nghị nào.');
+
+    expect(screen.getByText('DX')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Xin cấp thiết bị' })).toBeInTheDocument();
+    // Không lộ nhãn kỹ thuật nội bộ cho người dùng cuối.
+    expect(screen.queryByText('Module 2')).not.toBeInTheDocument();
+
+    const identity = screen.getByTestId('identity');
+    expect(identity).toHaveTextContent('employee.a');
+    expect(identity).toHaveTextContent('Nhân viên');
+    expect(identity).toHaveTextContent('đơn vị phong-hanh-chinh');
+
+    // Chế độ tối dùng chung khóa lưu với DX-Desk (cùng origin); không có bộ tùy biến màu.
+    const themeToggle = screen.getByRole('button', { name: 'Chế độ tối' });
+    expect(themeToggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(themeToggle);
+    expect(themeToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveClass('dark');
+    expect(JSON.parse(localStorage.getItem('dx-desk-theme') ?? '{}')).toEqual({ mode: 'dark' });
+    fireEvent.click(themeToggle);
+    expect(document.documentElement).not.toHaveClass('dark');
+    localStorage.removeItem('dx-desk-theme');
+
+    const backLink = screen.getByRole('link', { name: 'Về DX-Desk' });
+    expect(backLink).toBeInTheDocument();
+    expect(backLink).toHaveAttribute('href', '/');
+
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
   });
 });
 

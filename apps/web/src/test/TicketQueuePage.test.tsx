@@ -38,11 +38,11 @@ function authorize(roles: UserRole[]) {
   vi.spyOn(auth, 'useAuth').mockReturnValue({ roles, profile: { id: 'agent-1', username: 'agent.one', roles } } as ReturnType<typeof auth.useAuth>);
 }
 function mount(approvals = false) { return render(<MemoryRouter>{approvals ? <ManagerApprovalsPage /> : <WorkQueuePage />}</MemoryRouter>); }
-/** Lời gọi tải danh sách (limit 25); lời gọi limit 1 là đếm số phiếu từng hàng đợi. */
+/** Lời gọi tải danh sách (limit 25); lời gọi limit 1 là bộ đếm (theo hàng đợi hoặc theo bộ lọc SLA). */
 function lastList() { return vi.mocked(api.getTickets).mock.calls.filter(([limit]) => limit === 25).at(-1); }
 function listMock(list: () => Promise<PaginatedResponse<Ticket>> | PaginatedResponse<Ticket>, counts: Record<string, number> = {}) {
   vi.mocked(api.getTickets).mockImplementation(async (limit, _offset, filters) =>
-    limit === 1 ? response([], counts[filters?.queue ?? ''] ?? 0) : list());
+    limit === 1 ? response([], counts[filters?.sla ?? filters?.queue ?? ''] ?? 0) : list());
 }
 
 describe('server-side ticket queues', () => {
@@ -71,7 +71,7 @@ describe('server-side ticket queues', () => {
     expect(api.getTickets).toHaveBeenCalledWith(25, 0, { queue: 'my_open', sort: 'sla_due' });
     fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     await waitFor(() => expect(lastList()).toEqual([25, 25, { queue: 'my_open', sort: 'sla_due' }]));
-    await screen.findByText(/51 phiếu trong hàng đợi · Trang 2/);
+    await screen.findByText('51 phiếu trong hàng đợi · Trang 2/3');
     fireEvent.click(screen.getByRole('button', { name: /^Nhóm của tôi · Chưa nhận/ }));
     await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'team_unassigned', sort: 'sla_due' }]));
     const team = screen.getByRole('combobox', { name: 'Nhóm xử lý' });
@@ -87,23 +87,31 @@ describe('server-side ticket queues', () => {
     expect(api.getTickets).toHaveBeenCalledWith(1, 0, { queue: 'team_unassigned' });
   });
 
-  it('sorts, searches and filters SLA attention on the server across the whole queue', async () => {
-    vi.mocked(api.getTickets).mockImplementation(async (limit, _offset, filters) => {
-      if (limit === 1) return response([], filters?.sla === 'breached' ? 4 : filters?.sla === 'at_risk' ? 2 : 30);
-      return response([ticket], 30);
-    });
-    render(<MemoryRouter initialEntries={['/work-queue?page=2']}><WorkQueuePage /></MemoryRouter>);
-    await screen.findByRole('button', { name: ticket.title });
-    expect(lastList()).toEqual([25, 25, { queue: 'my_open', sort: 'sla_due' }]);
-    // Bộ đếm "cần chú ý" lấy tổng trên toàn hàng đợi, không đếm riêng trang đang xem.
-    expect(await screen.findByRole('button', { name: /4 quá hạn SLA/ })).toBeInTheDocument();
-    expect(api.getTickets).toHaveBeenCalledWith(1, 0, { queue: 'my_open', sla: 'at_risk' });
-    fireEvent.click(screen.getByRole('button', { name: /2 sắp quá hạn/ }));
+  it('asks the server for urgent-first order and filters SLA attention across the whole queue', async () => {
+    const now = Date.now();
+    const iso = (offsetMs: number) => new Date(now + offsetMs).toISOString();
+    const calm = { ...ticket, id: 'calm', title: 'Cài phần mềm', sla_breached: false, sla_paused_ms: 0, created_at: iso(-3600e3), sla_due_at: iso(20 * 3600e3) };
+    const risky = { ...ticket, id: 'risky', title: 'Máy in hỏng', sla_breached: false, sla_paused_ms: 0, created_at: iso(-9 * 3600e3), sla_due_at: iso(3600e3) };
+    const late = { ...ticket, id: 'late', title: 'Mất mạng tầng 3', sla_breached: true, sla_paused_ms: 0, created_at: iso(-9 * 3600e3), sla_due_at: iso(-3600e3 - 60e3) };
+    // Máy chủ trả theo thứ tự việc gấp trước; giao diện giữ nguyên thứ tự đó.
+    listMock(() => response([late, risky, calm]), { breached: 4, at_risk: 2 }); mount();
+    await screen.findByRole('button', { name: calm.title });
+    expect(lastList()).toEqual([25, 0, { queue: 'my_open', sort: 'sla_due' }]);
+    expect(api.getTickets).toHaveBeenCalledWith(1, 0, { queue: 'my_open', sla: 'breached' });
+    const table = screen.getByRole('table', { name: 'Phiếu trong hàng đợi' });
+    expect(within(table).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(
+      ['Mã', 'Tiêu đề', 'Ưu tiên', 'Trạng thái', 'Phụ trách', 'Hạn SLA', 'Thao tác']);
+    const titles = within(table).getAllByRole('button', { expanded: false }).map(button => button.textContent);
+    expect(titles).toEqual([late.title, risky.title, calm.title]);
+    expect(screen.getByText(/Quá hạn 1 giờ/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /2 sắp quá hạn/ }));
     await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'my_open', sla: 'at_risk', sort: 'sla_due' }]));
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm trong hàng đợi' }), { target: { value: 'VPN' } });
-    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'my_open', q: 'VPN', sla: 'at_risk', sort: 'sla_due' }]));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sắp xếp' }), { target: { value: 'newest' } });
-    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'my_open', q: 'VPN', sla: 'at_risk' }]));
+  });
+
+  it('sends the search term to the server after a short pause', async () => {
+    mount(); await screen.findByRole('button', { name: ticket.title });
+    fireEvent.change(screen.getByRole('searchbox', { name: /Tìm trong hàng đợi/ }), { target: { value: 'VPN' } });
+    await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'my_open', q: 'VPN', sort: 'sla_due' }]));
   });
 
   it('opens a quick view with full context and a link to the detail page', async () => {
@@ -114,17 +122,6 @@ describe('server-side ticket queues', () => {
     expect(within(panel).getByRole('heading', { name: ticket.title })).toHaveFocus();
     fireEvent.click(within(panel).getByRole('button', { name: 'Đóng xem nhanh' }));
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
-  });
-
-  it('labels category fields in the quick view instead of showing technical keys', async () => {
-    vi.mocked(api.getCategories).mockResolvedValue({ data: [{ id: 'vpn', code: 'vpn', name: 'VPN',
-      requirement_fields: [{ key: 'error_message', label: 'Thông báo lỗi', required: true }] }] });
-    vi.mocked(api.getTickets).mockResolvedValue(response([{ ...ticket, request_fields: { client_version: '7.2.4', error_message: 'Mã -14' } }]));
-    mount(); fireEvent.click(await screen.findByRole('button', { name: ticket.title }));
-    const panel = await screen.findByRole('complementary', { name: ticket.title });
-    expect(await within(panel).findByText('Thông báo lỗi')).toBeInTheDocument();
-    expect(within(panel).getByText('Phiên bản client VPN')).toBeInTheDocument();
-    expect(within(panel).queryByText('client_version')).not.toBeInTheDocument();
   });
 
   it('restores queue, team, page and the open ticket from the URL', async () => {
@@ -189,9 +186,12 @@ describe('server-side ticket queues', () => {
   it('requires confirmation and a rejection reason, submitting the observed version', async () => {
     authorize(['Manager']); vi.mocked(api.getTickets).mockResolvedValueOnce(response([{ ...ticket, status: 'pending_approval', request_fields: { reason: 'Cần quyền VPN làm việc từ xa' } }])).mockResolvedValue(response([]));
     const update = vi.spyOn(api, 'updateTicketStatus').mockResolvedValue({ ...ticket, status: 'new' });
-    mount(true); await screen.findByText('Cần quyền VPN làm việc từ xa');
-    expect(api.getTickets).toHaveBeenCalledWith(25, 0, { queue: 'pending_approval' });
-    fireEvent.click(screen.getByRole('button', { name: 'Từ chối phiếu' }));
+    mount(true); fireEvent.click(await screen.findByRole('button', { name: ticket.title }));
+    const panel = await screen.findByRole('complementary', { name: ticket.title });
+    expect(within(panel).getByText('Cần quyền VPN làm việc từ xa')).toBeInTheDocument();
+    expect(within(panel).queryByText('reason')).not.toBeInTheDocument();
+    expect(api.getTickets).toHaveBeenCalledWith(25, 0, { queue: 'pending_approval', sort: 'sla_due' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Từ chối phiếu' }));
     const confirm = screen.getByRole('button', { name: 'Xác nhận quyết định' }); expect(confirm).toBeDisabled();
     const note = screen.getByRole('textbox', { name: /Lý do quyết định/ }); expect(note).toHaveFocus();
     fireEvent.change(note, { target: { value: 'Thiếu thông tin phạm vi quyền truy cập' } });
@@ -200,10 +200,20 @@ describe('server-side ticket queues', () => {
     await screen.findByText(/Đã từ chối yêu cầu/); expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
 
+  it('returns focus to the decision button after cancelling, not to the page body', async () => {
+    authorize(['Manager']); vi.mocked(api.getTickets).mockResolvedValue(response([{ ...ticket, status: 'pending_approval' }]));
+    mount(true); fireEvent.click(await screen.findByRole('button', { name: ticket.title }));
+    const panel = await screen.findByRole('complementary', { name: ticket.title });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Từ chối phiếu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy quyết định' }));
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Từ chối phiếu' })).toHaveFocus());
+  });
+
   it('refreshes stale approval decisions without replaying the decision', async () => {
     authorize(['Manager']); vi.mocked(api.getTickets).mockResolvedValueOnce(response([{ ...ticket, status: 'pending_approval' }])).mockResolvedValue(response([]));
     const update = vi.spyOn(api, 'updateTicketStatus').mockRejectedValue(new api.ApiClientError(409, 'Version changed'));
-    mount(true); fireEvent.click(await screen.findByRole('button', { name: 'Duyệt phiếu' }));
+    mount(true); fireEvent.click(await screen.findByRole('button', { name: ticket.title }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Duyệt phiếu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận quyết định' }));
     await screen.findByText(/Phiếu vừa được người khác cập nhật/);
     expect(update).toHaveBeenCalledExactlyOnceWith(ticket.id, { to: 'assigned', expected_version: 7 });

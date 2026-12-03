@@ -85,7 +85,6 @@ const routes = [
   ['ticket-new', '/tickets/new'], ['work-queue', '/work-queue'], ['approvals', '/approvals'], ['assistant', '/tro-ly?chat=' + session.id],
   ['devices', '/device-requests'], ['data', '/du-lieu'], ['analytics', '/bao-cao'], ['not-found', '/khong-ton-tai'],
 ];
-const accents = ['corporate-blue', 'gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'];
 const sizes = [['desktop', 1440, 1000], ['phone', 375, 812], ['landscape', 812, 375]];
 
 async function freePort() {
@@ -187,20 +186,6 @@ try {
         await page.waitForTimeout(150);
         await page.screenshot({ path: resolve(reportDir, `${label}-${mode}-${size}.png`), fullPage: true });
         results.push({ route: label, mode, size, ...(await page.evaluate(inspect)), errors: errors.splice(0) });
-      }
-      // Every accent preset must stay readable (desktop is enough: colors do not depend on width).
-      if (size === 'desktop') {
-        for (const [label, path] of routes.filter(([id]) => ['home', 'ticket-detail', 'ticket-new', 'assistant'].includes(id))) {
-          await page.goto(origin + path);
-          await page.waitForLoadState('networkidle');
-          await page.getByRole('heading').first().waitFor({ timeout: 15000 });
-          for (const accent of accents) {
-            await page.evaluate(([value, dark]) => { document.documentElement.setAttribute('data-accent', value);
-              document.documentElement.classList.toggle('dark', dark); }, [accent, mode === 'dark']);
-            await page.waitForTimeout(250);
-            results.push({ route: label + ':' + accent, mode, size, ...(await page.evaluate(inspect)), errors: errors.splice(0) });
-          }
-        }
       }
       // Application 2 (/thiet-bi/) talks to PostgREST directly.
       await page.unrouteAll();

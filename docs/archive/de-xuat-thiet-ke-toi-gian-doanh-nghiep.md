@@ -1,9 +1,5 @@
 # Đề xuất và đặc tả thiết kế tối giản chuyên nghiệp cho doanh nghiệp (DX-Desk)
 
-> **Ghi chú khi gộp vào `main`:** tài liệu này viết cho nhánh `feature/enterprise-ui-lockdown`. Mã giao diện
-> của nhánh đó **không** được gộp; giao diện hiện hành theo [DESIGN.md](../../DESIGN.md). Số liệu và tên file
-> dưới đây có thể không khớp mã trên `main`.
-
 > **Tuyên bố phạm vi (R4 — Chỉ đặc tả, KHÔNG triển khai mã nguồn):** Tài liệu này là **bản đề xuất và đặc tả thiết kế bằng văn bản** đáp ứng yêu cầu **R4**. Ngoại trừ việc đã gỡ bỏ chức năng chuyển đổi màu sắc và bố cục ở giai đoạn **R2** (commit `9a8e7e3` trên nhánh `feature/enterprise-ui-lockdown`), các thay đổi thiết kế chi tiết trong tài liệu này **chưa được triển khai vào mã nguồn** và sẽ được thực hiện theo lộ trình ở Mục 4.
 
 ---

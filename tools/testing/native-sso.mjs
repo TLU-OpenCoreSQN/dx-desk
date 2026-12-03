@@ -174,7 +174,7 @@ try {
     const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/tickets' && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Gửi phiếu hỗ trợ' }).click();
     const created = await response; assert.equal(created.status(), 201); ticket = await created.json();
-    await page.getByRole('button', { name: 'Xem chi tiết phiếu' }).click();
+    await page.getByRole('link', { name: 'Xem chi tiết phiếu' }).click();
     await page.getByText('Đã tiếp nhận phiếu', { exact: true }).waitFor();
     await page.screenshot({ path: resolve(reportDir, 'native-sso-ticket.png'), fullPage: true });
   });

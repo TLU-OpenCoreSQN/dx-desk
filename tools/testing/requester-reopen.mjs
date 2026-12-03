@@ -58,10 +58,12 @@ async function login(username) {
   return page;
 }
 const pass = name => { report.checks.push({ name, passed: true }); console.log('PASS ' + name); };
-async function picture(page, name) {
+async function picture(page, name, mask = []) {
   if (!screenshots) return;
+  // Chờ trạng thái dịch vụ trên header tải xong để ảnh không chụp lúc "Đang kiểm tra".
+  await page.getByText(/^Dịch vụ: Hoạt động/).waitFor({ timeout: 15000 });
   await page.screenshot({ path: resolve(images, name + '.png'), fullPage: true, maskColor: '#e2e8f0',
-    mask: [page.getByRole('complementary', { name: 'Lịch sử hội thoại' })] });
+    mask: [page.getByRole('complementary', { name: 'Lịch sử hội thoại' }), ...mask] });
 }
 try {
   const [employee, other, agent] = await Promise.all(['employee.a', 'employee.b', 'agent.1'].map(token));
@@ -111,9 +113,18 @@ try {
       title: '[SYNTHETIC] Xin quyền đọc CRM thử nghiệm', description: 'Yêu cầu giả lập để minh họa phê duyệt theo vai trò.',
       fields: { system_name: 'Demo CRM', permission_level: 'Reader', valid_until: '2026-12-31' } });
     assert.equal(access.status, 201);
-    const manager = await login('manager.1'); await manager.goto(base + '/tickets/' + access.data.id);
-    await manager.getByRole('heading', { name: access.data.title, exact: true, level: 1 }).waitFor();
-    await picture(manager, 'guide-manager-approval');
+    // Hàng đợi phê duyệt: tìm đúng phiếu giả lập rồi mở khung xem nhanh, nơi có nút Duyệt/Từ chối.
+    const manager = await login('manager.1'); await manager.goto(base + '/approvals');
+    await manager.getByLabel('Tìm trong hàng đợi phê duyệt', { exact: true }).fill(access.data.title);
+    // Có thể còn phiếu cùng tiêu đề từ lần chạy trước: chọn dòng theo mã phiếu.
+    const shortId = '#' + access.data.id.slice(0, 8);
+    const row = manager.locator('tbody tr').filter({ hasText: shortId });
+    await row.getByRole('button', { name: access.data.title, exact: true }).click();
+    await manager.locator('#queue-preview').getByText(shortId, { exact: true }).waitFor();
+    await manager.locator('#queue-preview').getByRole('button', { name: 'Duyệt phiếu', exact: true }).waitFor();
+    // Tìm kiếm có thể khớp phiếu khác đang chờ duyệt trên stack: che mọi dòng không phải phiếu giả lập này.
+    await picture(manager, 'guide-manager-approval',
+      [manager.locator('tbody tr').filter({ hasNotText: shortId })]);
     await page.goto(base + '/tro-ly');
     const newChatLoaded = page.waitForResponse(r => /\/api\/assistant-sessions\/[a-z0-9-]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'GET');
     await page.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click();

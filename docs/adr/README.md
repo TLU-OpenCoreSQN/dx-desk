@@ -17,3 +17,4 @@ File names stay in Vietnamese so existing links keep working. TV1–TV3 are team
 | [0009](0009-gateway-jwt-va-url-tai-tep.md) | JWT at the gateway and file download capabilities | W3-06/07 | Week 3 completion round | Implemented, tested on the real gateway |
 | [0010](0010-noi-chay-ban-internet.md) | Where the Internet version runs (VPS, fallback tunnel) | QĐ-7 | TV1 | Decided 12/11/2026 (rent a VPS) |
 | [0011](0011-mo-hinh-ai-qua-api-ben-thu-ba.md) | AI model through a third-party API (OpenAI-compatible, Gemini by default) instead of Ollama | QĐ-5, TN-05 | TV1 | Decided 23/11/2026 |
+| [0012](0012-he-token-giao-dien-doanh-nghiep.md) | Shared UI token system, accent presets removed | #83 | TV1 | Proposed, awaiting team approval |

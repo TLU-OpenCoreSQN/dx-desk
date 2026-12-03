@@ -24,19 +24,47 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   called through a third-party OpenAI-compatible API, Google Gemini by default (`gemini-flash-latest`,
   `gemini-embedding-001`). Configured with `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`,
   `ASSISTANT_EMBED_MODEL`; client in `apps/assistant/llm.mjs`.
+- Minimal enterprise UI (`docs/archive/de-xuat-thiet-ke-toi-gian-doanh-nghiep.md`, phases 1–3): three-layer tokens
+  shared by both apps (`src/styles/tokens.css`, `check-config` checks they are identical), flat surfaces with 1px
+  borders, a minimum font size of 12px, radii of 4/6/8px and no more infinitely repeating effects; the device app uses
+  Be Vietnam Pro, JetBrains Mono and lucide-react like DX-Desk. The ticket list, agent work queue and approvals use a
+  semantic `<table>` with an SLA deadline column; approvals are decided directly in the quick-view panel; the home page
+  depends on the role; ticket creation reports missing fields only after pressing Send, with an error summary leading
+  to the field to fix; UUIDs and technical keys are no longer shown to users.
+- User-facing changes in the enterprise UI: in **Phê duyệt phiếu hỗ trợ** (approvals) a Manager clicks the ticket
+  title to open the quick-view panel before **Duyệt phiếu**/**Từ chối phiếu** (approve/reject; previously the buttons
+  sat on the ticket card); the approvals page has a search box and an SLA filter that run on the server. The
+  **Gửi phiếu hỗ trợ** (send ticket) button is no longer disabled when required fields are missing. The ticket list
+  and work queue have two views, **Bảng danh sách** (table) and **Kanban luồng việc** (workflow kanban), with the
+  option **Tách làn khẩn cấp** (separate urgent lane); the ticket history can be sorted
+  **Cũ nhất trước**/**Mới nhất trước** (oldest/newest first). The claim button is renamed **Nhận xử lý**;
+  **Xem chi tiết phiếu** (view ticket) after creation is a link.
 - `GET /api/tickets` accepts `q`, `priority`, `sla=breached|at_risk`, `sort=newest|sla_due`; search, filtering and
   "urgent first" now run on the server over all data (previously only within the 25 tickets of the current page), and
   `total` counts after filtering. The ticket list and the agent work queue use these parameters (search, priority,
   status, SLA filter/sort and the "needs attention" counter over the whole queue); changing a filter always returns to
   page 1.
-- Merged branch `feature/enterprise-ui-lockdown`: took the search/filter API and two UI review documents; **did not take
-  the UI code** of that branch because the UI on `main` is newer (#83, [DESIGN.md](DESIGN.md)).
+- Dark mode restored for DX-Desk and the device app (**Chế độ tối** button in the header, `aria-pressed`): follows
+  the operating system by default, the choice is stored in `dx-desk-theme` (the old format is still read), and
+  `public/theme-init.js` sets the `.dark` class before the first paint so there is no white flash. The dark palette in
+  `tokens.css` meets WCAG 2.1 AA; primary-coloured text uses `primary-ink` and text on solid status backgrounds uses
+  `on-status`. The accent colour/UI style customisation is not restored.
 
 ### Removed
+- UI customisation: the 10 accent colour presets (#87) and the `clear`/`classic`/`modern` styles; only light/dark mode
+  remains and the primary colour is fixed (ADR 0012). Users who picked another accent colour see the default colour
+  again; their earlier light/dark choice is kept. `ui-audit` no longer checks presets.
 - The `ollama` service, the `ollama-data` volume, the variables `OLLAMA_VERSION`/`OLLAMA_PORT`/`ASSISTANT_OLLAMA_URL`
   and `scripts/benchmark.mjs` (it only measured Ollama).
 
 ### Fixed
+- #83 after merging the enterprise UI: queue tabs widened the page on phones again (the #99 fix was lost) and the last
+  step of a device request overflowed when a phone was turned sideways; `ui-audit` is back to 0 overflowing pages.
+  Components use theme classes again instead of `[var(--color-…)]`; shadows only come from `shadow-raised`/
+  `shadow-overlay`, which have their own dark-mode values; `check-config` checks the forbidden styles again on the
+  shared `tokens.css`. `DESIGN.md` updated for the new token system, ADR 0012. The `week4-browser` acceptance test
+  follows the queue table and quick-view panel and finds tickets by title so it does not depend on tickets left over
+  from an earlier run.
 - Web: upgraded `react-router-dom` 7.18.4 → 7.18.7 (with `react-router` 7.18.7) to fix GHSA-2rq8-3rm6-2w8f and
   GHSA-qhgm-jj2j-75wj; `npm audit --omit=dev --audit-level=high` in the web CI job no longer blocks `main`.
 - Ticket detail page: the status change form (reject, cancel, …) no longer closes by itself when the user opens it

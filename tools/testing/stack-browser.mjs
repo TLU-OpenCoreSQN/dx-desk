@@ -115,7 +115,7 @@ try {
     await page.locator('#ticket-attachment').setInputFiles({name:'vpn.png',mimeType:'image/png',buffer:png});
     await page.getByRole('button',{name:/Gửi phiếu hỗ trợ/}).click();
     await page.getByText(/đã được quét và lưu an toàn/).waitFor();
-    await page.getByRole('button',{name:'Xem chi tiết phiếu'}).click();
+    await page.getByRole('link',{name:'Xem chi tiết phiếu'}).click();
     await page.waitForURL(/\/tickets\/[0-9a-f-]{36}$/); ticketId=page.url().split('/').pop(); report.ticket_id=ticketId;
     await page.getByText('Đã tiếp nhận phiếu',{exact:true}).waitFor();
     await page.getByText('OpenVPN Connect 4.2',{exact:true}).waitFor();

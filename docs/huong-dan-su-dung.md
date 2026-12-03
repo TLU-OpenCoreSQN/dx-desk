@@ -1,6 +1,6 @@
 # DX-Desk user guide
 
-This guide covers the interface after PR #77, with AI conversations and reopening tickets within 7 days.
+This guide covers the enterprise interface ([ADR 0012](adr/0012-he-token-giao-dien-doanh-nghiep.md)), with AI conversations and reopening tickets within 7 days.
 Screenshots use demo accounts and tickets labelled `[SYNTHETIC]`, not operational data.
 The default address is `http://localhost:9080`; administrators give the real address when deploying.
 Passwords are handed over separately by an administrator; never put them in a ticket or the AI assistant.
@@ -22,8 +22,13 @@ screen, followed by an English translation.
 
 1. Open DX-Desk and choose **Đăng nhập hệ thống (SSO)** (sign in with SSO). The page moves to Keycloak.
 2. Enter your account; if asked, set up/enter the OTP code from your authenticator app.
-3. Back in DX-Desk, the menu shows only the functions you are granted. Choose **Đăng xuất** (sign out) when you finish
+3. Back in DX-Desk, the menu shows only the functions you are granted. The home page shows shortcuts for your role
+   (report an issue, follow tickets, work queue, approvals, reports). Choose **Đăng xuất** (sign out) when you finish
    on a shared computer.
+
+The **Chế độ tối** (dark mode) button in the page header switches between a light and a dark background. It follows
+the operating system setting by default; your choice is remembered in the browser and shared with the device request
+app. The interface no longer offers accent colours or UI styles.
 
 | Role | Main tasks | Where |
 |---|---|---|
@@ -44,11 +49,13 @@ tickets is expected. A 404 page can also mean that you have no read permission.
    leaving the page.
 3. Choose a suitable priority; **Critical** needs the Manager role. Add files if needed, up to 10 MiB per file;
    only allowed types are accepted and ClamAV scans them. A blocked file or a failed scan does not count as sent.
-4. Press **Gửi phiếu hỗ trợ** (send ticket), wait for the success message, then **Xem chi tiết phiếu** (view ticket).
-   Do not send again just because the queue has not picked it up yet. VPN tickets are routed by n8n to the Network
-   team when automation is enabled.
-5. Follow the status, assignee, SLA deadline and history at `/tickets/<id>`. Download files from the ticket page
-   itself; download links expire, so press download again to get a new link.
+4. Press **Gửi phiếu hỗ trợ** (send ticket). If required fields are still missing, an error summary appears at the top
+   of the form; choose each error to jump to the field to fix, then send again. Wait for the success message, then
+   choose **Xem chi tiết phiếu** (view ticket). Do not send again just because the queue has not picked it up yet.
+   VPN tickets are routed by n8n to the Network team when automation is enabled.
+5. Follow the status, assignee, SLA deadline and history at `/tickets/<id>`. The history can be sorted
+   **Cũ nhất trước** (oldest first) or **Mới nhất trước** (newest first). Download files from the ticket page itself;
+   download links expire, so press download again to get a new link.
 
 **Attachments:** a **Đã đóng** (`closed`) or **Đã hủy** (`cancelled`) ticket accepts no new files; the file picker,
 drag-and-drop area and upload button are hidden. A **Đã giải quyết** (`resolved`) ticket still accepts extra files.
@@ -84,12 +91,16 @@ someone else's action.
 ## 3. Agent: claim, work on and resolve
 
 1. Open **Bảng việc kỹ thuật viên** (`/work-queue`), choose the team and the queue **Nhóm của tôi · Chưa nhận**
-   (my team · unclaimed). Claim a ticket with **Nhận** (claim). If someone else claimed it first, reload to see the
-   actual assignee. Managers cannot claim tickets just because they are Managers.
-2. Choose **Đang phụ trách** (assigned to me), open the ticket and **Mở chi tiết và lịch sử** (open detail and history).
-   Read the description, category fields, scanned files, history and SLA deadline before acting.
-   The quick filter only filters the current page of data; use the queues, pagination and server filters to search
-   more widely. SLA in the interface helps prioritise; the history is the basis for actions.
+   (my team · unclaimed). Claim a ticket with **Nhận xử lý** (claim) on the ticket row or in the quick-view panel. If
+   someone else claimed it first, reload to see the actual assignee. Managers cannot claim tickets just because they
+   are Managers.
+2. Choose **Đang phụ trách** (assigned to me), click the ticket title to open the quick-view panel (description, extra
+   fields, SLA), then **Mở chi tiết và lịch sử** (open detail and history). Read the description, category fields,
+   scanned files, history and SLA deadline before acting.
+   The **Tìm trong hàng đợi** (search the queue) box, the SLA filter and sorting work on the whole queue, not only the
+   page you are viewing; by default overdue and nearly overdue tickets come first. **Kanban luồng việc** (workflow
+   kanban) shows the same tickets in status columns, and **Tách làn khẩn cấp** (separate urgent lane) groups urgent or
+   overdue tickets into their own lane. SLA in the interface helps prioritise; the history is the basis for actions.
 3. Choose **Bắt đầu xử lý** (start working). When you need more data, choose **Chờ người dùng phản hồi** (wait for
    user), state clearly what you need, then **Gửi yêu cầu bổ sung** (send request). The user answers on the ticket;
    open the detail again to read it.
@@ -104,10 +115,12 @@ its assignee/SLA, so check your own queue again.
 
 ## 4. Manager: approve and monitor
 
-Open **Phê duyệt phiếu hỗ trợ** (`/approvals`) and review each pending request.
-Check the system, access level, validity period and reason before approving. A rejection needs a reason so the
-requester knows what to add. Two people deciding at the same time may get a conflict: reload to read the recorded
-decision instead of sending an old decision again.
+Open **Phê duyệt phiếu hỗ trợ** (`/approvals`). The list is a table of pending requests that can be searched by title
+and filtered by SLA. Click a ticket title to open the quick-view panel, check the system, access level, validity
+period and reason, then choose **Duyệt phiếu** (approve) or **Từ chối phiếu** (reject), enter **Lý do quyết định**
+(decision reason) and **Xác nhận quyết định** (confirm decision). A reason is optional when approving; a rejection
+needs 5–2,000 characters so the requester knows what to add. Two people deciding at the same time may get a conflict:
+reload to read the recorded decision instead of sending an old decision again.
 
 ![Manager reviewing a synthetic access request before approval](images/guide-manager-approval.png)
 

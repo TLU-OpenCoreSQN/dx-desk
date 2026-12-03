@@ -130,6 +130,11 @@ for (const app of ['web', 'api']) {
   assert.deepEqual(pkg.dependencies, lock.packages[''].dependencies, `${app} dependency lock mismatch`);
   assert.deepEqual(pkg.devDependencies, lock.packages[''].devDependencies, `${app} dev dependency lock mismatch`);
 }
+// Hai ứng dụng giao diện dùng chung một hợp đồng token và một cấu hình Tailwind (bản sao giống hệt).
+assert.equal(await read('apps/device-request/src/styles/tokens.css'), await read('apps/web/src/styles/tokens.css'),
+  'apps/device-request/src/styles/tokens.css must match apps/web/src/styles/tokens.css');
+assert.equal(await read('apps/device-request/tailwind.config.js'), await read('apps/web/tailwind.config.js'),
+  'apps/device-request/tailwind.config.js must match apps/web/tailwind.config.js');
 const enterprise = await loadConfig();
 assert.deepEqual(JSON.parse(await read('config/doanh-nghiep/modules.json')), enterprise.modules,
   'modules.json must be the projection of cau-hinh.json');
@@ -195,13 +200,8 @@ for (const app of ['api', 'web', 'device-request']) {
   assert.ok(!('Strict-Transport-Security' in headers), 'HSTS is set by the HTTPS proxy only');
   assert.equal(compose.services.postgrest.environment.PGRST_CLIENT_ERROR_VERBOSITY, 'minimal');
 }
-// #83: both apps share the semantic token block, and decorative styles do not come back.
+// #83: style bị DESIGN.md cấm không được quay lại. Token dùng chung đã so khớp ở trên (styles/tokens.css).
 {
-  const tokens = css => css.replace(/\r\n/g, '\n').split('/* === LAYER 2: SEMANTIC TOKENS (LIGHT THEME) === */')[1]
-    ?.split('/* === LAYER 3: COMPONENT TOKENS === */')[0];
-  const web = tokens(await read('apps/web/src/index.css'));
-  assert.ok(web, 'web token block markers are missing');
-  assert.equal(tokens(await read('apps/device-request/src/index.css')), web, 'device app semantic tokens differ from web');
   const rules = [
     ['arbitrary color variable (use a theme class)', /\[(?:color:)?var\(--color-/],
     ['gradient', /bg-gradient|bg-linear-|linear-gradient|radial-gradient/],
@@ -221,7 +221,10 @@ for (const app of ['api', 'web', 'device-request']) {
     }
   }
   assert.deepEqual(violations, [], 'DESIGN.md violations:\n' + violations.join('\n'));
+  const tokens = await read('apps/web/src/styles/tokens.css');
+  for (const name of ['--shadow-raised', '--shadow-overlay'])
+    assert.equal(tokens.split(name + ':').length - 1, 2, `${name} must be defined for light and dark themes`);
 }
-console.log('PASS shared design tokens and no decorative styles (#83)');
+console.log('PASS no decorative styles outside DESIGN.md (#83)');
 console.log('PASS loopback-only ports, pinned images, gateway security headers, minimal REST errors');
-console.log('PASS config references, enterprise schema/projection/workflows, assistant topics, env completeness, Keycloak audiences, YAML and package locks');
+console.log('PASS config references, shared UI tokens, enterprise schema/projection/workflows, assistant topics, env completeness, Keycloak audiences, YAML and package locks');
