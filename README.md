@@ -1,57 +1,151 @@
 # DX-Desk
 
-Hệ thống tiếp nhận và tự động xử lý yêu cầu IT nội bộ, xây dựng trên nền tảng DX-OS Open-Core theo mô hình H-P-D-I.
-Sản phẩm dự thi Olympic Tin học Sinh viên Việt Nam 2026, nội dung Phần mềm nguồn mở (đội TLU-OpenCoreSQN, Trường Đại học Thủy lợi).
+**English** | [Tiếng Việt](README.vi.md)
 
-> Trạng thái: **v0.5.0** (mốc M4): thêm Wiki.js, Metabase, ứng dụng 2 "Xin cấp thiết bị", biên bản PDF, JSON-LD/DCAT; nền tảng từ v0.1.0 có auto-route VPN,
-> outbox/retry, kênh Mattermost, bảng việc Agent và queue phê duyệt Manager,
-> cùng nền tảng/RLS, OTP và tệp quét virus/URL ký của tuần 3.
-> Xem [CHANGELOG](CHANGELOG.md), [hợp đồng API](docs/api/contract.md), các lệnh kiểm thử bên dưới và CI đúng SHA.
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-green.svg)](https://reuse.software/)
+[![CI](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/workflows/ci.yml)
 
-## Tầng 1 gồm những gì
+DX-Desk is an internal IT service desk that receives, routes and automates IT requests. It is built on a
+DX-OS Open-Core platform and follows the H-P-D-I model (Human, Process, Data, Intelligence).
+It is the entry of team TLU-OpenCoreSQN (Thuyloi University) in the Open Source Software track of the
+Vietnam Student Olympiad in Informatics (OLP) 2026.
 
-| Dịch vụ | Vai trò | Cách truy cập từ máy chủ |
+> **Status:** the latest release is **v0.5.0** (milestone M4). The `main` branch contains further unreleased
+> work toward v1.0.0 (AI assistant, server-side ticket filtering, backup/restore, CSV employee import and more).
+> See the [CHANGELOG](CHANGELOG.md) and the CI run of the exact commit you are using.
+
+## Table of contents
+
+1. [Overview](#1-overview)
+2. [Features](#2-features)
+3. [Architecture](#3-architecture)
+   1. [The three DX-OS layers](#31-the-three-dx-os-layers)
+   2. [Tier 1 services](#32-tier-1-services)
+   3. [Tech stack](#33-tech-stack)
+4. [Requirements](#4-requirements)
+5. [Getting started](#5-getting-started)
+   1. [Linux, macOS or WSL2](#51-linux-macos-or-wsl2)
+   2. [Windows PowerShell](#52-windows-powershell)
+   3. [Profiles and settings](#53-profiles-and-settings)
+   4. [Everyday commands](#54-everyday-commands)
+6. [Using DX-Desk](#6-using-dx-desk)
+   1. [Web addresses](#61-web-addresses)
+   2. [Demo accounts](#62-demo-accounts)
+   3. [Quick checks](#63-quick-checks)
+7. [Testing](#7-testing)
+   1. [Unit and integration tests](#71-unit-and-integration-tests)
+   2. [Automation and queues](#72-automation-and-queues)
+8. [Repository layout](#8-repository-layout)
+9. [Documentation](#9-documentation)
+10. [License and copyright](#10-license-and-copyright)
+11. [Contributing](#11-contributing)
+
+## 1. Overview
+
+Employees report IT problems or ask for devices in one place. Agents pick up, route and resolve tickets
+with SLA tracking. Managers approve sensitive work and follow operations through dashboards. Workflow
+automation and an AI assistant take over repetitive steps, while every decision stays under role-based
+access control enforced inside the database.
+
+The project is split into a headless shared platform (Tier 1) and applications built on top of it, as the
+DX-OS framework requires. Tier 1 offers no user interface of its own; applications reach it only through
+the API gateway.
+
+## 2. Features
+
+| Axis | What DX-Desk provides |
+|---|---|
+| **H — Human** | Single sign-on with Keycloak and optional OTP; Employee, Agent and Manager roles; self-service knowledge base (Wiki.js); private support channel in Mattermost; voice input and read-aloud in the AI assistant |
+| **P — Process** | Ticket state machine enforced in both the API and PostgreSQL; SLA timers, reminders and pause; auto-routing (for example VPN issues); manager approval queue; device request flow (request → manager approval → IT preparation → handover with a PDF record); outbox with retry to n8n workflows |
+| **D — Data** | PostgreSQL row-level security for every request; malware-scanned attachments stored in SeaweedFS with short-lived signed download URLs; Metabase dashboards for managers; public reference data as JSON-LD/DCAT at `/ld/*`; synthetic data generator |
+| **I — Intelligence** | AI assistant with retrieval over Wiki articles (Qdrant), saved conversations, ticket triage suggestions; write actions run only after the user confirms |
+
+Enterprise-specific settings (modules, categories, workflows, assistant topics) live in versioned
+configuration under `config/doanh-nghiep`, so a new organisation changes reviewed configuration instead of
+source code.
+
+## 3. Architecture
+
+### 3.1 The three DX-OS layers
+
+| Layer | Responsibility | Components in this repository |
 |---|---|---|
-| Keycloak | Định danh, SSO, OTP | http://localhost:8080 |
-| Apache APISIX | Cổng API (điểm vào duy nhất) | http://localhost:9080 |
-| PostgreSQL + PostgREST | Dữ liệu có cấu trúc và REST API | qua APISIX: `/rest/` |
-| SeaweedFS | Kho tệp, tương thích S3 | chỉ trong mạng nội bộ |
-| ClamAV | Quét mã độc tệp tải lên | chỉ trong mạng nội bộ |
-| n8n | Tự động hóa quy trình | qua APISIX: `/webhook/` |
-| Mattermost Team Edition | Thông báo riêng cho nhóm hỗ trợ | http://localhost:18065 |
+| Tier 1 — shared platform | Identity, gateway, data, file storage, file scanning, workflow runtime | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n; Compose and versioned configuration |
+| Tier 2 — capabilities and configuration | State machine, SLA, data permissions, routing, workflows, assistant topics and tools | NestJS API, RLS/triggers/RPC, outbox, `config/doanh-nghiep`, assistant and wiki-index |
+| Tier 3 — applications | User tasks, knowledge, notifications, analytics | DX-Desk web, device request app, Wiki.js, Mattermost, Metabase |
 
-## Yêu cầu
+Request path: browser → APISIX (`:9080`, the only entry point) → `/api/*` NestJS API, `/rest/*` PostgREST,
+`/webhook/*` n8n, `/*` web. APISIX validates JWTs itself. The API and PostgREST connect with restricted
+roles (`NOBYPASSRLS`), so PostgreSQL row-level security is the final authorization boundary even for direct
+REST calls. Details: [docs/kien-truc.md](docs/kien-truc.md).
 
-- Docker Engine và Docker Compose v2; cấu hình đã kiểm bằng Compose 2.40.3.
-- Node.js >=22.12 cho runner đa nền tảng; GNU Make là giao diện lệnh tùy chọn dùng chung runner.
-- Máy demo mục tiêu 16 GB RAM. Số đo tạm W4-09: cả hai hồ sơ dùng khoảng 3 GiB RAM container
-  (mô hình AI chạy qua API bên thứ ba, không tốn RAM máy); bảng theo dịch vụ ở [docs/tai-nguyen.md](docs/tai-nguyen.md).
+### 3.2 Tier 1 services
 
-## Chạy từ mã nguồn
+| Service | Role | Access from the host |
+|---|---|---|
+| Keycloak | Identity, SSO, OTP | http://localhost:8080 |
+| Apache APISIX | API gateway (single entry point) | http://localhost:9080 |
+| PostgreSQL + PostgREST | Structured data and REST API | through APISIX: `/rest/` |
+| SeaweedFS | S3-compatible file storage | internal network only |
+| ClamAV | Malware scanning of uploads | internal network only |
+| n8n | Workflow automation | through APISIX: `/webhook/` |
+
+Additional services in the `demo-light` and `full` profiles:
+
+| Service | Role | Access from the host | Profile |
+|---|---|---|---|
+| Mattermost Team Edition | Notifications for the support team | http://localhost:18065 | `demo-light`, `full` |
+| Wiki.js | Self-service knowledge base | http://localhost:18030 | `demo-light`, `full` |
+| Metabase OSS | Manager dashboards | http://localhost:18031 | `full` |
+| Qdrant + assistant | Vector index and AI assistant | internal network only | `full` |
+
+### 3.3 Tech stack
+
+| Area | Technology |
+|---|---|
+| Web front end | React 18, TypeScript, Vite, Tailwind CSS 4, keycloak-js |
+| API | NestJS 11 (TypeScript), node-postgres, jose, PDFKit |
+| Data | PostgreSQL 17 with row-level security, PostgREST, SeaweedFS (S3) |
+| Security | Keycloak (OIDC, PKCE, OTP), Apache APISIX (JWT, rate limits), ClamAV |
+| Automation | Transactional outbox, n8n workflows, Mattermost |
+| AI | OpenAI-compatible model API (Google Gemini by default), Qdrant |
+| Operations | Docker Compose, Node.js runner (`scripts/dxdesk.mjs`), GNU Make, GitHub Actions, REUSE |
+
+All components are open source except n8n (fair-code, not OSI-approved) and the default Google Gemini API.
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the
+[license review](docs/ra-soat-giay-phep.md).
+
+## 4. Requirements
+
+- Docker Engine with Docker Compose v2 (the configuration is tested with Compose 2.40.3).
+- Node.js 22.12 or newer for the cross-platform runner. GNU Make is an optional front end to the same runner.
+- Git.
+- A demo machine with 16 GB RAM. Measured so far: each profile uses about 3 GiB of container memory
+  (the AI model runs through a third-party API and uses no local memory). Per-service figures:
+  [docs/tai-nguyen.md](docs/tai-nguyen.md).
+- For the `full` profile, an `AI_API_KEY` for an OpenAI-compatible model provider
+  ([ADR 0011](docs/adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md)).
+
+## 5. Getting started
+
+### 5.1 Linux, macOS or WSL2
 
 ```bash
 git clone https://github.com/TLU-OpenCoreSQN/dx-desk.git
 cd dx-desk
-cp .env.example .env     # cấu hình local; runner chưa hỗ trợ triển khai public
-make up                  # dựng Tầng 1, chờ tất cả dịch vụ healthy
-make ps                  # xem trạng thái
+cp .env.example .env     # local configuration; public deployment is not supported by the runner yet
+make up                  # start the stack and wait until every service is healthy
+make ps                  # show service status
 ```
 
-`DXDESK_DEPLOYMENT=local` (mặc định) chỉ cho URL trình duyệt dùng host loopback.
-`up` kiểm secret/URL trước mọi ghi bootstrap hoặc gọi Docker; biến shell có ưu tiên hơn `.env` như Compose.
-`public` chặn secret mẫu/thiếu secret tĩnh và URL ngoài máy dùng HTTP. **Qua kiểm tra không có nghĩa deploy-ready**:
-runner vẫn từ chối mọi `up` public vì bootstrap `localDemo` chưa an toàn cho Internet; cấu hình định danh,
-HTTPS/proxy và hardening còn chờ quyết định nhóm. Secret dịch vụ do runner sinh được phép trống trước bootstrap.
-Đổi `.env` không tự xoay mật khẩu trong volume hiện có; xem [vận hành](docs/van-hanh.md#secret-preflight-90).
-Kiểm thử độc lập, không Docker: `node --test tests/check-secrets.test.mjs`.
+On first start ClamAV needs a few minutes to download its virus signature database.
 
-Giao diện theo [DESIGN.md](DESIGN.md); rà tương phản và bố cục bằng dữ liệu giả: `npm run ui-audit --prefix tools/testing`.
+### 5.2 Windows PowerShell
 
-Các lệnh khác: `make down` (dừng, giữ dữ liệu), `make reset` (xóa dữ liệu và dựng lại từ đầu), `make logs SERVICE=keycloak`,
-`make backup` / `make restore BACKUP=<thư-mục>` (sao lưu và khôi phục, xem [cài đặt](docs/cai-dat.md#sao-lưu-và-khôi-phục-w7-01)).
-Lần đầu ClamAV cần vài phút để tải cơ sở dữ liệu mẫu virus.
-
-Trên Windows PowerShell, có Docker Desktop chạy Linux containers:
+The recommended, fully open source setup is to install Docker Engine inside a WSL2 Linux distribution and run
+the commands from section 5.1 there. Docker Desktop with Linux containers also works, but it is proprietary
+software and is not required. With Docker available from PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
@@ -59,21 +153,67 @@ node scripts/dxdesk.mjs up
 node scripts/dxdesk.mjs verify
 ```
 
-Web: **http://localhost:9080**. Đăng nhập qua Keycloak rồi tạo/xem yêu cầu IT,
-xem lịch sử và tạo yêu cầu thiết bị tối thiểu. Frontend dùng React/TypeScript,
-Vite, Tailwind; backend NestJS/TypeScript; database PostgreSQL.
-Ứng dụng 2 "Xin cấp thiết bị": **http://localhost:9080/thiet-bi/** — dùng chung đăng nhập, gọi thẳng
-PostgREST bằng token người dùng (W5-01).
-Mọi request web đi qua APISIX. Employee chỉ xem dữ liệu của mình, Agent/Manager
-đọc dữ liệu hỗ trợ, Critical chỉ dành cho Manager.
+### 5.3 Profiles and settings
 
-Tài liệu: [cài đặt](docs/cai-dat.md), [dữ liệu](docs/du-lieu.md),
-[hợp đồng API](docs/api/contract.md), [OpenAPI](docs/api/openapi.yaml),
-[demo tuần 2](docs/demo-tuan-2.md), [ADR](docs/adr/README.md).
-Kết quả đã chạy và phần còn thiếu: [báo cáo kiểm thử tuần 2](docs/bao-cao-kiem-thu-tuan-2.md),
-[hoàn thiện tuần 3](docs/hoan-thien-tuan-3.md), [phát hành v0.1.0](docs/phat-hanh-v0.1.0.md).
+- `COMPOSE_PROFILES` selects the services: the default stack (Tier 1 only), `demo-light` (adds automation,
+  Mattermost and Wiki.js) or `full` (adds Metabase, Qdrant and the AI assistant). `.env.example` uses `full`.
+- `DXDESK_DEPLOYMENT=local` (default) allows only loopback hosts in browser URLs. `up` checks secrets and URLs
+  before any bootstrap write or Docker call; shell variables take precedence over `.env`, as in Compose.
+- `public` rejects sample or missing static secrets and plain-HTTP non-local URLs. **Passing these checks does
+  not mean the stack is ready for the Internet**: the runner still refuses every public `up`, because the
+  `localDemo` bootstrap is not Internet-safe yet. See [operations](docs/van-hanh.md#2-secret-preflight-90).
+- Changing `.env` does not rotate passwords already stored in existing volumes.
 
-## Kiểm thử
+### 5.4 Everyday commands
+
+| Command | Effect |
+|---|---|
+| `make down` | Stop the stack and keep data |
+| `make reset` | Delete all data and rebuild from scratch |
+| `make logs SERVICE=keycloak` | Follow the logs of one service |
+| `make backup` / `make restore BACKUP=<dir>` | Back up and restore all databases and files ([details](docs/cai-dat.md#11-backup-and-restore-w7-01)) |
+| `node scripts/dxdesk.mjs config validate` | Validate the enterprise configuration |
+| `node scripts/dxdesk.mjs import-nhan-vien <csv>` | Import employees from CSV into Keycloak (dry run by default; add `--thuc-hien` to write) |
+
+## 6. Using DX-Desk
+
+### 6.1 Web addresses
+
+| Address | What you get |
+|---|---|
+| http://localhost:9080 | DX-Desk web: create and follow IT tickets, work queue (`/work-queue`), approvals (`/approvals`), AI assistant (`/tro-ly`), reports (`/bao-cao`), open data (`/du-lieu`) |
+| http://localhost:9080/thiet-bi/ | Second app, "Device request": shares the sign-in and calls PostgREST directly with the user's token |
+| http://localhost:18030 | Wiki.js knowledge base |
+| http://localhost:18065 | Mattermost support channel |
+
+The user interface is in Vietnamese. Every web request goes through APISIX. Employees see only their own
+data, Agents and Managers see support data, and only Managers may set the `critical` priority.
+
+### 6.2 Demo accounts
+
+For development only: `employee.a`, `employee.b`, `agent.1`, `agent.2`, `manager.1`, all with the password
+`DxDesk@2026`. The Keycloak admin account is in `.env`. Mattermost accounts use a separate generated password
+(`MATTERMOST_DEMO_PASSWORD` in `.env`).
+
+### 6.3 Quick checks
+
+```bash
+# API gateway is alive
+curl http://localhost:9080/healthz
+
+# Sample n8n workflow (imported automatically by make up)
+curl http://localhost:9080/webhook/dxdesk-hello
+
+# Get a token for a demo user, then call PostgREST through APISIX
+TOKEN=$(curl -s -X POST http://localhost:8080/realms/dxdesk/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=dxdesk-web \
+  -d username=employee.a -d password='DxDesk@2026' | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+curl -H "Authorization: Bearer $TOKEN" http://localhost:9080/rest/
+```
+
+## 7. Testing
+
+### 7.1 Unit and integration tests
 
 ```sh
 npm ci --prefix apps/api
@@ -85,16 +225,16 @@ npm ci --prefix tools/testing
 npm run integration --prefix tools/testing
 ```
 
-Integration dùng PostgreSQL portable và PostgREST thật, không cần Docker.
-Nghiệm thu đầy đủ Keycloak/APISIX/n8n cần Docker:
-`node scripts/stack-test.mjs --restart-n8n`.
-RAM theo dịch vụ đo bằng `node scripts/benchmark-stack.mjs`, kết quả ở [docs/tai-nguyen.md](docs/tai-nguyen.md).
+Integration tests use a portable PostgreSQL and a real PostgREST binary and need no Docker. The full
+acceptance test for Keycloak, APISIX and n8n needs Docker: `node scripts/stack-test.mjs --restart-n8n`.
+Standalone secret checks without Docker: `node --test tests/check-secrets.test.mjs`. Contrast and layout
+audit on fixture data: `npm run ui-audit --prefix tools/testing` (design rules in [DESIGN.md](DESIGN.md)).
+Per-service memory: `node scripts/benchmark-stack.mjs`, results in [docs/tai-nguyen.md](docs/tai-nguyen.md).
 
-### Tự động hóa và hàng đợi
+### 7.2 Automation and queues
 
-`node scripts/dxdesk.mjs up` sinh secret local và cấu hình client automation,
-roster Keycloak thật cùng kênh Mattermost riêng. Agent dùng `/work-queue`, Manager
-dùng `/approvals`. `demo-light` đủ luồng tuần 4; `full` bật thêm trợ lý AI (Qdrant, chỉ mục Wiki), cần `AI_API_KEY` của nhà cung cấp mô hình ([ADR 0011](docs/adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md)).
+`node scripts/dxdesk.mjs up` generates local secrets, configures the automation client, the Keycloak roster
+and a private Mattermost channel. Agents use `/work-queue`, Managers use `/approvals`.
 
 ```sh
 node tools/testing/week4-stack.mjs
@@ -105,52 +245,50 @@ node scripts/seed-synthetic.mjs --help
 node scripts/benchmark-stack.mjs --profile=demo-light --project=dx-desk --duration=30 --interval=1000
 ```
 
-Chạy acceptance trên project demo: bài stack ngắt/khởi động n8n và tạm đổi policy
-để tạo một phiếu SLA 1 phút, rồi khôi phục policy. Không chạy đồng thời các bài dùng cùng stack.
-Seed mặc định dry-run; apply cần DB demo/test và identity map thật. Số đo local không
-thay nghiệm thu máy demo 16 GB, reviewer/BTC hoặc quyết định release.
+The stack acceptance tests stop and restart n8n and temporarily change the SLA policy to create a one-minute
+SLA ticket, then restore the policy. Never run two of them against the same stack at once. The seed script
+defaults to a dry run; applying it needs a demo or test database and a real identity map.
 
-## Kiểm tra nhanh
+## 8. Repository layout
 
-```bash
-# Cổng API sống
-curl http://localhost:9080/healthz
-
-# Workflow n8n mẫu (nạp tự động khi make up)
-curl http://localhost:9080/webhook/dxdesk-hello
-
-# Lấy token của người dùng mẫu rồi gọi PostgREST qua APISIX
-TOKEN=$(curl -s -X POST http://localhost:8080/realms/dxdesk/protocol/openid-connect/token \
-  -d grant_type=password -d client_id=dxdesk-web \
-  -d username=employee.a -d password='DxDesk@2026' | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
-curl -H "Authorization: Bearer $TOKEN" http://localhost:9080/rest/
-```
-
-Người dùng mẫu (chỉ dùng cho phát triển): `employee.a`, `employee.b`, `agent.1`, `agent.2`, `manager.1`, cùng mật khẩu `DxDesk@2026`.
-Tài khoản quản trị Keycloak nằm trong `.env`.
-Automation mặc định bật với profile `demo-light` và `full` (`.env.example` mặc định `full`); runner sinh secret local và bootstrap roster/kênh riêng.
-Tài khoản Mattermost dùng mật khẩu riêng được sinh trong `.env` (`MATTERMOST_DEMO_PASSWORD`).
-
-## Cấu trúc kho mã
-
-| Thư mục | Nội dung |
+| Directory | Contents |
 |---|---|
-| `infra/compose` | `docker-compose.yml` của Tầng 1 |
-| `infra/keycloak`, `infra/apisix`, `infra/n8n`, `infra/postgres` | Realm, route, bộ nạp workflow và khởi tạo CSDL |
-| `config/doanh-nghiep` | Cấu hình doanh nghiệp, projection module và workflow n8n; kiểm bằng `node scripts/dxdesk.mjs config validate` |
-| `db/migrations`, `db/policies` | Lược đồ CSDL và chính sách RLS (chạy khi khởi tạo PostgreSQL) |
-| `apps/web`, `apps/api` | React và NestJS: ứng dụng 1 DX-Desk |
-| `apps/device-request` | Ứng dụng 2 "Xin cấp thiết bị" (React, không backend riêng) tại `/thiet-bi/` |
-| `apps/assistant` | Trợ lý RAG Wiki/Qdrant, mô hình qua API OpenAI-compatible (mặc định Gemini) trong profile `full`, công cụ ghi chỉ chạy sau xác nhận; chất lượng mô hình cần nghiệm thu TN-05/TN-06 riêng |
-| `tools/testing` | Harness PostgreSQL portable + PostgREST và kiểm tra cấu hình |
-| `scripts/` | Script hỗ trợ `make up` |
-| `docs/` | Tài liệu và quyết định kiến trúc (`docs/adr/`) |
+| `infra/compose` | `docker-compose.yml` for the whole stack |
+| `infra/keycloak`, `infra/apisix`, `infra/n8n`, `infra/postgres` | Realm, routes, workflow importer and database initialisation |
+| `config/doanh-nghiep` | Enterprise configuration, module projection and n8n workflows |
+| `db/migrations`, `db/policies` | Database schema and row-level security policies (applied in order, checksummed) |
+| `apps/web`, `apps/api` | App 1, DX-Desk: React web and NestJS API |
+| `apps/device-request` | App 2, "Device request" (React, no separate back end) at `/thiet-bi/` |
+| `apps/assistant` | AI assistant with Wiki/Qdrant retrieval, in the `full` profile |
+| `tools/testing` | Portable PostgreSQL + PostgREST harness, browser and configuration checks |
+| `scripts/` | Runner (`dxdesk.mjs`), bootstrap, backup, seed and import scripts |
+| `docs/` | Documentation and architecture decision records (`docs/adr/`) |
 
-## Giấy phép
+## 9. Documentation
 
-Mã nguồn của đội phát hành theo [Apache License 2.0](LICENSE). Mỗi tệp mang thông tin giấy phép theo chuẩn [REUSE](https://reuse.software/).
-Các thành phần bên thứ ba chạy dưới dạng image Docker chính thức, xem [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The main documents in `docs/` are in English. Older weekly plans, reports and demo scripts are kept in Vietnamese
+as historical records in [`docs/archive/`](docs/archive/README.md); file names are kept unchanged.
 
-## Đóng góp
+| Document | Topic |
+|---|---|
+| [docs/README.md](docs/README.md) | Index of all documentation |
+| [docs/kien-truc.md](docs/kien-truc.md) | Architecture, H-P-D-I mapping, Zero Trust, ticket flow, AI |
+| [docs/cai-dat.md](docs/cai-dat.md) | Installation, testing, troubleshooting |
+| [docs/van-hanh.md](docs/van-hanh.md) | Operations: start/stop, configuration, logs, backup/restore |
+| [docs/huong-dan-su-dung.md](docs/huong-dan-su-dung.md) | User guide for each role |
+| [docs/api/contract.md](docs/api/contract.md), [docs/api/openapi.yaml](docs/api/openapi.yaml) | API contract and OpenAPI |
+| [docs/adr/README.md](docs/adr/README.md) | Architecture decision records |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
 
-Xem [CONTRIBUTING.md](CONTRIBUTING.md). Báo lỗi hoặc đề xuất qua GitHub Issues.
+## 10. License and copyright
+
+DX-Desk is free and open source software released under the [Apache License 2.0](LICENSE).
+Copyright © 2026 TLU-OpenCoreSQN. Every source file carries its copyright and license in a header that follows
+the [REUSE](https://reuse.software/) specification; a few fonts, knowledge articles and synthetic data files
+use OFL-1.1, CC-BY-4.0 or CC0-1.0 as listed in [COPYRIGHT.txt](COPYRIGHT.txt) and [REUSE.toml](REUSE.toml).
+Third-party components keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## 11. Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report bugs and suggest features through
+[GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).

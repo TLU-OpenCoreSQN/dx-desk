@@ -1,7 +1,7 @@
 # Đánh giá toàn diện giao diện người dùng (UI/UX) DX-Desk — Hậu R2
 
 > **Ghi chú khi gộp vào `main`:** tài liệu này viết cho nhánh `feature/enterprise-ui-lockdown`. Mã giao diện
-> của nhánh đó **không** được gộp; giao diện hiện hành theo [DESIGN.md](../DESIGN.md). Số liệu và tên file
+> của nhánh đó **không** được gộp; giao diện hiện hành theo [DESIGN.md](../../DESIGN.md). Số liệu và tên file
 > dưới đây có thể không khớp mã trên `main`.
 
 Tài liệu này tổng hợp kết quả kiểm toán giao diện toàn diện (đáp ứng yêu cầu **R3**) trên nhánh `feature/enterprise-ui-lockdown` tại commit `9a8e7e3` (sau khi đã hoàn thành **R1** và **R2** gỡ bỏ chức năng chuyển đổi màu sắc và bố cục). Mọi phát hiện đều đối chiếu trực tiếp từ mã nguồn thực tế trong `apps/web/src/` và `apps/device-request/src/`.

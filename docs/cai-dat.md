@@ -1,15 +1,32 @@
-# Cài đặt và kiểm thử (tuần 2–3)
+# Installation and testing (weeks 2–3)
 
-## Chạy đầy đủ bằng Docker
+## Table of contents
 
-Cài Docker Engine + Compose v2 hoặc Docker Desktop chạy Linux containers.
-Windows cần bật WSL2 theo hướng dẫn Docker Desktop. Cần Internet để tải image.
-Node.js >=22.12 để dùng script đa nền tảng; GNU Make là tùy chọn.
+1. [Full stack with Docker](#1-full-stack-with-docker)
+2. [Developing individual apps](#2-developing-individual-apps)
+3. [TN-02 tests without Docker](#3-tn-02-tests-without-docker)
+4. [Browser UI tests](#4-browser-ui-tests)
+5. [Verifying the migration runner](#5-verifying-the-migration-runner)
+6. [Native SSO tests (when Docker is unavailable)](#6-native-sso-tests-when-docker-is-unavailable)
+7. [Enabling OTP for demos (W3-07)](#7-enabling-otp-for-demos-w3-07)
+8. [Following request logs through APISIX](#8-following-request-logs-through-apisix)
+9. [Metabase reports (W5-06)](#9-metabase-reports-w5-06)
+10. [Migrations and upgrades](#10-migrations-and-upgrades)
+11. [Backup and restore (W7-01)](#11-backup-and-restore-w7-01)
+12. [Troubleshooting](#12-troubleshooting)
+13. [AI assistant (`full` profile)](#13-ai-assistant-full-profile)
 
-Nếu đã có `.env` từ bản cũ, thêm `ATTACHMENT_SIGNING_KEY` ít nhất 32 byte ngẫu nhiên
-trước khi dùng tải tệp; mẫu mới có giá trị chỉ dành cho dev. Chạy bằng Node/Make up
-để đồng bộ JWKS và sinh `infra/apisix/runtime.yaml`; không tự copy template thành
-cấu hình runtime. Xoay khóa xem ADR 0009. Nghiệm thu tuần 3 xem `hoan-thien-tuan-3.md`.
+## 1. Full stack with Docker
+
+Install Docker Engine + Compose v2 (open source): natively on Linux, or inside a WSL2 distribution on Windows.
+Docker Desktop (proprietary, paid for larger organisations) or Podman with Compose also work but are optional.
+Internet access is needed to pull images.
+Node.js >=22.12 is needed for the cross-platform scripts; GNU Make is optional.
+
+If you have a `.env` from an older version, add `ATTACHMENT_SIGNING_KEY` with at least 32 random bytes
+before using file downloads; the new template has a development-only value. Run `up` through Node/Make
+to sync JWKS and generate `infra/apisix/runtime.yaml`; do not copy the template into the runtime
+configuration by hand. Key rotation is covered in ADR 0009. Week 3 acceptance is in [archive/hoan-thien-tuan-3.md](archive/hoan-thien-tuan-3.md) (Vietnamese).
 
 ```powershell
 Copy-Item .env.example .env
@@ -18,7 +35,7 @@ node scripts/dxdesk.mjs ps
 node scripts/dxdesk.mjs verify
 ```
 
-Trên Linux/macOS có GNU Make:
+On Linux/macOS with GNU Make:
 
 ```sh
 cp .env.example .env
@@ -26,198 +43,208 @@ make up
 make test-stack
 ```
 
-Mở `http://localhost:9080` để vào web, `http://localhost:8080` để quản trị Keycloak.
-User dev: `employee.a`, `employee.b`, `agent.1`, `manager.1`, mật khẩu `DxDesk@2026`.
-Admin Keycloak lấy từ `.env`. Đây là tài khoản mẫu dùng cho demo cục bộ.
-Web đăng nhập bằng redirect Keycloak, không nhận mật khẩu trong form của ứng dụng.
+Open `http://localhost:9080` for the web app and `http://localhost:8080` for Keycloak administration.
+Dev users: `employee.a`, `employee.b`, `agent.1`, `manager.1`, password `DxDesk@2026`.
+The Keycloak admin comes from `.env`. These are sample accounts for local demos.
+The web app signs in through a Keycloak redirect; it never accepts passwords in its own forms.
 
-### Đơn vị của người dùng (W5-02)
+### 1.1 User departments (W5-02)
 
-Luồng duyệt đề nghị thiết bị xác định quản lý trực tiếp bằng thuộc tính Keycloak `department` (mã chữ thường,
-số, gạch nối). `make up` chạy `scripts/setup-directory.mjs`: khai báo thuộc tính trong user profile (chỉ quản
-trị viên sửa được), thêm mapper đưa claim `department` vào access token của `dxdesk-web` và gán đơn vị cho
-tài khoản demo chưa có: `employee.a`, `manager.1` → `phong-hanh-chinh`; `employee.b` → `phong-ke-toan`;
-`agent.*` → `phong-cntt`. Script chạy lặp an toàn và không ghi đè đơn vị đã gán tay.
+The device request approval flow finds the direct manager through the Keycloak attribute `department`
+(lowercase letters, digits, hyphens). `make up` runs `scripts/setup-directory.mjs`: it declares the attribute in
+the user profile (editable by administrators only), adds a mapper that puts the `department` claim into
+`dxdesk-web` access tokens, and assigns departments to demo accounts that have none: `employee.a`, `manager.1` →
+`phong-hanh-chinh`; `employee.b` → `phong-ke-toan`; `agent.*` → `phong-cntt`. The script is safe to re-run and
+never overwrites a department assigned by hand.
 
-Gán đơn vị cho tài khoản khác: Keycloak Admin → realm `dxdesk` → Users → chọn người dùng → trường **Đơn vị**.
-Người dùng phải đăng nhập lại để token mới mang claim. Một đơn vị cần ít nhất một tài khoản vai trò
-`Manager` cùng mã thì đề nghị mới có người duyệt. Nghiệm thu trên stack có `AUTOMATION_ENABLED=true`:
-`node tools/testing/week5-device.mjs` (báo cáo ở `.local/reports/week5-device.json`).
+To assign a department to another account: Keycloak Admin → realm `dxdesk` → Users → pick the user → field
+**Đơn vị** (department). The user must sign in again so the new token carries the claim. A department needs at
+least one `Manager` account with the same code before new requests have an approver. Acceptance on a stack with
+`AUTOMATION_ENABLED=true`: `node tools/testing/week5-device.mjs` (report in `.local/reports/week5-device.json`).
 
-### Ứng dụng 2 "Xin cấp thiết bị" (W5-01)
+### 1.2 App 2 "Xin cấp thiết bị" (device request, W5-01)
 
-`make up` dựng thêm container `device-request` (Nginx phục vụ SPA, không công bố cổng) và route APISIX
-`/thiet-bi/*`. Mở **http://localhost:9080/thiet-bi/** hoặc bấm "Xin cấp thiết bị (ứng dụng 2)" ở thanh bên
-DX-Desk; đã đăng nhập DX-Desk thì không phải đăng nhập lại. Client Keycloak `dxdesk-device` do realm JSON
-(cài mới) hoặc `scripts/setup-directory.mjs` (realm có sẵn) tạo.
+`make up` also builds the `device-request` container (Nginx serving an SPA, no published port) and the APISIX
+route `/thiet-bi/*`. Open **http://localhost:9080/thiet-bi/** or choose "Xin cấp thiết bị (ứng dụng 2)" in the
+DX-Desk sidebar; if you are signed in to DX-Desk you are not asked to sign in again. The Keycloak client
+`dxdesk-device` is created by the realm JSON (fresh install) or by `scripts/setup-directory.mjs` (existing realm).
 
-Thử luồng: `employee.a` gửi đề nghị → `manager.1` duyệt → `agent.1` chuẩn bị rồi bàn giao.
-Phát triển riêng: `npm ci --prefix apps/device-request && npm run dev --prefix apps/device-request`
-(cổng 5174, đường dẫn `/thiet-bi/`, proxy `/rest` tới stack đang chạy ở cổng 9080).
+Try the flow: `employee.a` sends a request → `manager.1` approves → `agent.1` prepares and hands over.
+Standalone development: `npm ci --prefix apps/device-request && npm run dev --prefix apps/device-request`
+(port 5174, path `/thiet-bi/`, proxies `/rest` to the running stack on port 9080).
 
-### Bật, tắt module giao diện (W6-11)
+### 1.3 Enabling and disabling UI modules (W6-11)
 
-Giao diện DX-Desk chia thành bốn module: `core` (trang chủ, luôn bật), `desk` (phiếu hỗ trợ, bảng việc,
-phê duyệt), `devices` (yêu cầu cấp thiết bị và liên kết ứng dụng 2) và `data` (danh mục dữ liệu, báo cáo).
-Nguồn chuẩn là `modules.enabled` trong `config/doanh-nghiep/cau-hinh.json`. Lệnh `config apply` sinh
-`config/doanh-nghiep/modules.json`; không sửa độc lập projection này. Container `web` mount thư mục
-cấu hình vào `/etc/dxdesk/enterprise` bên ngoài web root; Nginx chỉ công bố đúng `modules.json` qua
-`/config/modules.json`, không công bố cấu hình doanh nghiệp hoặc workflow. Trình duyệt đọc lúc tải trang:
+The DX-Desk interface is split into four modules: `core` (home page, always on), `desk` (tickets, work queue,
+approvals), `devices` (device requests and the link to app 2) and `data` (data catalogue, reports).
+The source of truth is `modules.enabled` in `config/doanh-nghiep/cau-hinh.json`. The `config apply` command
+generates `config/doanh-nghiep/modules.json`; do not edit this projection on its own. The `web` container mounts
+the configuration folder at `/etc/dxdesk/enterprise`, outside the web root; Nginx publishes only `modules.json`
+at `/config/modules.json` and never the enterprise configuration or workflows. The browser reads it at page load:
 
 ```json
 { "enabled": ["core", "desk", "devices", "data"] }
 ```
 
-Bỏ một mã khỏi danh sách nguồn, chạy `config apply` rồi tải lại trang: menu, lối tắt ở trang chủ và route
-của module đó biến mất, không cần build lại image hay khởi động lại container. Tệp thiếu, sai dạng hoặc
-request/body vượt 5 giây thì giao diện dùng fallback bật tất cả module, không giữ màn hình tải vô hạn.
-Tắt module chỉ ẩn giao diện; quyền truy cập dữ liệu vẫn do RLS quyết định.
+Remove a code from the source list, run `config apply` and reload the page: that module's menu entries, home
+page shortcuts and routes disappear, without rebuilding the image or restarting the container. If the file is
+missing or malformed, or the request/body takes longer than 5 seconds, the interface falls back to enabling all
+modules instead of spinning forever. Disabling a module only hides the interface; data access is still decided
+by RLS.
 
-Mỗi module khai báo trong `apps/web/src/modules/<mã>/manifest.ts` (mã, tên, biểu tượng, đường dẫn, vai trò
-Keycloak tối thiểu). Menu chỉ hiện mục đúng vai trò; vai trò cao hơn bao hàm vai trò thấp hơn
+Each module is declared in `apps/web/src/modules/<code>/manifest.ts` (code, name, icon, path, minimum Keycloak
+role). The menu shows only entries for the right role; higher roles include lower ones
 (Employee < Agent < Manager).
 
-### Cấu hình doanh nghiệp (W6-12)
+### 1.4 Enterprise configuration (W6-12)
 
-Cài dependency kiểm schema rồi kiểm tra nguồn cấu hình, không cần `.env` hoặc DB cho bước validate:
+Install the schema-checking dependency and check the configuration source; validation needs no `.env` or DB:
 
 ```bash
 npm ci --prefix tools/testing
 node scripts/dxdesk.mjs config validate
 ```
 
-`config/schema.json` định nghĩa phiên bản 1: `teams`, `categories`/`requirement_fields`, `routing`,
-`sla_policies` theo priority và `modules.enabled`. Trường động hiện hỗ trợ chuỗi; mỗi trường có thể khai
-báo thêm `placeholder` (ví dụ trong ô nhập) và `hint` (dòng giải thích), tối đa 200 ký tự, để form tạo
-phiếu hướng dẫn người dùng theo cách gọi của doanh nghiệp. Bắt buộc giữ module
-`core`; mã trùng, trường lạ, JSON trùng khóa hoặc policy sai bị từ chối. Validate offline chưa xác nhận
-tham chiếu tới nhóm/danh mục hiện có trong DB; kiểm tra đó chạy trong apply.
+`config/schema.json` defines version 1: `teams`, `categories`/`requirement_fields`, `routing`,
+`sla_policies` by priority and `modules.enabled`. Dynamic fields currently support strings; each field may also
+declare a `placeholder` (example in the input box) and a `hint` (explanatory line), up to 200 characters each, so
+the ticket form guides users in the enterprise's own terms. The `core` module must be kept; duplicate codes,
+unknown fields, JSON with duplicate keys and invalid policies are rejected. Offline validation does not yet
+confirm references to teams/categories that exist in the DB; that check runs during apply.
 
-Sau khi stack thử đã khởi động, quản trị viên được phép áp dụng bằng tài khoản PostgreSQL quản trị
-trong `.env`; lệnh này **ghi cấu hình DB**, không dùng trên dữ liệu vận hành khi chưa được đồng ý:
+Once a test stack is up, an authorised administrator applies the configuration with the PostgreSQL admin
+account in `.env`; this command **writes configuration to the DB**, so do not run it on operational data
+without approval:
 
 ```bash
 node scripts/dxdesk.mjs config apply
 ```
 
-Có thể truyền đường dẫn JSON sau `validate`/`apply`; file mặc định là `config/doanh-nghiep/cau-hinh.json`.
-Giữ một nguồn chuẩn khi quản lý triển khai. `node scripts/dxdesk.mjs config` không có subcommand vẫn
-chỉ kiểm Compose như trước.
+You can pass a JSON path after `validate`/`apply`; the default file is `config/doanh-nghiep/cau-hinh.json`.
+Keep one source of truth when managing deployments. `node scripts/dxdesk.mjs config` without a subcommand
+still only checks Compose, as before.
 
-Apply upsert theo mã nghiệp vụ trong một transaction, không xóa mục vắng trong JSON; thay đổi vô hiệu
-hóa phải tường minh. SLA mới áp cho ticket mới, không viết lại clock lịch sử. Chạy hai lần không đổi
-row version nếu nội dung không đổi. Quyền ứng dụng bình thường không được áp cấu hình.
+Apply upserts by business code in one transaction and never deletes entries missing from the JSON; disabling
+must be explicit. New SLAs apply to new tickets and never rewrite historical clocks. Running it twice does not
+change the row version if the content is unchanged. Normal application permissions cannot apply configuration.
 
-Khóa `.config-apply.lock` được giữ từ trước ghi DB đến khi publish projection; lệnh cạnh tranh dừng
-trước khi ghi. Nếu tiến trình chết, kiểm PID trong file và xác minh đã dừng trước khi quản trị viên
-xử lý khóa; không tự xóa khóa đang tồn tại. DB và filesystem không có transaction chung: lỗi publish
-sau commit báo `CONFIG_PROJECTION_FAILED`, giữ projection cũ khi rename chưa thành công; sửa quyền
-hoặc mount rồi chạy lại cùng cấu hình để phục hồi idempotent. Không dùng rollback migration để
-sửa lỗi projection.
+The `.config-apply.lock` lock is held from before the DB write until the projection is published; a competing
+command stops before writing. If the process dies, check the PID in the file and make sure it has stopped before
+an administrator deals with the lock; never delete an existing lock automatically. The DB and the filesystem share
+no transaction: a publish failure after commit reports `CONFIG_PROJECTION_FAILED` and keeps the old projection
+while the rename has not succeeded; fix the permissions or mount and run the same configuration again to recover
+idempotently. Never use a migration rollback to fix a projection error.
 
-Nghiệm thu TN-07: thêm danh mục `peripheral` tên “Cấp thiết bị ngoại vi”, field `asset_code` bắt buộc,
-routing tới nhóm active và đổi một policy; validate/apply, tải lại form rồi tạo ticket mới. Kiểm thiếu
-field bị chặn, định tuyến/deadline đúng, apply lần hai không trùng và ticket cũ không đổi deadline.
-Harness `node tools/testing/enterprise-config.mjs` chạy trên PostgreSQL dùng một lần, không dùng DB
-hiện tại; browser fixture riêng không được gọi là nghiệm thu Compose/PostgREST trọn luồng.
+TN-07 acceptance: add the category `peripheral` named "Cấp thiết bị ngoại vi" (peripheral provisioning), a
+required field `asset_code`, routing to an active team and a changed policy; validate/apply, reload the form and
+create a new ticket. Check that a missing field is blocked, routing/deadline are correct, a second apply creates
+no duplicates and old tickets keep their deadline. The harness `node tools/testing/enterprise-config.mjs` runs on
+a throwaway PostgreSQL, never the current DB; the separate browser fixture must not be called full
+Compose/PostgREST acceptance.
 
-### Workflow doanh nghiệp (W6-13)
+### 1.5 Enterprise workflows (W6-13)
 
-Nguồn workflow duy nhất nằm trong `config/doanh-nghiep/workflows/`. Cả importer và publisher mount
-vào `/import/workflows`; ID workflow cũ giữ nguyên. Kiểm toàn bộ JSON, ID duy nhất và cấu trúc trước
-khi `up`/`n8n-reload` thay đổi dịch vụ:
+The single workflow source lives in `config/doanh-nghiep/workflows/`. Both the importer and the publisher mount
+it at `/import/workflows`; existing workflow IDs are unchanged. Check all JSON, unique IDs and structure before
+`up`/`n8n-reload` changes the service:
 
 ```bash
 node infra/n8n/validate-workflows.mjs
 node scripts/dxdesk.mjs n8n-reload
 ```
 
-`n8n-reload` chỉ chạy trên stack được phép; lỗi preflight xảy ra trước bước dừng n8n. Publisher vẫn
-chỉ bật workflow hello khi automation tắt, không tự xóa workflow vắng trong thư mục. Kiểm restart
-trên stack thật bằng `node scripts/stack-test.mjs --restart-n8n`; unit test không thay bằng chứng này.
+Run `n8n-reload` only on a stack you are allowed to change; preflight errors happen before n8n is stopped. The
+publisher still enables only the hello workflow when automation is off, and never deletes workflows missing from
+the folder. Check restarts on a real stack with `node scripts/stack-test.mjs --restart-n8n`; unit tests do not
+replace this evidence.
 
-### Bộ đánh giá AI tuần 6 (W6-05, W6-08, W6-14)
+### 1.6 Week 6 AI evaluation kit (W6-05, W6-08, W6-14)
 
-`config/evaluation/assistant-questions.json` có 10 câu lõi tổng quát và 5 câu mở rộng, trong đó hai
-luồng VPN cố định chỉ chấm flow, không được cộng vào ngưỡng model 8/10. `ticket-triage.json` có 20
-ticket giả tiếng Việt với nhãn/rubric; nhãn cần reviewer độc lập xác nhận trước nghiệm thu.
+`config/evaluation/assistant-questions.json` has 10 general core questions and 5 extended ones; two of them are
+fixed VPN flows that only grade the flow and do not count towards the 8/10 model threshold. `ticket-triage.json`
+has 20 synthetic Vietnamese tickets with labels/rubric; the labels need confirmation by an independent reviewer
+before acceptance.
 
 ```bash
 node tools/testing/week6-evaluate.mjs --help
 node tools/testing/week6-evaluate.mjs --timeout-ms 3000
 ```
 
-> Công cụ dùng API bên thứ ba của [ADR 0011](adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md). Đặt `AI_API_KEY`
-> bằng biến môi trường (không truyền trên dòng lệnh). Chạy sinh câu trả lời sẽ gửi dữ liệu giả lập
-> ra ngoài và tốn hạn mức.
+> The tool uses the third-party API of [ADR 0011](adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md). Set `AI_API_KEY`
+> as an environment variable (never on the command line). Generating answers sends synthetic data outside and
+> uses up quota.
 
-Mặc định chỉ preflight GET: kiểm gateway, role token và model có trong danh sách `/models` của API;
-không sinh câu trả lời hoặc xác nhận hành động. Runtime/token thiếu trả exit khác 0 và
-`completed:false`, không coi thiếu máy là kết quả đạt. Token của ba người dùng thử nhập từ biến môi
-trường `WEEK6_EMPLOYEE_TOKEN`, `WEEK6_AGENT_TOKEN`, `WEEK6_MANAGER_TOKEN`, không đặt trong command line,
-file Git, chat hoặc ảnh.
+By default it only runs GET preflight: it checks the gateway, token roles and that the model is listed by the
+API's `/models`; it neither generates answers nor confirms actions. A missing runtime/token returns a non-zero
+exit and `completed:false`; a missing machine is never counted as a pass. Tokens for the three test users come
+from the environment variables `WEEK6_EMPLOYEE_TOKEN`, `WEEK6_AGENT_TOKEN`, `WEEK6_MANAGER_TOKEN`, never from
+the command line, Git files, chat or screenshots.
 
-Chỉ dùng `--run-assistant`/`--run-triage` sau khi có môi trường giả lập được phép; xem `--help` để
-cung cấp model, người chạy, phiên bản dữ liệu và đường dẫn output tuyệt đối có thư mục cha sẵn có.
-Runner không tự đổi model trên gateway: mỗi lượt phải cấu hình model ở server và ghi nhận đối chiếu
-model/digest; `--gateway-model` là xác nhận của người vận hành, không phải bằng chứng protocol.
+Use `--run-assistant`/`--run-triage` only on an authorised synthetic environment; see `--help` for supplying the
+model, the runner, the data version and an absolute output path whose parent folder exists. The runner never
+switches the model on the gateway: each round must configure the model on the server and record the
+model/digest for comparison; `--gateway-model` is the operator's statement, not protocol evidence.
 
-Report có raw answer, trace công khai, TTFT tính từ delta nội dung đầu, model digest, SHA/hash cấu
-hình và mẫu RAM host. Sao reviewTemplate thành file ngoài repo rồi reviewer khác người chạy điền
-đúng/sai, privacy/consent, facts/summary và ghi chú; dùng `--score`/`--reviews` để chấm offline. Không tự
-đổi keyword match thành đánh giá không bịa. Điểm model ≥8/10 và category ≥16/20 tính từng lượt;
-bất kỳ lỗi quyền/xác nhận đều fail. Triage standalone chỉ gọi phân loại và rút gọn chuỗi như API,
-không thay nghiệm thu DB/audit/duyệt đề xuất. RAM host không thay RAM container/WSL; full-stack peak,
-OOM, máy 16 GB và QĐ-5 vẫn cần số đo và xác nhận riêng.
+The report has raw answers, the public trace, TTFT measured from the first content delta, the model digest,
+SHA/hash of the configuration and host RAM samples. Copy reviewTemplate to a file outside the repository; a
+reviewer other than the runner fills in correct/incorrect, privacy/consent, facts/summary and notes; use
+`--score`/`--reviews` to grade offline. Never turn keyword matches into a no-hallucination verdict by yourself.
+Model score ≥8/10 and category ≥16/20 are computed per round; any permission/confirmation error fails. Standalone
+triage only calls classification and trims strings like the API does; it does not replace DB/audit/proposal
+approval acceptance. Host RAM does not replace container/WSL RAM; full-stack peak, OOM, the 16 GB machine and
+QĐ-5 still need their own measurements and confirmation.
 
-### Nhập nhân viên từ CSV (W6-15)
+### 1.7 Importing employees from CSV (W6-15)
 
-Doanh nghiệp mới cấp tài khoản hàng loạt bằng `scripts/import-nhan-vien.mjs`. Tệp CSV (UTF-8, dấu phẩy) có
-tiêu đề `tai_khoan,ho_ten,email,vai_tro,nhom_xu_ly` và cột tùy chọn `don_vi`:
+A new enterprise provisions accounts in bulk with `scripts/import-nhan-vien.mjs`. The CSV file (UTF-8, comma
+separated) has the header `tai_khoan,ho_ten,email,vai_tro,nhom_xu_ly` and an optional `don_vi` column:
 
-| Cột | Ý nghĩa |
+| Column | Meaning |
 | --- | --- |
-| `tai_khoan` | Tên đăng nhập Keycloak: chữ thường không dấu, số, `.`, `-`, `_` |
-| `ho_ten` | Họ tên; từ đầu thành họ (`lastName`), phần còn lại thành tên (`firstName`) |
-| `email` | Không trùng trong tệp và không trùng tài khoản Keycloak khác |
-| `vai_tro` | `Employee`, `Agent` hoặc `Manager` (realm role) |
-| `nhom_xu_ly` | Tên nhóm xử lý (ví dụ `Network Team`) hoặc UUID; nhiều nhóm cách nhau bằng `;`. Chỉ Agent và Manager |
-| `don_vi` | Mã đơn vị (W5-02), ví dụ `phong-ke-toan`; chỉ gán khi tài khoản chưa có đơn vị |
+| `tai_khoan` | Keycloak username: lowercase letters without diacritics, digits, `.`, `-`, `_` |
+| `ho_ten` | Full name; the first word becomes the family name (`lastName`), the rest the given name (`firstName`) |
+| `email` | Unique within the file and not used by another Keycloak account |
+| `vai_tro` | `Employee`, `Agent` or `Manager` (realm role) |
+| `nhom_xu_ly` | Team name (for example `Network Team`) or UUID; several teams separated by `;`. Agent and Manager only |
+| `don_vi` | Department code (W5-02), for example `phong-ke-toan`; assigned only when the account has no department yet |
 
-Mẫu: `config/doanh-nghiep/nhan-vien.mau.csv`. Tệp `config/doanh-nghiep/nhan-vien.gia-lap-50.csv` là
-**dữ liệu giả lập** 50 người (40 Employee, 7 Agent, 3 Manager, email `@gia-lap.dxdesk.local`) để thử trên stack demo.
+Template: `config/doanh-nghiep/nhan-vien.mau.csv`. The file `config/doanh-nghiep/nhan-vien.gia-lap-50.csv` is
+**synthetic data** for 50 people (40 Employee, 7 Agent, 3 Manager, emails `@gia-lap.dxdesk.local`) to try on the
+demo stack.
 
 ```sh
-# 1. Kiểm tra tệp, không cần stack
+# 1. Check the file, no stack needed
 node scripts/dxdesk.mjs import-nhan-vien config/doanh-nghiep/nhan-vien.gia-lap-50.csv --offline
-# 2. Chạy thử: đối chiếu Keycloak và danh sách nhóm, in kế hoạch từng dòng, không ghi gì
+# 2. Dry run: compare with Keycloak and the team list, print a plan per row, write nothing
 node scripts/dxdesk.mjs import-nhan-vien config/doanh-nghiep/nhan-vien.gia-lap-50.csv
-# 3. Chạy thật; mật khẩu tạm của người mới tạo ghi ra tệp NGOÀI thư mục kho
+# 3. Real run; temporary passwords of new users are written to a file OUTSIDE the repository
 node scripts/dxdesk.mjs import-nhan-vien config/doanh-nghiep/nhan-vien.gia-lap-50.csv \
   --thuc-hien --xuat-mat-khau ../mat-khau-tam.csv
-# Hoặc: make import-nhan-vien CSV=config/doanh-nghiep/nhan-vien.gia-lap-50.csv NV_ARGS="--thuc-hien --xuat-mat-khau ../mk.csv"
+# Or: make import-nhan-vien CSV=config/doanh-nghiep/nhan-vien.gia-lap-50.csv NV_ARGS="--thuc-hien --xuat-mat-khau ../mk.csv"
 ```
 
-Khi chạy thật, mỗi người mới có mật khẩu tạm 20 ký tự sinh ngẫu nhiên (CSPRNG), credential `temporary` và
-required action `UPDATE_PASSWORD`, nên lần đăng nhập đầu phải đổi mật khẩu. Mật khẩu không in ra màn hình;
-`--xuat-mat-khau` bắt buộc khi có người cần tạo, tệp phải nằm ngoài kho, không được tồn tại trước và được
-tạo với quyền 600. Giao riêng cho từng người rồi xóa tệp. Agent/Manager có `nhom_xu_ly` được đưa vào nhóm qua
-`POST /api/system/roster` bằng token dịch vụ `dxdesk-automation` (cần `AUTOMATION_ENABLED=true` và
-`AUTOMATION_CLIENT_SECRET` trong `.env`), lô tối đa 100 người. Roster chỉ thêm hoặc cập nhật, không xóa thành
-viên đang có của nhóm. Thông tin Keycloak lấy từ `.env` (`KEYCLOAK_PUBLIC_URL`, `KEYCLOAK_REALM`,
-`KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`); biến môi trường cùng tên ghi đè `.env`, `DXDESK_GATEWAY_URL`
-đổi địa chỉ cổng (mặc định `http://localhost:$APISIX_PORT`).
+In a real run each new user gets a random 20-character temporary password (CSPRNG), a `temporary` credential and
+the required action `UPDATE_PASSWORD`, so the first sign-in must change the password. Passwords are never printed;
+`--xuat-mat-khau` (export passwords) is required when there are users to create, and the file must be outside the
+repository, must not exist beforehand and is created with mode 600. Hand each password over privately, then
+delete the file. Agents/Managers with `nhom_xu_ly` are added to teams through `POST /api/system/roster` with the
+`dxdesk-automation` service token (needs `AUTOMATION_ENABLED=true` and `AUTOMATION_CLIENT_SECRET` in `.env`),
+in batches of at most 100 people. The roster only adds or updates; it never removes existing team members.
+Keycloak details come from `.env` (`KEYCLOAK_PUBLIC_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_ADMIN`,
+`KEYCLOAK_ADMIN_PASSWORD`); environment variables with the same names override `.env`, and `DXDESK_GATEWAY_URL`
+changes the gateway address (default `http://localhost:$APISIX_PORT`).
 
-Chạy lại an toàn: tài khoản đã có thì không tạo lại, không đổi mật khẩu, chỉ bổ sung vai trò hoặc thành viên
-nhóm còn thiếu. Báo lỗi theo dòng: thiếu cột, tài khoản/email sai dạng, vai trò sai, Employee có nhóm, nhóm
-không tồn tại hoặc ngừng hoạt động, tài khoản hoặc email trùng trong tệp, email đã thuộc tài khoản Keycloak
-khác, tài khoản đã có vai trò DX-Desk khác (script không tự đổi vai trò, sửa tay trong Keycloak Admin). Chạy thử
-có dòng lỗi trả mã thoát 1; chạy thật từ chối ghi khi còn dòng lỗi, trừ khi thêm `--bo-qua-dong-loi` để chỉ
-ghi các dòng hợp lệ. Người dùng mới phải đăng nhập lại để token mang vai trò; Agent thấy hàng đợi của nhóm
-ngay khi roster được ghi.
+Safe to re-run: existing accounts are not recreated and their passwords are not changed; only missing roles or
+team memberships are added. Errors are reported per row: missing columns, malformed username/email, wrong role,
+an Employee with a team, a team that does not exist or is inactive, a duplicate username or email within the file,
+an email that belongs to another Keycloak account, an account that already has a different DX-Desk role (the
+script never changes roles; fix it by hand in Keycloak Admin). A dry run with error rows exits with code 1; a real
+run refuses to write while error rows remain, unless `--bo-qua-dong-loi` (skip error rows) is added to write only
+the valid rows. New users must sign in again for their token to carry the role; Agents see their team's queue as
+soon as the roster is written.
 
-Đưa một kỹ thuật viên có sẵn vào nhóm bằng tay (khi không dùng CSV): lấy `id` người dùng trong Keycloak Admin
-→ Users, `id` nhóm từ `GET /api/system/teams`, rồi gọi roster bằng token dịch vụ:
+To add an existing agent to a team by hand (without CSV): get the user `id` in Keycloak Admin → Users and the
+team `id` from `GET /api/system/teams`, then call the roster with the service token:
 
 ```sh
 TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=dxdesk-automation \
@@ -225,42 +252,43 @@ TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=dxdesk-automation 
   http://localhost:8080/realms/dxdesk/protocol/openid-connect/token | jq -r .access_token)
 curl -s -H "Authorization: Bearer $TOKEN" http://localhost:9080/api/system/teams | jq '.data[] | {id, name}'
 curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"members":[{"team_id":"<id nhóm>","user_id":"<id Keycloak>","display_name":"Họ tên","active":true}]}' \
+  -d '{"members":[{"team_id":"<team id>","user_id":"<Keycloak id>","display_name":"Full name","active":true}]}' \
   http://localhost:9080/api/system/roster
 ```
 
-Phương án thay thế có sẵn trong Keycloak (không qua script, không đưa người vào nhóm xử lý):
+Alternatives built into Keycloak (no script, and they do not add people to teams):
 
-- **Partial import**: Keycloak Admin → realm `dxdesk` → Realm settings → Action → **Partial import**, chọn tệp
-  JSON dạng `{"users":[{"username":"...","email":"...","firstName":"...","lastName":"...","enabled":true,
+- **Partial import**: Keycloak Admin → realm `dxdesk` → Realm settings → Action → **Partial import**, choose a
+  JSON file shaped like `{"users":[{"username":"...","email":"...","firstName":"...","lastName":"...","enabled":true,
   "realmRoles":["Employee"],"requiredActions":["UPDATE_PASSWORD"],"credentials":[{"type":"password",
-  "value":"...","temporary":true}]}]}`, chọn xử lý khi trùng *Skip*. Phải tự sinh mật khẩu tạm và tự giữ kín tệp.
-- **Đồng bộ LDAP/Active Directory**: Realm settings → User federation → Add LDAP providers, khai báo URL máy
-  chủ, Bind DN, Users DN; chế độ `READ_ONLY` hoặc `UNSYNCED`; thêm mapper *role-ldap-mapper* hoặc
-  *group-ldap-mapper* để ánh xạ nhóm AD sang `Employee`/`Agent`/`Manager`, rồi *Sync all users*. Mật khẩu do
-  AD quản lý nên không cần mật khẩu tạm. Nhóm xử lý vẫn đưa vào bằng roster như trên.
+  "value":"...","temporary":true}]}]}`, and choose *Skip* for duplicates. You must generate the temporary passwords
+  and keep the file private yourself.
+- **LDAP/Active Directory sync**: Realm settings → User federation → Add LDAP providers, enter the server URL, Bind
+  DN and Users DN; mode `READ_ONLY` or `UNSYNCED`; add a *role-ldap-mapper* or *group-ldap-mapper* to map AD groups
+  to `Employee`/`Agent`/`Manager`, then *Sync all users*. AD manages passwords, so no temporary password is needed.
+  Teams are still assigned through the roster as above.
 
-### Wiki.js tri thức (W5-08)
+### 1.8 Wiki.js knowledge base (W5-08)
 
-Hồ sơ `demo-light` và `full` có Wiki.js 2.5.315 tại `http://localhost:18030` (đổi bằng `WIKI_PORT`,
-`WIKI_PUBLIC_URL`) và một PostgreSQL riêng không công bố ra host. `up` tự sinh `WIKI_DB_PASSWORD`,
-`WIKI_ADMIN_PASSWORD`, `WIKI_CLIENT_SECRET` vào `.env`, rồi `scripts/setup-wiki.mjs`:
+The `demo-light` and `full` profiles include Wiki.js 2.5.315 at `http://localhost:18030` (change with `WIKI_PORT`,
+`WIKI_PUBLIC_URL`) and a separate PostgreSQL that is not published to the host. `up` generates
+`WIKI_DB_PASSWORD`, `WIKI_ADMIN_PASSWORD`, `WIKI_CLIENT_SECRET` into `.env`, then `scripts/setup-wiki.mjs`:
 
-- tạo/cập nhật client Keycloak `wikijs` (confidential, chỉ callback `/login/keycloak/callback`,
-  claim `dxdesk_roles`, không mang audience `dxdesk-api`);
-- hoàn tất cài đặt lần đầu, bật OIDC + `autoLogin`, chặn khách đọc bài;
-- tạo nhóm Wiki trùng tên vai trò: `Employee` chỉ đọc/bình luận, `Agent`/`Manager` sửa bài;
-- nạp 6 bài trong `docs/wiki/*.md` (CC BY 4.0); chạy lại chỉ cập nhật bài có nội dung đổi.
+- creates/updates the Keycloak client `wikijs` (confidential, only the `/login/keycloak/callback` callback,
+  claim `dxdesk_roles`, without the `dxdesk-api` audience);
+- completes the first-time setup, enables OIDC + `autoLogin` and blocks guests from reading pages;
+- creates Wiki groups named after the roles: `Employee` read/comment only, `Agent`/`Manager` edit pages;
+- loads the 6 pages in `docs/wiki/*.md` (CC BY 4.0); re-running only updates pages whose content changed.
 
-Người dùng vào bài lần đầu thấy trang "Unauthorized" của Wiki.js; bấm **Đăng nhập** sẽ chuyển
-thẳng tới Keycloak (đã có phiên thì không hỏi lại mật khẩu) rồi quay về đúng bài.
-Quản trị cục bộ: `http://localhost:18030/login?all=1`, tài khoản `wiki.admin@dxdesk.local`,
-mật khẩu `WIKI_ADMIN_PASSWORD` trong `.env`. Nghiệm thu: `node tools/testing/week5-wiki.mjs`.
+The first time a user opens a page they see the Wiki.js "Unauthorized" page; pressing **Đăng nhập** (sign in) goes
+straight to Keycloak (no password prompt if a session exists) and returns to the same page.
+Local administration: `http://localhost:18030/login?all=1`, account `wiki.admin@dxdesk.local`,
+password `WIKI_ADMIN_PASSWORD` from `.env`. Acceptance: `node tools/testing/week5-wiki.mjs`.
 
-Khởi tạo lần đầu ClamAV cần tải cơ sở dữ liệu mẫu virus; chờ healthcheck vài phút.
-Nếu Docker chưa chạy, lệnh phải báo lỗi; không coi build web cục bộ là full stack.
+The first ClamAV start has to download the virus signature database; wait a few minutes for the healthcheck.
+If Docker is not running, the command must fail; a local web build is never treated as the full stack.
 
-## Phát triển từng ứng dụng
+## 2. Developing individual apps
 
 ```sh
 npm ci --prefix apps/api
@@ -270,12 +298,12 @@ npm ci --prefix apps/web
 npm run dev --prefix apps/web
 ```
 
-Web dev tại `http://localhost:5173`, proxy API qua APISIX 9080.
-Biến Vite trong `apps/web/.env.example`; token chỉ ở memory.
-API cần `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUDIENCE`.
-Không chạy API bằng database superuser. Docker cung cấp sẵn cấu hình này.
+Web dev runs at `http://localhost:5173` and proxies the API through APISIX on 9080.
+Vite variables are in `apps/web/.env.example`; tokens are kept in memory only.
+The API needs `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUDIENCE`.
+Never run the API as the database superuser. Docker provides this configuration out of the box.
 
-## Kiểm thử TN-02 không cần Docker
+## 3. TN-02 tests without Docker
 
 ```sh
 npm ci --prefix apps/api
@@ -284,58 +312,58 @@ npm ci --prefix tools/testing
 npm run integration --prefix tools/testing
 ```
 
-Harness dùng PostgreSQL portable 17.10, tải PostgREST chính thức 16.4 có kiểm
-SHA-256. Chạy trên Windows x64/Linux x64; OS khác đặt `TEST_POSTGREST_BIN`.
-Cần cho phép lifecycle script của package embedded-postgres.
-Database tách biệt nằm dưới `.local/pg-test-*`, không sửa database đang dùng.
-Tiến trình được dừng sau test. Bản portable khác patch với image PostgreSQL 17.11;
-chạy thêm nghiệm thu Docker trước khi phát hành.
+The harness uses portable PostgreSQL 17.10 and downloads the official PostgREST 16.4, checking its SHA-256.
+It runs on Windows x64/Linux x64; on other OSes set `TEST_POSTGREST_BIN`.
+Lifecycle scripts of the embedded-postgres package must be allowed.
+The isolated database lives under `.local/pg-test-*` and never touches a database in use.
+Processes are stopped after the tests. The portable build differs by patch version from the PostgreSQL 17.11
+image; run the Docker acceptance as well before a release.
 
-Kết quả lưu ở `.local/reports/integration.json` và `integration.tap`.
+Results are stored in `.local/reports/integration.json` and `integration.tap`.
 
-## Kiểm tra giao diện trên trình duyệt
+## 4. Browser UI tests
 
 ```sh
 npm ci --prefix apps/web
 npm ci --prefix tools/testing
-# Chạy trong tools/testing:
+# Run inside tools/testing:
 npx playwright install chromium
 npm run browser
 ```
 
-Harness tự khởi chạy/dừng Vite, dùng fixture xác thực và HTTP trong trình duyệt,
-không đưa fixture vào ứng dụng. Kiểm tra desktop 1440 px, mobile 390 px, form,
-phân quyền Critical và xóa giao diện dữ liệu sau 401. Báo cáo và ảnh ở `.local/reports`.
-Đây là kiểm thử UI fixture; SSO native thật có harness riêng bên dưới và vẫn cần
-nghiệm thu đường đi APISIX bằng stack Docker.
+The harness starts/stops Vite itself and uses authentication and HTTP fixtures inside the browser, without putting
+fixtures into the application. It checks desktop 1440 px, mobile 390 px, forms, Critical permissions and clearing
+the data UI after a 401. Reports and screenshots go to `.local/reports`.
+This is a fixture UI test; real native SSO has its own harness below, and the APISIX path still needs acceptance
+on the Docker stack.
 
-## Kiểm chứng migration runner
+## 5. Verifying the migration runner
 
 ```sh
-# Cần psql và sh trong PATH; CI Linux cài postgresql-client.
+# Needs psql and sh on PATH; Linux CI installs postgresql-client.
 node tools/testing/migration-test.mjs
 ```
 
-Test tạo cluster riêng, kiểm chạy lần đầu/lần hai, giữ dữ liệu, từ chối checksum
-thay đổi và rollback DDL/ledger khi file SQL lỗi. Ngày 21/10/2026 đã đạt 4/4 trên
-Windows với PostgreSQL 17.10 portable, psql 17.10 và Git Bash. psql nằm tại
-`.local/bin/psql-17.10/pgsql/bin`, chỉ thêm PATH cho tiến trình kiểm thử.
-Nguồn client: [archive EDB](https://www.enterprisedb.com/download-postgresql-binaries),
-được [PostgreSQL](https://www.postgresql.org/download/windows/) dẫn tới.
-Manifest tải giữ URL/ETag/CRC ZIP/SHA-256 cục bộ; không coi SHA cục bộ là chữ ký nhà phát hành.
-Khi chạy lại stack lần hai, dùng `node scripts/stack-test.mjs --verify-preserved`
-để kiểm phiếu và audit của lần nghiệm thu trước vẫn còn.
+The test creates its own cluster and checks the first/second run, data preservation, rejection of changed
+checksums and DDL/ledger rollback when a SQL file fails. On 21/10/2026 it passed 4/4 on Windows with portable
+PostgreSQL 17.10, psql 17.10 and Git Bash. psql lives in `.local/bin/psql-17.10/pgsql/bin` and is added to PATH
+only for the test process.
+Client source: [EDB archive](https://www.enterprisedb.com/download-postgresql-binaries),
+linked from [PostgreSQL](https://www.postgresql.org/download/windows/).
+The download manifest keeps the URL/ETag/ZIP CRC/SHA-256 locally; a local SHA is not a publisher signature.
+When running the stack a second time, use `node scripts/stack-test.mjs --verify-preserved`
+to check that the tickets and audit from the previous acceptance run are still there.
 
-## Kiểm thử SSO native (bổ sung khi không có Docker)
+## 6. Native SSO tests (when Docker is unavailable)
 
-Harness `tools/testing/native-sso.mjs` đạt 10/10 kiểm tra ngày 21/10/2026.
-Nó dùng Keycloak 26.8.1 + JDK 25, PostgreSQL riêng, NestJS, PostgREST và Chromium thật.
-Web dev dùng Vite proxy trực tiếp tới API, nên không thay thế nghiệm thu APISIX/n8n.
-Chỉ dùng một bản phân phối Keycloak riêng cho test; realm được sao chép vào thư mục import.
-Tải ZIP chính thức và đối chiếu SHA-256 release trước khi giải nén, không dùng
-bản Keycloak có cấu hình/dữ liệu vận hành. Cài dependencies, build API/web và cài
-Chromium theo các phần trên trước khi chạy. Trên máy Windows này, dùng `npm.cmd`
-thay cho `npm` vì PATH ưu tiên launcher `C:/Windows/System32/npm` làm lệnh bị treo.
+The harness `tools/testing/native-sso.mjs` passed 10/10 checks on 21/10/2026.
+It uses Keycloak 26.8.1 + JDK 25, a separate PostgreSQL, NestJS, PostgREST and real Chromium.
+Web dev uses a Vite proxy straight to the API, so it does not replace APISIX/n8n acceptance.
+Use a dedicated Keycloak distribution for tests only; the realm is copied into the import folder.
+Download the official ZIP and compare the release SHA-256 before extracting; never use a Keycloak installation
+that holds operational configuration/data. Install dependencies, build API/web and install Chromium as described
+above before running. On this Windows machine, use `npm.cmd` instead of `npm`, because PATH prefers the
+`C:/Windows/System32/npm` launcher, which makes the command hang.
 
 ```powershell
 $env:TEST_KEYCLOAK_HOME = (Resolve-Path .local/bin/keycloak-26.8.1).Path
@@ -344,24 +372,24 @@ $env:TEST_POSTGREST_BIN = (Resolve-Path .local/bin/postgrest-v16.4-win32/postgre
 node tools/testing/native-sso.mjs
 ```
 
-Cổng 5173 cần trống để khớp redirect URI đã khai báo trong realm. Các cổng khác cấp
-tự động, chỉ bind loopback. Harness dừng các tiến trình và database khi kết thúc,
-lưu báo cáo không chứa token tại `.local/reports/native-sso.json`.
-Kiểm tra gồm PKCE thật, ticket/audit, vai trò/RLS, tạo yêu cầu thiết bị bằng trình
-duyệt và quyền đọc trên API/PostgREST, mobile không tràn ngang, refresh/logout.
-Ảnh `native-sso-ticket.png` và `native-sso-device-mobile.png` là luồng thật,
-khác ảnh fixture `web-*`. Harness dùng tài khoản demo trong realm và database test
-riêng dưới `.local/sso-test-*`, không kết nối database vận hành.
-Xem [hướng dẫn native chính thức Keycloak](https://www.keycloak.org/getting-started/getting-started-zip).
+Port 5173 must be free to match the redirect URI declared in the realm. Other ports are allocated automatically
+and bound to loopback only. The harness stops its processes and databases when it finishes and stores a report
+without tokens in `.local/reports/native-sso.json`.
+The checks cover real PKCE, ticket/audit, roles/RLS, creating a device request in the browser and read
+permissions on API/PostgREST, no horizontal overflow on mobile, refresh/logout.
+The screenshots `native-sso-ticket.png` and `native-sso-device-mobile.png` show the real flow, unlike the
+`web-*` fixture screenshots. The harness uses the demo accounts in the realm and a separate test database under
+`.local/sso-test-*`, never an operational database.
+See the [official Keycloak native guide](https://www.keycloak.org/getting-started/getting-started-zip).
 
-## Bật OTP cho demo (W3-07)
+## 7. Enabling OTP for demos (W3-07)
 
-Mặc định realm `infra/keycloak/realm-dxdesk.json` KHÔNG bật OTP: harness `tools/testing/native-sso.mjs`
-và nghiệm thu CI đăng nhập bằng password grant (direct access); thêm `CONFIGURE_TOTP` vào
-`requiredActions` của 4 user demo ngay trong realm chuẩn sẽ làm các luồng đó hỏng. Vì vậy OTP
-làm dạng hồ sơ tùy chọn, bật khi diễn demo và tắt khi chạy harness.
+By default the realm `infra/keycloak/realm-dxdesk.json` does NOT enable OTP: the harness
+`tools/testing/native-sso.mjs` and CI acceptance sign in with the password grant (direct access); adding
+`CONFIGURE_TOTP` to the `requiredActions` of the 4 demo users in the standard realm would break those flows. OTP is
+therefore an optional profile, enabled for demos and disabled when running the harnesses.
 
-Cách 1 — bật/tắt trên stack đang chạy bằng `kcadm.sh` (khuyên dùng; giữ nguyên dữ liệu):
+Option 1 — enable/disable on a running stack with `kcadm.sh` (recommended; keeps data):
 
 ```sh
 set -a; . ./.env; set +a
@@ -369,26 +397,26 @@ docker compose --env-file .env -f infra/compose/docker-compose.yml exec keycloak
   /opt/keycloak/bin/kcadm.sh config credentials --server http://127.0.0.1:8080 \
   --realm master --user "$KEYCLOAK_ADMIN" --password "$KEYCLOAK_ADMIN_PASSWORD"
 
-# Xem id của user demo (chữ số UUID trong kết quả):
+# Look up the demo user's id (the UUID in the output):
 docker compose --env-file .env -f infra/compose/docker-compose.yml exec keycloak \
   /opt/keycloak/bin/kcadm.sh get users -r dxdesk -q username=employee.a
 
-# Bật CONFIGURE_TOTP (thay <ID> bằng UUID; REST Keycloak cũng chấp nhận username ở vị trí này):
+# Enable CONFIGURE_TOTP (replace <ID> with the UUID; the Keycloak REST API also accepts the username here):
 docker compose --env-file .env -f infra/compose/docker-compose.yml exec keycloak \
   /opt/keycloak/bin/kcadm.sh update users/<ID> -r dxdesk -s 'requiredActions=["CONFIGURE_TOTP"]'
 
-# Bỏ yêu cầu enrollment; không xóa credential OTP đã cấu hình:
+# Remove the enrolment requirement; this does not delete an OTP credential already configured:
 #   ... update users/<ID> -r dxdesk -s 'requiredActions=[]'
 ```
 
-Lần đăng nhập trình duyệt tiếp theo của user đó, Keycloak bắt đầu bằng màn hình quét mã QR
-trình authenticator rồi mới cho vào ứng dụng; các lần sau yêu cầu mã TOTP 6 số (chu kỳ 30 giây,
-HmacSHA1 — khai trong cả hai tệp realm). Khi user đã quét QR xong mà muốn đặt lại, xóa TOTP
-của user trong Admin Console (mục Credentials) rồi làm lại.
+On that user's next browser sign-in, Keycloak starts with a screen for scanning the QR code with an authenticator
+app before letting them into the application; later sign-ins ask for a 6-digit TOTP code (30-second period,
+HmacSHA1 — declared in both realm files). To reset a user who has already scanned the QR code, delete the user's
+TOTP in the Admin Console (Credentials section) and start again.
 
-Cách 2 — dựng máy sạch/CI với OTP bật sẵn cho cả 4 user: realm dự phòng
-`infra/keycloak/realm-dxdesk-otp.json` (bản sao realm chuẩn thêm `requiredActions`), nạp qua
-hồ sơ compose chồng:
+Option 2 — a clean machine/CI with OTP enabled for all 4 users: the alternative realm
+`infra/keycloak/realm-dxdesk-otp.json` (a copy of the standard realm with `requiredActions` added), loaded through
+an overlay compose file:
 
 ```sh
 docker compose --env-file .env \
@@ -396,263 +424,270 @@ docker compose --env-file .env \
   -f infra/keycloak/compose-otp.yml up -d
 ```
 
-Lưu ý: import chỉ tạo realm khi chưa tồn tại (xem mục Migration), nên cách này dành cho máy
-sạch hoặc sau `down -v`; với stack đang chạy dùng cách 1.
+Note: import only creates the realm when it does not exist yet (see [Migrations and upgrades](#10-migrations-and-upgrades)),
+so this option is for a clean machine or after `down -v`; for a running stack use option 1.
 
-Nghiệm thu M2 số 1 ("đăng nhập SSO + OTP, tạo ticket VPN có ảnh chụp màn hình"): bật OTP cho
-`employee.a` bằng cách 1, đăng nhập web qua Keycloak bằng trình duyệt, quét QR bằng ứng dụng
-TOTP bất kỳ (FreeOTP/Authenticator), nhập mã, tạo ticket VPN kèm ảnh chụp màn hình, kiểm tra
-ticket ở trạng thái `new` và có bản ghi `ticket_events`. Chứng minh harness không hỏng: tắt
-credential OTP trong Admin Console của tài khoản kiểm thử (hoặc dùng user khác chưa bật)
-rồi chạy `node tools/testing/native-sso.mjs`. Chỉ xóa requiredActions không tắt TOTP đã đăng ký.
-Chưa chạy thật các lệnh trên — máy phát triển chưa có Docker, tất cả các lệnh `docker compose
-exec ... kcadm.sh` **chờ Docker/CI kiểm chứng**; cú pháp theo tài liệu kcadm của Keycloak 26.
+M2 acceptance item 1 ("SSO + OTP sign-in, create a VPN ticket with a screenshot"): enable OTP for `employee.a`
+with option 1, sign in to the web app through Keycloak in a browser, scan the QR code with any TOTP app
+(FreeOTP/Authenticator), enter the code, create a VPN ticket with a screenshot attached, and check that the ticket
+is in the `new` state and has a `ticket_events` record. To show the harness is not broken: disable the OTP
+credential of the test account in the Admin Console (or use another user without OTP) and run
+`node tools/testing/native-sso.mjs`. Removing requiredActions alone does not disable a registered TOTP.
+The commands above have not been run for real — the development machine has no Docker yet, so all
+`docker compose exec ... kcadm.sh` commands are **awaiting verification on Docker/CI**; the syntax follows the
+Keycloak 26 kcadm documentation.
 
-## Theo dõi nhật ký yêu cầu qua cổng APISIX
+## 8. Following request logs through APISIX
 
-- `docker compose --env-file .env -f infra/compose/docker-compose.yml logs apisix` — nhật ký
-  error/runtime của APISIX (image ghi error.log ra stdout; không có curl trong container).
-- `docker compose ... exec apisix cat /usr/local/apisix/logs/access.log` — access log mặc định
-  của APISIX ghi lại từng yêu cầu đi qua cổng (kèm request id); không cần cài plugin ghi log.
-- Route `/api/*` có `limit-req` (30 req/giây/source, burst 10, trả 429).
-  APISIX kiểm JWT bằng `openid-connect` cho `/api/*` và `/rest/*`: RS256,
-  khóa công khai đồng bộ từ JWKS, issuer và audience `dxdesk-api` (ADR 0009).
-  API và PostgREST cũng tự kiểm chữ ký. `/api/health` có route công khai riêng.
-  Không coi cấu hình rate limit là nghiệm thu runtime 429.
+- `docker compose --env-file .env -f infra/compose/docker-compose.yml logs apisix` — APISIX error/runtime logs
+  (the image writes error.log to stdout; there is no curl in the container).
+- `docker compose ... exec apisix cat /usr/local/apisix/logs/access.log` — the default APISIX access log records
+  every request through the gateway (with its request id); no logging plugin is needed.
+- The `/api/*` route has `limit-req` (30 req/second/source, burst 10, returns 429).
+  APISIX checks JWTs with `openid-connect` for `/api/*` and `/rest/*`: RS256, public keys synced from JWKS,
+  issuer and audience `dxdesk-api` (ADR 0009).
+  The API and PostgREST also verify the signature themselves. `/api/health` has its own public route.
+  The rate limit configuration is not runtime acceptance of 429.
 
-## Báo cáo Metabase (W5-06)
+## 9. Metabase reports (W5-06)
 
-Đặt `COMPOSE_PROFILES=full` trong `.env` rồi chạy `make up` (hoặc `node scripts/dxdesk.mjs up`).
-Runner tạo tài khoản nội bộ Metabase, cấu hình nguồn PostgreSQL chỉ đọc và nạp
-dashboard cùng các câu hỏi từ `infra/metabase/dashboard.mjs`. Metabase có CSDL riêng cho
-cấu hình, chạy ở `http://localhost:18031`. Các mật khẩu và khóa ký nằm trong `.env`.
-Dashboard dành cho Manager ở `/bao-cao`. Bản OSS dùng URL nhúng ký có hạn 5 phút theo
+Set `COMPOSE_PROFILES=full` in `.env`, then run `make up` (or `node scripts/dxdesk.mjs up`).
+The runner creates the Metabase internal account, configures a read-only PostgreSQL source and loads the
+dashboard and questions from `infra/metabase/dashboard.mjs`. Metabase has its own database for configuration and
+runs at `http://localhost:18031`. Passwords and signing keys live in `.env`.
+The dashboard for Managers is at `/bao-cao`. The OSS edition uses signed embed URLs valid for 5 minutes, per
 [ADR 0008](adr/0008-sso-keycloak-cho-ung-dung-co-san.md).
 
-Báo cáo tổng hợp theo múi giờ Việt Nam. Tỷ lệ thủ công tạm tính bằng số sự kiện
-`status_changed` do người thực hiện chia tổng số sự kiện chuyển trạng thái của tuần.
-Lượt tự phục vụ lấy từ view W5-08. Hàng KPI VPN chỉ hiện khi đã nạp kịch bản vào
-DB demo theo [thẻ dữ liệu](data/README.md).
+Reports are aggregated in the Vietnam time zone. The manual rate is provisionally the number of `status_changed`
+events performed by people divided by the total number of status change events in the week.
+Self-service counts come from the W5-08 view. The VPN KPI row only appears after the scenario has been loaded into
+the demo DB according to the [data card](data/README.md).
 
-## Migration và cập nhật
+## 10. Migrations and upgrades
 
-Migration có checksum và ledger `migration_meta.applied`, áp dụng nguyên tử mỗi file.
-Không sửa file đã chạy ở môi trường dùng chung; thêm migration mới.
-`node scripts/dxdesk.mjs migrate` áp dụng thay đổi và reload schema PostgREST.
-Không dùng `make reset` để cập nhật schema vì lệnh đó xóa dữ liệu.
+Migrations have checksums and the ledger `migration_meta.applied`, and each file is applied atomically.
+Never edit a file that has already run in a shared environment; add a new migration instead.
+`node scripts/dxdesk.mjs migrate` applies changes and reloads the PostgREST schema.
+Do not use `make reset` to update the schema, because it deletes data.
 
-Nếu nâng từ khung Tầng 1 cũ, thêm biến mới từ `.env.example` vào `.env`.
-Runner tạo `api_login` cho database cũ nếu chưa có. Realm Keycloak import chỉ diễn ra
-khi realm chưa tồn tại: với realm cũ, thêm mapper audience `dxdesk-api` cho client
-`dxdesk-web` qua Admin Console hoặc import vào database demo mới có chủ đích.
-Không tự xóa volume Keycloak để cập nhật cấu hình.
+When upgrading from the old Tier 1 skeleton, add the new variables from `.env.example` to `.env`.
+The runner creates `api_login` for an old database if it is missing. The Keycloak realm is imported only when the
+realm does not exist: for an old realm, add the audience mapper `dxdesk-api` to the `dxdesk-web` client in the
+Admin Console, or deliberately import into a new demo database.
+Never delete the Keycloak volume just to update configuration.
 
-## Sao lưu và khôi phục (W7-01)
+## 11. Backup and restore (W7-01)
 
-### Phạm vi
+### 11.1 Scope
 
-| Có trong bản sao | Cách lấy |
+| Included in the backup | How it is taken |
 |---|---|
-| CSDL DX-Desk (phiếu, lịch sử, outbox, đề nghị thiết bị, hội thoại trợ lý), Keycloak (người dùng, OTP, client), n8n (workflow, lịch sử chạy) | `pg_dump -Fc --create` trong container `postgres` |
-| Vai trò PostgreSQL của cụm chính (`api_login`, `authenticator`, `ticket_automation`…) kèm hash mật khẩu | `pg_dumpall --roles-only` |
-| Mattermost, Wiki.js, Metabase (khi hồ sơ đang chạy các dịch vụ này) | `pg_dump` trong container CSDL riêng của từng ứng dụng |
-| Tệp đính kèm và biên bản PDF trong SeaweedFS | nén volume `seaweedfs-data`; tạm dừng các dịch vụ ghi trong cùng cửa sổ sao lưu để CSDL khớp với tệp |
+| DX-Desk database (tickets, history, outbox, device requests, assistant conversations), Keycloak (users, OTP, clients), n8n (workflows, execution history) | `pg_dump -Fc --create` inside the `postgres` container |
+| PostgreSQL roles of the main cluster (`api_login`, `authenticator`, `ticket_automation`…) with password hashes | `pg_dumpall --roles-only` |
+| Mattermost, Wiki.js, Metabase (when the profile runs these services) | `pg_dump` inside each application's own database container |
+| Attachments and PDF records in SeaweedFS | archive of the `seaweedfs-data` volume; writing services are paused during the same backup window so the databases match the files |
 
-Không có trong bản sao, và giới hạn khi khôi phục:
+Not included in the backup, and limits on restore:
 
-- **`.env` và mọi secret** (khóa ký URL tải tệp, khóa mã hóa n8n, token bot Mattermost, mật khẩu CSDL).
-  Giữ một bản `.env` riêng ở nơi an toàn, tách khỏi thư mục bản sao. Khôi phục phải dùng **cùng `.env`** với
-  lúc sao lưu. Nếu dùng `.env` khác: mật khẩu vai trò CSDL bị đưa về giá trị cũ, n8n không giải mã được
-  credential, URL tải tệp cũ mất hiệu lực.
-- Chỉ mục Qdrant của trợ lý: dựng lại từ Wiki.js khi `up` (`wiki-index`).
-- Chữ ký virus ClamAV: tải lại khi container khởi động.
-- Tệp tải lên trong Mattermost (volume `mattermost-data`): DX-Desk chỉ gửi thông báo chữ, không gửi tệp.
-- Bản sao nằm cùng máy với stack: mất máy là mất cả bản sao. Phải chép thư mục bản sao sang máy khác
-  (xem lịch bên dưới).
+- **`.env` and all secrets** (download URL signing key, n8n encryption key, Mattermost bot token, database
+  passwords). Keep a separate copy of `.env` somewhere safe, apart from the backup folder. A restore must use the
+  **same `.env`** as the backup. With a different `.env`: database role passwords revert to the old values, n8n
+  cannot decrypt credentials and old download URLs stop working.
+- The assistant's Qdrant index: rebuilt from Wiki.js on `up` (`wiki-index`).
+- ClamAV virus signatures: downloaded again when the container starts.
+- Files uploaded in Mattermost (volume `mattermost-data`): DX-Desk only sends text notifications, never files.
+- Backups sit on the same machine as the stack: losing the machine loses the backups too. Copy the backup folder to
+  another machine (see the schedule below).
 
-### Sao lưu
+### 11.2 Backup
 
 ```sh
-node scripts/dxdesk.mjs backup     # hoặc: make backup
+node scripts/dxdesk.mjs backup     # or: make backup
 ```
 
-- **Nơi lưu:** mỗi lần chạy tạo một thư mục `dxdesk-<thời điểm UTC>` trong `BACKUP_DIR` (mặc định `.local/backups`, đã nằm trong `.gitignore`). Thư mục có `manifest.json` ghi SHA-256 từng tệp, commit và phiên bản PostgreSQL/SeaweedFS.
-- **Số bản giữ:** giữ `BACKUP_KEEP` bản hoàn chỉnh mới nhất (mặc định 7) và xóa bản cũ hơn.
-- **Kiểm tra dung lượng:** trước khi chạy, lệnh so dung lượng trống với kích thước dữ liệu, cộng thêm 20% và 256 MiB. Không đủ thì dừng, không ghi gì.
-- **Nhật ký:** kết quả từng lần (thành công hay lỗi) ghi thêm vào `BACKUP_DIR/backup.log`. Lỗi giữa chừng thì xóa thư mục dở dang.
-- **Cửa sổ bảo trì:** API, PostgREST, Keycloak, n8n, Wiki.js, Mattermost, Metabase và các tiến trình AI đang chạy được tạm dừng trước khi dump CSDL. Trong thời gian sao lưu không đăng nhập, tạo phiếu hoặc tải tệp; bố trí lịch lúc ít người sử dụng. Các dịch vụ trước đó đang chạy được bật lại kể cả khi dump lỗi.
-- **Chống trùng:** khóa theo project Compose ngăn hai lệnh sao lưu/khôi phục chạy đồng thời. Trùng tên bản sao trong cùng giây sẽ báo lỗi và giữ bản đã có. Nếu tiến trình bị tắt cưỡng bức, kiểm tra không còn lệnh đang chạy rồi mới gỡ thư mục khóa được nêu trong lỗi.
-- **Khôi phục:** kiểm đủ các CSDL theo hồ sơ, role và SeaweedFS; tên CSDL phải khớp `.env`. Kiểm checksum và đọc thử mọi dump/bản nén trước khi dừng hoặc xóa dữ liệu. Lỗi SQL khi khôi phục role phải dừng, không tiếp tục xóa CSDL.
+- **Location:** each run creates a folder `dxdesk-<UTC timestamp>` in `BACKUP_DIR` (default `.local/backups`, already in `.gitignore`). The folder has a `manifest.json` with the SHA-256 of each file, the commit and the PostgreSQL/SeaweedFS versions.
+- **Retention:** keeps the newest `BACKUP_KEEP` complete backups (default 7) and deletes older ones.
+- **Space check:** before running, the command compares free space with the data size plus 20% and 256 MiB. If there is not enough, it stops without writing anything.
+- **Log:** the result of each run (success or failure) is appended to `BACKUP_DIR/backup.log`. A failure midway deletes the incomplete folder.
+- **Maintenance window:** the API, PostgREST, Keycloak, n8n, Wiki.js, Mattermost, Metabase and running AI processes are paused before the database dumps. During the backup nobody can sign in, create tickets or upload files; schedule it for a quiet time. Services that were running are started again even if a dump fails.
+- **No overlap:** a lock per Compose project stops two backup/restore commands from running at the same time. A backup name clash within the same second reports an error and keeps the existing backup. If the process was killed, make sure no command is still running before removing the lock folder named in the error.
+- **Restore:** checks that every database for the profile, the roles and SeaweedFS are present; database names must match `.env`. It verifies checksums and test-reads every dump/archive before stopping or deleting data. A SQL error while restoring roles stops the restore before any database is dropped.
 
-Bản sao chứa toàn bộ dữ liệu người dùng và hash mật khẩu CSDL, nên phải đặt ở nơi chỉ người vận hành đọc được.
+Backups contain all user data and database password hashes, so they must be stored where only operators can read
+them.
 
-Lịch hằng ngày trên VPS Ubuntu (ADR 0010), chạy lúc 02:15 rồi chép sang máy khác:
+Daily schedule on an Ubuntu VPS (ADR 0010), running at 02:15 and then copying to another machine:
 
 ```sh
 crontab -e
-15 2 * * * cd /opt/dx-desk && /usr/bin/node scripts/dxdesk.mjs backup >> .local/backups/cron.log 2>&1 && rsync -a --delete .local/backups/ sao-luu@<máy-khác>:/srv/dxdesk-backups/
+15 2 * * * cd /opt/dx-desk && /usr/bin/node scripts/dxdesk.mjs backup >> .local/backups/cron.log 2>&1 && rsync -a --delete .local/backups/ sao-luu@<other-machine>:/srv/dxdesk-backups/
 ```
 
-Trên Windows (máy dev), chạy trong PowerShell:
+On Windows (dev machine), run in PowerShell:
 
 ```powershell
-schtasks /Create /SC DAILY /ST 02:15 /TN "DX-Desk backup" /TR "cmd /c cd /d D:\duong-dan\dx-desk && node scripts\dxdesk.mjs backup >> .local\backups\cron.log 2>&1"
+schtasks /Create /SC DAILY /ST 02:15 /TN "DX-Desk backup" /TR "cmd /c cd /d D:\path\to\dx-desk && node scripts\dxdesk.mjs backup >> .local\backups\cron.log 2>&1"
 ```
 
-Mỗi tuần, đọc dòng cuối của `backup.log` và thử khôi phục một bản theo mục dưới đây.
+Every week, read the last line of `backup.log` and test-restore one backup as described below.
 
-### Khôi phục
+### 11.3 Restore
 
-Lệnh khôi phục **xóa và thay** toàn bộ CSDL cùng tệp đính kèm của project Compose hiện hành:
+The restore command **deletes and replaces** all databases and attachments of the current Compose project:
 
 ```sh
 node scripts/dxdesk.mjs restore .local/backups/dxdesk-20261128T074943Z --xac-nhan
 node scripts/dxdesk.mjs up
-# hoặc: make restore BACKUP=.local/backups/dxdesk-20261128T074943Z && make up
+# or: make restore BACKUP=.local/backups/dxdesk-20261128T074943Z && make up
 ```
 
-Các bước lệnh thực hiện:
+What the command does:
 
-1. Kiểm tra SHA-256 của mọi tệp theo manifest, và kiểm tra bản chính (major version) PostgreSQL khớp với stack. Tệp hỏng thì dừng, chưa xóa gì.
-2. Dừng mọi dịch vụ, chỉ bật lại các container CSDL.
-3. Tạo lại vai trò, rồi với từng CSDL: `DROP DATABASE … WITH (FORCE)` và `pg_restore --create --exit-on-error`.
-4. Thay nội dung volume SeaweedFS bằng bản nén.
-5. Chạy `up` để bật lại các dịch vụ còn lại. `up` không đổi `.env` khi các secret đã có sẵn.
+1. Verifies the SHA-256 of every file against the manifest and checks that the PostgreSQL major version matches the stack. A corrupt file stops it before anything is deleted.
+2. Stops every service and starts only the database containers again.
+3. Recreates the roles, then for each database: `DROP DATABASE … WITH (FORCE)` and `pg_restore --create --exit-on-error`.
+4. Replaces the SeaweedFS volume content with the archive.
+5. Runs `up` to start the remaining services. `up` does not change `.env` when the secrets already exist.
 
-Diễn tập trên môi trường tách biệt, không đụng dữ liệu đang chạy. Dừng stack chính bằng `down` để nhả cổng; lệnh này giữ volume. Sau đó khôi phục vào một project Compose khác:
+Rehearse in an isolated environment without touching running data. Stop the main stack with `down` to free the
+ports; this keeps the volumes. Then restore into a different Compose project:
 
 ```sh
 node scripts/dxdesk.mjs down
-COMPOSE_PROJECT_NAME=dxdesk-restore node scripts/dxdesk.mjs restore <thư-mục> --xac-nhan
+COMPOSE_PROJECT_NAME=dxdesk-restore node scripts/dxdesk.mjs restore <folder> --xac-nhan
 COMPOSE_PROJECT_NAME=dxdesk-restore node scripts/dxdesk.mjs up
 COMPOSE_PROJECT_NAME=dxdesk-restore node scripts/dxdesk.mjs verify
-docker compose -p dxdesk-restore --env-file .env -f infra/compose/docker-compose.yml down -v   # chỉ xóa project diễn tập
+docker compose -p dxdesk-restore --env-file .env -f infra/compose/docker-compose.yml down -v   # deletes only the rehearsal project
 node scripts/dxdesk.mjs up
 ```
 
-Kết quả diễn tập ngày 28/11/2026 (commit `a96cc05` cộng thay đổi W7-01, hồ sơ `full`):
+Rehearsal result on 28/11/2026 (commit `a96cc05` plus the W7-01 changes, `full` profile):
 
-- Bản sao: 3,3 MiB, mất 40–45 giây.
-- Khôi phục: 74 giây.
-- Đối chiếu với stack gốc: 11 bảng ở 6 CSDL khớp số dòng (68 phiếu, 373 sự kiện, 20 tệp, 57 người dùng Keycloak, 367 bài Mattermost…).
-- 3 tệp đính kèm tải qua API có SHA-256 trùng với bản gốc.
-- `agent.1` đăng nhập được, `verify` qua 15/15.
+- Backup: 3.3 MiB, 40–45 seconds.
+- Restore: 74 seconds.
+- Compared with the original stack: 11 tables across 6 databases had matching row counts (68 tickets, 373 events, 20 files, 57 Keycloak users, 367 Mattermost posts…).
+- 3 attachments downloaded through the API had the same SHA-256 as the originals.
+- `agent.1` could sign in, and `verify` passed 15/15.
 
-## Xử lý sự cố
+## 12. Troubleshooting
 
-- **Volume cũ lệch với `.env` hoặc realm hiện hành.** Realm chỉ được import khi tạo mới; volume
-  Keycloak từ trước tuần 3 có thể thiếu mapper `api-audience` của `dxdesk-web` (APISIX trả 403
-  "required audience claim not present"). Tương tự, volume Mattermost giữ mật khẩu admin/token bot
-  cũ nếu `.env` đã sinh lại. Cách sạch nhất trên máy dev: `make reset` (xóa dữ liệu); hoặc sửa tay
-  mapper trong Keycloak và đặt lại mật khẩu bằng `mmctl --local user change-password`, rồi xóa
-  `MATTERMOST_BOT_TOKEN` trong `.env` để `up` cấp token mới. Riêng mật khẩu của các user demo
-  (`agent.1`, `manager.1`…) không cần sửa tay: mỗi lần `up` thử đăng nhập bằng
-  `MATTERMOST_DEMO_PASSWORD` và chỉ đặt lại khi bị từ chối.
+- **Old volumes out of step with `.env` or the current realm.** The realm is imported only when it is created;
+  a Keycloak volume from before week 3 may lack the `api-audience` mapper of `dxdesk-web` (APISIX returns 403
+  "required audience claim not present"). Likewise, a Mattermost volume keeps the old admin password/bot token if
+  `.env` was regenerated. The cleanest fix on a dev machine is `make reset` (deletes data); otherwise fix the mapper
+  in Keycloak by hand, reset the password with `mmctl --local user change-password`, then remove
+  `MATTERMOST_BOT_TOKEN` from `.env` so `up` issues a new token. Passwords of the demo users
+  (`agent.1`, `manager.1`…) need no manual fix: every `up` tries to sign in with `MATTERMOST_DEMO_PASSWORD` and
+  resets it only when rejected.
 
-- `401` sau login: kiểm tra issuer trong token khớp `KEYCLOAK_PUBLIC_URL/realms/dxdesk`,
-  audience có `dxdesk-api`, JWKS đã đồng bộ; không in token vào báo cáo.
-- `403` khi tạo Critical: chỉ Manager có quyền. Employee/Agent phải chọn mức khác.
-- `404` ticket: bản ghi không tồn tại hoặc không thuộc quyền đọc.
-- Database chưa sẵn sàng: xem log postgres, kiểm tra migration checksum và role API.
-- Keycloak đã có realm cũ: import file mới không tự cập nhật realm đang tồn tại.
-- Web thiếu kết nối: xác nhận `node scripts/dxdesk.mjs ps`, URL Keycloak và cổng 9080.
-- `make` không có trên Windows: dùng các lệnh Node ở trên.
-- npm 11.2 lỗi `edgesOut` khi cập nhật dependency: dùng `npx --yes npm@11 install`
-  để chạy bản npm 11 mới tạm thời. `npm ci` từ lockfile đã kiểm thành công trên máy này.
-- Windows báo EPERM với thư viện `.node`: dừng Vite/test watcher của dự án trước `npm ci`.
+- `401` after sign-in: check that the token issuer matches `KEYCLOAK_PUBLIC_URL/realms/dxdesk`, the audience
+  includes `dxdesk-api` and JWKS has been synced; never print tokens in reports.
+- `403` when creating Critical: only Managers may. Employees/Agents must pick another level.
+- `404` on a ticket: the record does not exist or you have no read permission.
+- Database not ready: check the postgres logs, the migration checksums and the API role.
+- Keycloak already has an old realm: importing a new file does not update an existing realm.
+- Web cannot connect: confirm `node scripts/dxdesk.mjs ps`, the Keycloak URL and port 9080.
+- No `make` on Windows: use the Node commands above.
+- npm 11.2 fails with `edgesOut` when updating dependencies: use `npx --yes npm@11 install`
+  to run a newer npm 11 temporarily. `npm ci` from the lockfile has been verified on this machine.
+- Windows reports EPERM on `.node` libraries: stop the project's Vite/test watchers before `npm ci`.
 
-`node scripts/dxdesk.mjs down` dừng và giữ volume.
-Mọi cổng được bind localhost cho phát triển. Triển khai Internet, TLS, OTP bắt buộc
-và hardening gateway là các mốc sau; không dùng cấu hình dev để công bố trực tiếp.
-### Chỉ mục ngữ nghĩa Wiki (W6-01)
+`node scripts/dxdesk.mjs down` stops the stack and keeps the volumes.
+All ports are bound to localhost for development. Internet deployment, TLS, mandatory OTP and gateway hardening
+are later milestones; never publish the dev configuration directly.
 
-Hồ sơ `full` chạy Qdrant và tiến trình `wiki-index` trong mạng Compose. Mô hình AI chạy
-ở nhà cung cấp bên thứ ba qua API chuẩn OpenAI-compatible, mặc định Google Gemini
-([ADR 0011](adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md)); không cần tải mô hình về máy.
-Chọn `COMPOSE_PROFILES=full` và đặt khóa API trong `.env` (không commit), rồi chạy `make up`:
+## 13. AI assistant (`full` profile)
+
+### 13.1 Semantic Wiki index (W6-01)
+
+The `full` profile runs Qdrant and the `wiki-index` process inside the Compose network. The AI model runs at a
+third-party provider through a standard OpenAI-compatible API, Google Gemini by default
+([ADR 0011](adr/0011-mo-hinh-ai-qua-api-ben-thu-ba.md)); no model download is needed.
+Choose `COMPOSE_PROFILES=full` and put the API key in `.env` (never commit it), then run `make up`:
 
 ```sh
 AI_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-AI_API_KEY=<khóa API Gemini>
+AI_API_KEY=<Gemini API key>
 ASSISTANT_CHAT_MODEL=gemini-flash-latest
 ASSISTANT_EMBED_MODEL=gemini-embedding-001
 ```
 
-Đổi nhà cung cấp có đủ chat và embeddings bằng bốn biến trên. Nếu gateway chỉ có chat,
-giữ embeddings ở một provider riêng. Ví dụ cấu hình local (thay placeholder, không commit khóa):
+Switch to another provider that offers both chat and embeddings with the four variables above. If the gateway
+only has chat, keep embeddings on a separate provider. Example local configuration (replace the placeholders,
+never commit keys):
 
 ```sh
 AI_API_BASE_URL=https://your-approved-gateway.example/v1/
-AI_API_KEY=<khóa gateway chat>
-ASSISTANT_CHAT_MODEL=<ID model đã gọi thử thành công>
+AI_API_KEY=<chat gateway key>
+ASSISTANT_CHAT_MODEL=<model ID you have called successfully>
 ASSISTANT_EMBED_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-ASSISTANT_EMBED_API_KEY=<khóa Gemini cho embeddings>
+ASSISTANT_EMBED_API_KEY=<Gemini key for embeddings>
 ASSISTANT_EMBED_MODEL=gemini-embedding-001
 ```
 
-Để trống hai biến `ASSISTANT_EMBED_API_*` thì dùng chung endpoint/khóa chat như trước.
-Nếu endpoint embeddings khác, phải đặt khóa riêng; client không chuyển khóa chat sang đó.
-Lấy danh sách bằng `GET <base-url>/models`, rồi thử chat stream, tool calls và JSON phân loại:
-model xuất hiện trong danh sách vẫn có thể đang bị provider vô hiệu hóa. Không ghi key vào URL,
-frontend hoặc log. Nếu gateway đã tương thích OpenAI thì kết nối trực tiếp; 9router là tùy chọn
-cho đổi giao thức/quản lý nhiều provider, không phải công cụ huấn luyện model.
+Leave the two `ASSISTANT_EMBED_API_*` variables empty to share the chat endpoint/key as before.
+If the embeddings endpoint is different, you must set its own key; the client never forwards the chat key there.
+Get the list with `GET <base-url>/models`, then try chat streaming, tool calls and classification JSON: a model
+that appears in the list may still be disabled by the provider. Never put keys in URLs, the frontend or logs. If
+the gateway is already OpenAI-compatible, connect directly; 9router is optional for protocol translation/managing
+several providers and is not a model training tool.
 
-Đổi endpoint hoặc model embeddings sẽ tạo chỉ mục Qdrant riêng và nạp lại sáu bài Wiki;
-collection cũ được giữ. Khi nâng cấp từ cách băm collection chỉ theo model, cần chờ đồng bộ
-chỉ mục mới trước khi nghiệm thu tìm kiếm. Đổi model chat hoặc xoay khóa không đổi chỉ mục
-nếu cấu hình embeddings giữ nguyên. Sau khi sửa `.env`, recreate `assistant`, `wiki-index` và
-`api` để container nhận biến mới; chỉ `restart` container không nạp lại biến môi trường.
-Nạp lại gateway sau khi API được recreate để làm mới upstream:
+Changing the embeddings endpoint or model creates a separate Qdrant index and reloads the six Wiki pages;
+the old collection is kept. When upgrading from collection hashing by model only, wait for the new index to sync
+before accepting search. Changing the chat model or rotating keys does not change the index if the embeddings
+configuration stays the same. After editing `.env`, recreate `assistant`, `wiki-index` and `api` so the containers
+pick up the new variables; a plain `restart` does not reload environment variables.
+Reload the gateway after the API is recreated to refresh upstreams:
 
 ```sh
 docker compose --env-file .env -f infra/compose/docker-compose.yml --profile full up -d --no-deps api wiki-index assistant
 docker compose --env-file .env -f infra/compose/docker-compose.yml --profile full exec -T apisix apisix reload
 ```
 
-Kiểm tra đồng bộ chỉ mục:
+Check index sync:
 
 ```sh
 docker compose --env-file .env -f infra/compose/docker-compose.yml logs wiki-index
 ```
 
-Nội dung sáu bài hỗ trợ được gửi tới nhà cung cấp để nhúng; câu hỏi trợ lý và tiêu đề/mô tả
-phiếu (khi gợi ý phân loại) cũng được gửi đi. Chỉ dùng dữ liệu synthetic khi demo.
+The content of the six support pages is sent to the provider for embedding; assistant questions and ticket
+titles/descriptions (for triage suggestions) are sent too. Use only synthetic data in demos.
 
-Tiến trình đọc sáu bài hỗ trợ đã xuất bản qua GraphQL Wiki.js, kiểm tra thay đổi mỗi
-60 giây và thay thế đoạn cũ trong Qdrant. Bài bị ẩn hoặc xóa sẽ mất khỏi kết quả tìm kiếm.
-`make up` cấp khóa Wiki cho nhóm giới hạn ở sáu đường dẫn này trong hồ sơ `full`.
-Wiki.js 2.5 yêu cầu quyền quản lý ở cấp trang để API đọc nội dung nguồn.
-Nếu khóa hết hạn, chạy lại `make up`. Qdrant và tiến trình đồng bộ chỉ có địa chỉ nội bộ.
+The process reads the six published support pages through the Wiki.js GraphQL API, checks for changes every
+60 seconds and replaces old chunks in Qdrant. Hidden or deleted pages disappear from search results.
+`make up` issues a Wiki key for a group limited to these six paths in the `full` profile.
+Wiki.js 2.5 requires page-level manage permission for the API to read source content.
+If the key expires, run `make up` again. Qdrant and the sync process have internal addresses only.
 
-### Cảnh 4 với trợ lý IT (W6-03, W6-04, W6-09)
+### 13.2 Scene 4 with the IT assistant (W6-03, W6-04, W6-09)
 
-Màn `/tro-ly` lưu các cuộc trò chuyện riêng của từng tài khoản trong PostgreSQL.
-Chọn **Cuộc trò chuyện mới** để bắt đầu ngữ cảnh mới. Danh sách bên trái cho phép
-mở lại, đổi tên và xóa hội thoại. Xóa hội thoại sẽ xóa toàn bộ tin nhắn và bộ nhớ
-của hội thoại đó. Tải lại trang hoặc đăng nhập lại sẽ khôi phục lịch sử đã lưu.
-Trên điện thoại, nút **Mở lịch sử hội thoại** mở danh sách này.
+The `/tro-ly` screen stores each account's own conversations in PostgreSQL.
+Choose **Cuộc trò chuyện mới** (new conversation) to start a new context. The list on the left lets you reopen,
+rename and delete conversations. Deleting a conversation deletes all its messages and memory.
+Reloading the page or signing in again restores the saved history.
+On phones, the **Mở lịch sử hội thoại** (open conversation history) button opens this list.
 
-Mỗi lần gửi tiếp, server đọc lịch sử của chính cuộc trò chuyện đang chọn. Khi
-lịch sử vượt khoảng 48.000 ký tự, các lượt cũ được tóm tắt vào bộ nhớ của hội thoại,
-giữ các lượt gần nhất trong prompt. Lịch sử đầy đủ vẫn có thể tải qua **Tải tin nhắn cũ**.
-Nếu tóm tắt lỗi hoặc rỗng, trợ lý vẫn trả lời bằng các lượt gần nhất và bộ nhớ đã lưu;
-lượt sau thử tóm tắt lại lịch sử gốc. Bản tóm tắt dài quá được giới hạn 12.000 ký tự.
-Kết quả được lưu qua kênh dịch vụ nội bộ có chữ ký, vẫn theo quyền chủ sở hữu; token
-người dùng hết hạn giữa câu trả lời không làm mất phần trả lời hoặc khóa hội thoại.
+On each follow-up, the server reads the history of the selected conversation only. When the history exceeds
+about 48,000 characters, older turns are summarised into the conversation's memory while the most recent turns
+stay in the prompt. The full history can still be loaded with **Tải tin nhắn cũ** (load older messages).
+If summarising fails or is empty, the assistant still answers from the recent turns and the saved memory; the next
+turn tries to summarise the original history again. Overlong summaries are capped at 12,000 characters.
+Results are stored through a signed internal service channel and still follow owner permissions; a user token
+that expires during an answer does not lose the answer or lock the conversation.
 
-**Chủ đề hỗ trợ:** cấu hình tại `config/doanh-nghiep/assistant.json`: mạng/VPN, tài khoản/quyền,
-phần mềm, thiết bị, quy trình phiếu và báo cáo IT. Lớp phân loại dùng ví dụ trong cấu hình,
-ngữ cảnh hội thoại hiện tại và model chat đã cấu hình; câu ngoài phạm vi được hướng về hỗ trợ IT.
-Danh tính là **Trợ lý AI của DX-Desk**, câu hỏi tự giới thiệu độc lập có phản hồi cố định ngay cả
-khi provider không sẵn sàng. `answer_rules` giới hạn phạm vi/cách trả lời; `system_facts` là kiến thức
-sản phẩm đã đối chiếu source (quyền, màn hình, mở lại 7 ngày, SLA, thiết bị); `answer_examples` là
-ví dụ trả lời ngắn và thừa nhận thông tin chưa biết. Khi nghiệp vụ thay đổi, cập nhật facts và
-bộ đánh giá trong cùng PR. Quyền thực vẫn do API/DB kiểm, câu trả lời AI không cấp quyền.
-Wiki hiện chỉ có các bài mạng, tài khoản và phần mềm. Câu hỏi về quy tắc phiếu/báo cáo/thiết bị
-dùng facts đã duyệt, không tự gắn bài Wiki không liên quan. Khi bổ sung chủ đề Wiki mới, cập nhật
-định tuyến tri thức trong `apps/assistant/chat.mjs` cùng bài và bộ đánh giá.
+**Support topics:** configured in `config/doanh-nghiep/assistant.json`: network/VPN, accounts/permissions,
+software, devices, ticket process and IT reports. The classifier uses the examples in the configuration, the
+current conversation context and the configured chat model; out-of-scope questions are redirected to IT support.
+The identity is **Trợ lý AI của DX-Desk** (the DX-Desk AI assistant); standalone self-introduction questions have
+a fixed answer even when the provider is unavailable. `answer_rules` limits scope/answer style; `system_facts` is
+product knowledge checked against the source (permissions, screens, 7-day reopening, SLA, devices);
+`answer_examples` are short sample answers that admit unknown information. When business rules change, update the
+facts and the evaluation set in the same PR. Real permissions are still checked by the API/DB; AI answers grant no
+permissions. The Wiki currently has only network, account and software pages. Questions about ticket/report/device
+rules use the reviewed facts and do not attach unrelated Wiki pages. When adding a new Wiki topic, update the
+knowledge routing in `apps/assistant/chat.mjs` together with the page and the evaluation set.
 
-Đây là cấu hình suy luận/tri thức, không phải huấn luyện lại trọng số mô hình. Sau khi chỉnh:
+This is inference/knowledge configuration, not retraining model weights. After changing it:
 
 ```sh
 node --test apps/assistant/*.test.mjs
@@ -660,45 +695,46 @@ node tools/testing/assistant-topics.mjs
 node tools/testing/assistant-answer-quality.mjs
 ```
 
-Hai lệnh cuối cần khóa local và gọi API thật. Bộ phân loại 26 câu nằm ở
-`config/doanh-nghiep/assistant-evaluation.json`; bộ 12 tình huống trả lời độc lập ở
-`config/doanh-nghiep/assistant-answer-evaluation.json` kiểm danh tính, quy tắc sản phẩm, thông tin
-chưa biết, số liệu không có công cụ, quyền và chỉ dẫn giả trong Wiki/lịch sử. Runner chất lượng
-dùng dữ liệu tổng hợp, không tạo dữ liệu ứng dụng; lưu câu trả lời để reviewer đọc tại
-`.local/reports/assistant-answer-quality.json`. Kiểm chuỗi tự động không thay review nội dung.
-Chạy lại service assistant sau khi đổi cấu hình.
+The last two commands need a local key and call the real API. The 26-question classification set is in
+`config/doanh-nghiep/assistant-evaluation.json`; the 12 independent answer scenarios in
+`config/doanh-nghiep/assistant-answer-evaluation.json` check identity, product rules, unknown information,
+figures without tools, permissions and fake instructions inside Wiki/history. The quality runner uses synthetic
+data and creates no application data; it stores answers for reviewers in
+`.local/reports/assistant-answer-quality.json`. Automated string checks do not replace a content review.
+Restart the assistant service after changing the configuration.
 
-Chat/phân loại dùng temperature 0 để giảm biến động. Khi provider trả 429/503, client tôn trọng
-`Retry-After` trong giới hạn chờ 30 giây mỗi lượt thử; nếu provider yêu cầu chờ lâu hơn thì báo bận
-thay vì thử lại sớm. **Dừng trả lời** ngắt cả thời gian chờ retry. Không chạy đồng thời hai bộ
-đánh giá bằng cùng key; runner câu trả lời giãn lượt gọi 4,5 giây, có thể tăng bằng
-`DXDESK_ANSWER_DELAY_MS` (0–60000). Các giới hạn này không làm mất quota của provider.
+Chat/classification use temperature 0 to reduce variation. When the provider returns 429/503, the client honours
+`Retry-After` up to a 30-second wait per attempt; if the provider asks for a longer wait, it reports busy instead of
+retrying early. **Dừng trả lời** (stop answering) also cancels the retry wait. Do not run both evaluation sets at
+the same time with the same key; the answer runner spaces calls 4.5 seconds apart, which can be raised with
+`DXDESK_ANSWER_DELAY_MS` (0–60000). These limits do not prevent provider quota from being used.
 
-**Giọng nói:** trong Trợ lý AI, bấm **Nhập giọng nói**, cho phép micro và nói tiếng Việt.
-Prompt được đưa vào ô nhập, chỉ gửi khi bạn bấm gửi. **Tạm dừng micro** giữ phần đã nhận để
-chỉnh sửa; **Tiếp tục nói** nối thêm vào nội dung hiện tại; **Kết thúc** đóng nhận giọng nói.
-Bấm **Nghe câu trả lời** dưới phản hồi để đọc, có nút tạm dừng/tiếp tục/dừng riêng. Micro
-được dừng khi đọc phản hồi hoặc gửi prompt để tránh thu tiếng đọc. Đổi hội thoại/rời trang
-cũng dừng giọng nói. Khi đang chờ, màn hình hiện **Thinking**; nút dừng hoạt động cả lúc
-chuẩn bị tạo hội thoại. Phản hồi đã nhận và lịch sử được giữ theo cơ chế hội thoại.
+**Voice:** in the AI assistant, press **Nhập giọng nói** (voice input), allow the microphone and speak Vietnamese.
+The prompt goes into the input box and is sent only when you press send. **Tạm dừng micro** (pause microphone)
+keeps what was captured for editing; **Tiếp tục nói** (continue speaking) appends to the current content;
+**Kết thúc** (finish) closes voice input. Press **Nghe câu trả lời** (listen to the answer) under a reply to have it
+read aloud, with separate pause/resume/stop buttons. The microphone stops while a reply is read or a prompt is sent
+so the reading is not captured. Changing conversation/leaving the page also stops voice. While waiting the screen
+shows **Thinking**; the stop button works even while the conversation is being created. Received replies and
+history are kept by the conversation mechanism.
 
-Nhận giọng nói dùng [Web Speech API của trình duyệt](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API),
-có thể gửi âm thanh tới dịch vụ của trình duyệt. Chỉ bắt đầu sau thao tác bấm micro và cấp
-quyền; không lưu audio trong DX-Desk. Cần trình duyệt hỗ trợ và HTTPS/localhost. Nếu không
-hỗ trợ hoặc micro bị từ chối, nhập chữ vẫn hoạt động. Đọc phản hồi dùng giọng có trên thiết bị;
-nếu thiếu giọng tiếng Việt thì trình duyệt chọn giọng mặc định. Không cần thêm khóa dịch vụ giọng nói.
-Nút **Dừng trả lời** giữ phần đã nhận và cho phép gửi tiếp. Một hội thoại xử lý một
-lượt tại một thời điểm. Sau sự cố tiến trình, lượt đang dở được mở lại sau lease 5 phút.
-Một tin nhắn nhận tối đa 8.000 ký tự. Enter gửi tin và Shift+Enter xuống dòng.
+Voice input uses the [browser's Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API),
+which may send audio to the browser's service. It starts only after the microphone button is pressed and
+permission is granted; DX-Desk stores no audio. It needs a supporting browser and HTTPS/localhost. If unsupported
+or the microphone is denied, typing still works. Read-aloud uses voices available on the device; without a
+Vietnamese voice the browser picks the default voice. No extra speech service key is needed.
+The **Dừng trả lời** button keeps what was received and lets you keep sending. A conversation processes one turn at
+a time. After a process failure, the pending turn is reopened after the 5-minute lease.
+A message accepts at most 8,000 characters. Enter sends and Shift+Enter adds a new line.
 
-Nghiệm thu tạo/đổi tên/xóa, ngữ cảnh liên tục, tải lại và cách ly giữa tài khoản:
+Acceptance for create/rename/delete, continuous context, reloads and isolation between accounts:
 
 ```sh
 node tools/testing/assistant-conversations.mjs
 ```
 
-Trong hồ sơ `full`, khi đã đặt `AI_API_KEY` và chỉ mục Wiki đã sẵn sàng, mở **Trợ lý AI** từ menu Desk. Bật Mattermost và outbox demo để kiểm tra
-thông báo task của quản lý.
+In the `full` profile, with `AI_API_KEY` set and the Wiki index ready, open **Trợ lý AI** from the Desk menu.
+Enable Mattermost and the demo outbox to check the manager's task notifications.
 
 ```sh
 npm ci --prefix tools/testing
@@ -706,6 +742,6 @@ npx --prefix tools/testing playwright install chromium
 node tools/testing/week6-assistant.mjs
 ```
 
-Bài nghiệm thu tạo phiếu và task trên stack demo. Employee hỏi về VPN, thử hủy
-và xác nhận phiếu. Manager đối chiếu số phiếu VPN theo hai khoảng thời gian tương
-ứng rồi xác nhận task. Agent mở phiếu mới, sửa đề xuất và kiểm tra lịch sử.
+The acceptance run creates tickets and tasks on the demo stack. The Employee asks about VPN, tries cancelling and
+confirms a ticket. The Manager compares the number of VPN tickets across two matching time ranges and confirms the
+task. The Agent opens the new ticket, edits the proposal and checks the history.

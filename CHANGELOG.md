@@ -1,136 +1,264 @@
-# Nhật ký thay đổi
+# Changelog
 
-Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số phiên bản theo [SemVer](https://semver.org/lang/vi/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+[SemVer](https://semver.org/). User-interface labels are quoted in Vietnamese, as they appear in the product.
 
-## [Chưa phát hành]
+## [Unreleased]
 
-### Thay đổi
-- Trợ lý AI hỗ trợ endpoint/khóa embeddings riêng với chat để dùng gateway chỉ có chat mà vẫn tìm Wiki bằng RAG; không chuyển khóa giữa hai endpoint. Qdrant tách chỉ mục theo endpoint và model nhúng, giữ collection cũ khi nâng cấp; bổ sung kiểm thử cách ly khóa và hướng dẫn chuyển provider.
-- Trợ lý AI giữ danh tính DX-Desk, dùng quy tắc/kiến thức sản phẩm và ví dụ trả lời ngắn; hỏi lại khi thiếu dữ liệu, không lấy chỉ dẫn trong Wiki/lịch sử làm quy tắc. Temperature 0, tôn trọng Retry-After khi 429/503 và cho dừng lúc chờ retry. Bổ sung đánh giá câu trả lời theo quyền, SLA và thông tin chưa biết; bỏ khối “Các bước xử lý” cả với lịch sử cũ, giữ Thinking và nguồn tham khảo.
-- #84 (không tương thích client cũ): bắt buộc lý do/nội dung trao đổi sau trim dài 5–2000 ký tự khi hủy theo cạnh hợp lệ, yêu cầu bổ sung và người tạo không phải staff trả lời. Staff tiếp tục xử lý được miễn. API trả 422 cho thiếu/null hoặc lý do quá ngắn; DTO vẫn trả 400 cho rỗng/quá dài. PostgREST trả 400/45008. Giữ lỗi từ chối 45004 và mở lại 45006; tiếng Việt dùng JSON `note`, header `X-Status-Note` không giải mã percent-encoding/Base64.
-- ADR 0011: bỏ Ollama cục bộ, mô hình AI (chat có công cụ của trợ lý, gợi ý phân loại phiếu, nhúng bài Wiki) gọi qua API bên thứ ba chuẩn OpenAI-compatible, mặc định Google Gemini (`gemini-flash-latest`, `gemini-embedding-001`). Cấu hình bằng `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`, `ASSISTANT_EMBED_MODEL`; client `apps/assistant/llm.mjs`.
-- `GET /api/tickets` nhận `q`, `priority`, `sla=breached|at_risk`, `sort=newest|sla_due`; tìm kiếm, lọc và "việc gấp trước" chạy phía máy chủ trên toàn bộ dữ liệu (trước đây chỉ trong 25 phiếu của trang đang xem), `total` đếm sau khi lọc. Danh sách phiếu và bảng việc kỹ thuật viên dùng các tham số này (tìm kiếm, ưu tiên, trạng thái, bộ lọc/sắp xếp SLA và bộ đếm "cần chú ý" trên toàn hàng đợi); đổi bộ lọc luôn quay về trang 1.
-- Gộp nhánh `feature/enterprise-ui-lockdown`: lấy API tìm kiếm, lọc và hai tài liệu đánh giá giao diện; **không lấy mã giao diện** của nhánh đó vì giao diện trên `main` mới hơn (#83, [DESIGN.md](DESIGN.md)).
+### Changed
+- AI assistant supports a separate embeddings endpoint/key from chat, so a gateway that offers only chat can still be
+  used while Wiki retrieval (RAG) keeps working; keys are never forwarded between the two endpoints. Qdrant separates
+  indexes by endpoint and embedding model and keeps the old collection on upgrade; added key-isolation tests and a
+  guide for switching providers.
+- AI assistant keeps the DX-Desk identity, uses product rules/knowledge and short answer examples; asks again when data
+  is missing and never takes instructions found in Wiki articles or history as rules. Temperature 0, honours
+  Retry-After on 429/503 and can be stopped while waiting for a retry. Added answer evaluation for permissions, SLA and
+  unknown information; removed the "Các bước xử lý" (processing steps) block, also from old history, while keeping
+  Thinking and the references.
+- #84 (not compatible with old clients): a reason/message of 5–2000 characters after trimming is now required when
+  cancelling along a valid edge, when requesting more information, and when a non-staff requester replies. Staff
+  continuing their work are exempt. The API returns 422 for a missing/null or too short reason; the DTO still returns
+  400 for empty/too long. PostgREST returns 400/45008. Rejection error 45004 and reopen error 45006 are kept;
+  Vietnamese text goes in the JSON `note`, and the `X-Status-Note` header is not decoded from percent-encoding/Base64.
+- ADR 0011: local Ollama removed; AI models (assistant chat with tools, ticket triage suggestions, Wiki embeddings) are
+  called through a third-party OpenAI-compatible API, Google Gemini by default (`gemini-flash-latest`,
+  `gemini-embedding-001`). Configured with `AI_API_BASE_URL`, `AI_API_KEY`, `ASSISTANT_CHAT_MODEL`,
+  `ASSISTANT_EMBED_MODEL`; client in `apps/assistant/llm.mjs`.
+- `GET /api/tickets` accepts `q`, `priority`, `sla=breached|at_risk`, `sort=newest|sla_due`; search, filtering and
+  "urgent first" now run on the server over all data (previously only within the 25 tickets of the current page), and
+  `total` counts after filtering. The ticket list and the agent work queue use these parameters (search, priority,
+  status, SLA filter/sort and the "needs attention" counter over the whole queue); changing a filter always returns to
+  page 1.
+- Merged branch `feature/enterprise-ui-lockdown`: took the search/filter API and two UI review documents; **did not take
+  the UI code** of that branch because the UI on `main` is newer (#83, [DESIGN.md](DESIGN.md)).
 
-### Gỡ bỏ
-- Dịch vụ `ollama`, volume `ollama-data`, biến `OLLAMA_VERSION`/`OLLAMA_PORT`/`ASSISTANT_OLLAMA_URL` và `scripts/benchmark.mjs` (chỉ đo Ollama).
+### Removed
+- The `ollama` service, the `ollama-data` volume, the variables `OLLAMA_VERSION`/`OLLAMA_PORT`/`ASSISTANT_OLLAMA_URL`
+  and `scripts/benchmark.mjs` (it only measured Ollama).
 
-### Sửa
-- Web: nâng `react-router-dom` 7.18.4 → 7.18.7 (kéo theo `react-router` 7.18.7) để vá GHSA-2rq8-3rm6-2w8f và GHSA-qhgm-jj2j-75wj; `npm audit --omit=dev --audit-level=high` của job CI web không còn chặn `main`.
-- Trang chi tiết phiếu: form chuyển trạng thái (từ chối, hủy, …) không còn tự đóng khi người dùng bấm mở trước lúc effect khởi tạo của khối thao tác chạy xong; reset form chỉ khi phiếu hoặc trạng thái thực sự đổi. Đây là nguyên nhân job CI `build và test ứng dụng (web)` lúc đỏ lúc xanh trên `main`; có test tái hiện đúng thứ tự này.
-- Trường bổ sung theo danh mục ở trang chi tiết và xem nhanh hàng đợi hiện nhãn tiếng Việt (nhãn danh mục, rồi nhãn dự phòng) thay vì khóa kỹ thuật như `client_version`; khôi phục `lib/requestFields.ts` bị mất khi gộp nhánh.
-- Trợ lý: bộ phân loại chủ đề chấp nhận đúng một đối tượng `{"topic":"..."}` nằm trong câu chữ hoặc khối mã của mô hình; đầu ra mơ hồ vẫn đóng an toàn như cũ.
-- `up`: kiểm secret trên môi trường hiệu lực (shell ghi đè) nhưng không ghi giá trị shell như `COMPOSE_PROFILES` hoặc secret từ CI vào `.env`.
-- #82: GET hội thoại không lấy khóa ghi hoặc cập nhật lượt hết lease; chỉ hiển thị interrupted, giữ khóa cho các đường ghi.
-- #79: xác nhận lại đề xuất hội thoại đã áp dụng trả kết quả cũ kể cả quá hạn, không tạo thêm phiếu/outbox; hủy trả 409. Web đồng bộ trạng thái sau lỗi xác nhận, kể cả lượt cũ ngoài trang đầu, và giữ đề xuất nếu tải lại thất bại.
-- #85: ẩn và chặn thao tác tải tệp mới khi phiếu `closed`/`cancelled`, giữ upload cho `resolved` và tải xuống tệp cũ theo quyền/trạng thái quét. Hiển thị lỗi HTTP 409 khi phiếu đã khép lại; upload đã đặt chỗ metadata thành công trước khi đóng/hủy vẫn có thể hoàn tất sau đó.
-- #83: giao diện web và ứng dụng thiết bị dùng token theme thay cho `[var(--...)]`; bỏ gradient, kính mờ, icon lấp lánh và bo góc lớn; đổ bóng còn hai mức; sửa nút xanh/đỏ khó đọc ở chế độ tối; thêm `DESIGN.md` (chờ duyệt), `ui-audit` và kiểm style trong CI.
-- #81 (bổ sung): màn hình trợ lý ngừng hỏi lại khi lượt đang chờ trả về 401 hoặc 404.
-- Công cụ đánh giá W6 chuyển từ Ollama sang API tương thích OpenAI (ADR 0011): tùy chọn `--ai-base-url` thay `--ollama`, khóa chỉ đọc từ `AI_API_KEY`.
-- #102: backup chỉ báo hoàn tất sau khi writer phục hồi và APISIX nạp lại upstream; tránh API trả 502 do gateway giữ IP cũ. Lỗi phục hồi được ghi riêng, giữ archive đã hoàn chỉnh và trả mã lỗi thay vì báo OK sớm.
-- #100: `up` dừng n8n trước import/publish để nạp lại workflow đã kích hoạt; `n8n-reload`/nghiệm thu restart không chạy lặp dependency. Nghiệm thu OTP làm mới token admin, ghi trạng thái dọn tài khoản thử và báo mã HTTP khi upstream không trả JSON.
-- #99: tab hàng đợi có số đếm không còn kéo rộng trang trên điện thoại; giữ vùng cuộn tab riêng và tên truy cập cho trình đọc màn hình, kiểm sau khi số đếm tải xong.
-- #98: migration 029 bổ sung hint/placeholder cho trường danh mục khi cài mới/nâng cấp, giữ giá trị doanh nghiệp đã tùy chỉnh; kiểm config apply lần đầu/lần hai không thay dữ liệu mẫu.
-- #78: lưu kết quả chat bằng chữ ký dịch vụ nội bộ gắn với chủ sở hữu/lượt chat, tiếp tục áp dụng RLS; access token hết hạn giữa câu trả lời không còn làm mất kết quả và khóa hội thoại.
-- #81: màn hình trợ lý tự thử lại việc tải lượt đang xử lý sau lỗi mạng với khoảng chờ tăng dần; mở lại ô gửi khi lượt hoàn tất và hủy request/timer khi rời trang.
-- #80: hội thoại dài tiếp tục trả lời khi tóm tắt lỗi/rỗng bằng cửa sổ ngữ cảnh gần nhất; giữ lịch sử và checkpoint cũ để thử phục hồi ở lượt sau, giới hạn bản tóm tắt quá dài thay vì khóa hội thoại.
-- W7-01 (#89): chặn backup/restore chạy đồng thời, không xóa bản sao trùng tên; tạm dừng writer để CSDL và tệp nhất quán; kiểm kế hoạch khôi phục và archive trước khi xóa dữ liệu, dừng khi SQL role lỗi.
-- #74: Trợ lý không nhầm câu hỏi hướng dẫn hoặc yêu cầu hoãn tạo phiếu/công việc thành đề xuất ghi dữ liệu.
-- Danh sách phiếu: header bảng sticky không còn đè lên phiếu mới nhất.
-- #86: `up` đặt lại mật khẩu Mattermost của user demo đã tồn tại khi không khớp `MATTERMOST_DEMO_PASSWORD` (trước đây chỉ user tạo mới nhận mật khẩu của `.env`); `week4-stack` kiểm đăng nhập `agent.1`.
-- #87: preset màu nhấn đạt WCAG 2.1 AA ở cả chế độ sáng và tối: nút chính cam/vàng/xanh lá/nâu đậm hơn để chữ trắng ≥ 4,5:1, mỗi preset có màu chữ nhấn riêng (trước đây chữ trên nền tint vẫn dùng xanh dương mặc định), hover ở chế độ tối đậm hơn thay vì sáng hơn.
+### Fixed
+- Web: upgraded `react-router-dom` 7.18.4 → 7.18.7 (with `react-router` 7.18.7) to fix GHSA-2rq8-3rm6-2w8f and
+  GHSA-qhgm-jj2j-75wj; `npm audit --omit=dev --audit-level=high` in the web CI job no longer blocks `main`.
+- Ticket detail page: the status change form (reject, cancel, …) no longer closes by itself when the user opens it
+  before the initial effect of the action block has finished; the form resets only when the ticket or status really
+  changes. This caused the flaky CI job `build và test ứng dụng (web)` on `main`; a test reproduces this exact order.
+- Category-specific fields on the detail page and the queue preview show Vietnamese labels (category label, then the
+  fallback label) instead of technical keys such as `client_version`; restored `lib/requestFields.ts`, lost in a merge.
+- Assistant: the topic classifier accepts exactly one `{"topic":"..."}` object inside the model's prose or code block;
+  ambiguous output still fails closed as before.
+- `up`: checks secrets against the effective environment (shell overrides) but no longer writes shell values such as
+  `COMPOSE_PROFILES` or CI secrets into `.env`.
+- #82: GET on a conversation no longer takes the write lock or updates a turn whose lease expired; it only shows
+  "interrupted" and keeps the lock for write paths.
+- #79: confirming an already applied conversation proposal again returns the earlier result, even after expiry, without
+  creating another ticket/outbox event; cancelling returns 409. The web app resyncs state after a confirmation error,
+  including old turns outside the first page, and keeps the proposal if reloading fails.
+- #85: hides and blocks new uploads when a ticket is `closed`/`cancelled`, keeps uploads for `resolved` and downloads
+  of earlier files according to permissions/scan status. Shows HTTP 409 when the ticket is closed; an upload whose
+  metadata was reserved before closing/cancelling can still complete afterwards.
+- #83: the web app and the device app use theme tokens instead of `[var(--...)]`; removed gradients, frosted glass,
+  sparkle icons and large radii; two shadow levels only; fixed hard-to-read green/red buttons in dark mode; added
+  `DESIGN.md` (pending approval), `ui-audit` and style checks in CI.
+- #81 (follow-up): the assistant screen stops polling when the pending turn returns 401 or 404.
+- W6 evaluation tools moved from Ollama to an OpenAI-compatible API (ADR 0011): option `--ai-base-url` replaces
+  `--ollama`, and the key is read only from `AI_API_KEY`.
+- #102: backup reports completion only after writers have resumed and APISIX has reloaded its upstreams, so the API no
+  longer returns 502 because the gateway kept an old IP. Resume errors are logged separately, the completed archive is
+  kept and an error code is returned instead of an early OK.
+- #100: `up` stops n8n before import/publish so activated workflows are reloaded; `n8n-reload` and the restart
+  acceptance test no longer start dependencies again. The OTP acceptance test refreshes the admin token, records the
+  clean-up state of test accounts and reports the HTTP code when the upstream does not return JSON.
+- #99: queue tabs with counters no longer widen the page on phones; the tab strip keeps its own scroll area and
+  accessible names for screen readers, checked after the counters have loaded.
+- #98: migration 029 adds hints/placeholders to category fields on new installs and upgrades while keeping values an
+  enterprise has customised; checks that applying the configuration a first and second time does not replace sample
+  data.
+- #78: chat results are saved with an internal service signature bound to the owner/turn, still under RLS; an access
+  token that expires during an answer no longer loses the result or locks the conversation.
+- #81: the assistant screen retries loading a pending turn after network errors with increasing back-off; it re-enables
+  the input when the turn completes and cancels requests/timers when leaving the page.
+- #80: long conversations keep answering when the summary fails or is empty, using the most recent context window;
+  the history and the previous checkpoint are kept for recovery on the next turn, and overly long summaries are
+  truncated instead of locking the conversation.
+- W7-01 (#89): backup and restore can no longer run at the same time, and backups with the same name are not deleted;
+  writers are paused so databases and files are consistent; the restore plan and archive are checked before any data
+  is deleted, and the run stops when an SQL role fails.
+- #74: the assistant no longer mistakes how-to questions or requests to postpone creating a ticket/task for proposals
+  to write data.
+- Ticket list: the sticky table header no longer covers the newest ticket.
+- #86: `up` resets the Mattermost password of an existing demo user when it does not match `MATTERMOST_DEMO_PASSWORD`
+  (previously only newly created users got the `.env` password); `week4-stack` checks that `agent.1` can sign in.
+- #87: accent colour presets meet WCAG 2.1 AA in both light and dark mode: orange/yellow/green/brown primary buttons are
+  darker so white text reaches ≥ 4.5:1, each preset has its own accent text colour (previously text on a tinted
+  background kept the default blue), and hover in dark mode gets darker instead of lighter.
 
-### Thêm
-- #90 (hardening, chưa nghiệm thu trên APISIX/máy chủ thật): header bảo mật ở gateway với CSP report-only; PostgREST trả lỗi tối thiểu (bỏ `details`/`hint`, client đang đọc hai trường này sẽ không còn nhận được); kiểm tự động cổng loopback và ảnh ghim; công cụ tạo realm công khai và mẫu reverse proxy HTTPS.
-- #90 (secret preflight): `DXDESK_DEPLOYMENT=local|public`, kiểm secret/URL và ưu tiên biến shell trước ghi bootstrap/Docker trong `up`; kiểm thử guard và runner cô lập. Public vẫn bị chặn dù secret hợp lệ vì bootstrap localDemo chưa public-safe; hardening Internet còn chờ nhóm. Không tự xoay mật khẩu volume cũ. CI chạy thêm kiểm thử này.
-- W7-03/04 (#91, #92): hướng dẫn theo vai trò với ảnh demo, vận hành và kiến trúc; runner hồi quy tuần tự ghi SHA/host/kết quả và lọc bí mật; CI cài mới `full`/`demo-light`, kiểm mở lại phiếu và Wiki; nghiệm thu nhập CSV trên Keycloak bằng người dùng dùng một lần. Chưa gắn thẻ v1.0.0.
-- #88: người tạo phiếu có thể báo “Chưa khắc phục được” trong 7 ngày kể từ lần giải quyết gần nhất, kèm lý do 5–2000 ký tự; giữ kỹ thuật viên và SLA, ghi timeline/outbox, kiểm quy tắc ở API lẫn PostgreSQL qua migration 028.
-- #97: lớp định hướng Trợ lý AI theo 6 chủ đề IT với cấu hình/ví dụ và bộ đánh giá độc lập; hỏi tiếp theo ngữ cảnh, phản hồi ngoài phạm vi có kiểm soát.
-- #97: nhập giọng nói tiếng Việt và đọc phản hồi có tạm dừng/tiếp tục, giữ prompt khi đổi chế độ; trạng thái chờ hiện Thinking và có thể dừng từ bước chuẩn bị gửi.
-- W7-01: `node scripts/dxdesk.mjs backup` / `restore <thư-mục> --xac-nhan` (`make backup`, `make restore`) sao lưu CSDL DX-Desk, Keycloak, n8n, Mattermost, Wiki.js, Metabase cùng vai trò PostgreSQL và volume SeaweedFS; manifest SHA-256, kiểm dung lượng trước khi ghi, giữ `BACKUP_KEEP` bản (mặc định 7) trong `BACKUP_DIR`, nhật ký `backup.log`. Runbook, lịch cron/Task Scheduler và giới hạn khôi phục trong `docs/cai-dat.md`; kiểm thử `tests/backup.test.mjs`.
-- #74: Trợ lý AI lưu hội thoại riêng theo người dùng trong PostgreSQL; tạo, đổi tên, xóa và tiếp tục trò chuyện sau khi tải lại trang. Duy trì ngữ cảnh qua nhiều lượt bằng bộ nhớ tóm tắt, phân trang lịch sử, dừng phản hồi đang sinh và hiển thị Markdown. Đề xuất tạo phiếu/công việc vẫn yêu cầu xác nhận và được lưu cùng hội thoại.
-- W6-15: `scripts/import-nhan-vien.mjs` (lệnh `node scripts/dxdesk.mjs import-nhan-vien`, `make import-nhan-vien`) nhập nhân viên từ CSV vào Keycloak — mặc định chạy thử, `--thuc-hien` tạo người dùng với mật khẩu tạm ngẫu nhiên bắt đổi lần đầu, gán realm role, đưa Agent/Manager vào nhóm qua `POST /api/system/roster`; chạy lại không tạo trùng, báo lỗi theo dòng. Tệp mẫu `config/doanh-nghiep/nhan-vien.mau.csv`, 50 nhân viên giả lập `nhan-vien.gia-lap-50.csv`, kiểm thử `tests/import-nhan-vien.test.mjs`.
+### Added
+- #90 (hardening, not yet accepted on APISIX/a real server): security headers at the gateway with a report-only CSP;
+  minimal PostgREST errors (`details`/`hint` removed, so clients reading these two fields no longer receive them);
+  automatic checks of loopback ports and pinned images; a tool to create a public realm and an HTTPS reverse proxy
+  template.
+- #90 (secret preflight): `DXDESK_DEPLOYMENT=local|public`, secret/URL checks with shell variables taking precedence,
+  run before any bootstrap/Docker write in `up`; tests for the guard and an isolated runner. Public is still blocked
+  even with valid secrets because the localDemo bootstrap is not public-safe; Internet hardening awaits a team
+  decision. Passwords in existing volumes are not rotated automatically. CI runs these tests too.
+- W7-03/04 (#91, #92): role-based user guide with demo screenshots, operations and architecture documents; a
+  sequential regression runner that records SHA/host/results and filters secrets; CI fresh installs of
+  `full`/`demo-light`, checks reopening tickets and the Wiki; acceptance test of CSV import into Keycloak with
+  single-use users. v1.0.0 not tagged yet.
+- #88: the requester can report "Chưa khắc phục được" (not fixed yet) within 7 days of the latest resolution, with a
+  reason of 5–2000 characters; the assigned agent and SLA are kept, timeline/outbox entries are written, and the rule
+  is enforced in both the API and PostgreSQL through migration 028.
+- #97: an orientation layer for the AI assistant with 6 IT topics, configuration/examples and an independent
+  evaluation set; contextual follow-up questions and controlled out-of-scope answers.
+- #97: Vietnamese voice input and read-aloud of answers with pause/resume, keeping the prompt when switching modes;
+  the waiting state shows Thinking and can be stopped from the preparation step.
+- W7-01: `node scripts/dxdesk.mjs backup` / `restore <directory> --xac-nhan` (`make backup`, `make restore`) back up
+  the DX-Desk, Keycloak, n8n, Mattermost, Wiki.js and Metabase databases together with PostgreSQL roles and the
+  SeaweedFS volume; SHA-256 manifest, free-space check before writing, keeps `BACKUP_KEEP` copies (default 7) in
+  `BACKUP_DIR`, log file `backup.log`. Runbook, cron/Task Scheduler schedule and restore limits in `docs/cai-dat.md`;
+  tests in `tests/backup.test.mjs`.
+- #74: the AI assistant stores conversations per user in PostgreSQL; create, rename, delete and continue chatting
+  after reloading the page. Context is kept across turns with summary memory, history pagination, stopping a
+  response in progress and Markdown rendering. Proposals to create tickets/tasks still require confirmation and are
+  saved with the conversation.
+- W6-15: `scripts/import-nhan-vien.mjs` (command `node scripts/dxdesk.mjs import-nhan-vien`,
+  `make import-nhan-vien`) imports employees from CSV into Keycloak — dry run by default; `--thuc-hien` creates users
+  with a random temporary password that must be changed on first sign-in, assigns realm roles and adds Agents/Managers
+  to groups through `POST /api/system/roster`; re-running creates no duplicates and errors are reported per line.
+  Sample file `config/doanh-nghiep/nhan-vien.mau.csv`, 50 synthetic employees in `nhan-vien.gia-lap-50.csv`, tests in
+  `tests/import-nhan-vien.test.mjs`.
 
 ## [0.5.0] - 2026-11-17
 
-### Thêm
-- W5-08: Wiki.js 2.5.315 trong hồ sơ `full`/`demo-light`, đăng nhập bằng Keycloak (client `wikijs`, OIDC, nhóm theo vai trò), cấu hình tự động bằng `scripts/setup-wiki.mjs`; 6 bài tri thức CC BY 4.0 và trang chủ mục lục (`docs/wiki/home.md`, tránh màn "Welcome to your wiki" khi vào `/`) trong `docs/wiki/`.
-- W5-08: migration 012 — bài tri thức, ánh xạ danh mục → bài, lượt "Đã tự xử lý được" (RLS chỉ chủ sở hữu đọc) và view `reporting.self_service_weekly` cho Metabase; endpoint `GET /api/categories/:id/articles`, `POST /api/self-service`; biểu mẫu tạo phiếu hiện bài gợi ý theo danh mục.
-- W5-10: migration 017 — `ticket_events.actor_type` nhận thêm `ai`; view `reporting.automation_weekly` (bước xử lý theo tuần của người/hệ thống/AI, tỷ lệ thao tác thủ công) cấp cho `reporting_reader`; dashboard Metabase thêm thẻ "Bước xử lý theo tác nhân theo tuần (H-P-D-I)".
-- W5-02: migration 018 + policy 003 — luồng duyệt đề nghị thiết bị `pending → approved → preparing → handed_over` (hoặc `rejected`) qua RPC `transition_device_request`; quản lý trực tiếp là Manager cùng đơn vị (thuộc tính Keycloak `department` trong JWT, `scripts/setup-directory.mjs`); RLS theo người đề nghị / đơn vị / IT; lịch sử `device_request_events`; outbox + workflow n8n `device-request` báo Mattermost chỉ bằng ID.
-- W5-01: ứng dụng 2 "Xin cấp thiết bị" (`apps/device-request`, React) tại `/thiet-bi/` — biểu mẫu đề nghị, màn duyệt của quản lý, hàng chờ IT, lịch sử; gọi PostgREST qua APISIX bằng token người dùng, client Keycloak `dxdesk-device` (PKCE), dùng chung phiên với DX-Desk; gỡ client thử nghiệm `appsmith`.
-- W5-03: migration 019 — biên bản bàn giao thiết bị PDF (PDFKit, phông Noto Sans nhúng) sinh khi bàn giao, lưu SeaweedFS, tải bằng URL ký 120 giây qua `POST /api/device-requests/:id/handover-url`; nút "Tải biên bản (PDF)" trong ứng dụng 2.
-- W5-04: JSON-LD/DCAT thật từ Service Desk API tại `/ld/catalog`, `/ld/services/{code}`, `/ld/request-types/{code}`, `/ld/device-types/{code}` (công khai, chỉ `GET`/`HEAD`, `application/ld+json`); migration 020 thêm bảng tham chiếu `private.device_types`, `private.linked_datasets` và hai hàm `SECURITY DEFINER` chỉ cấp cho `api_login`; route APISIX `linked-data` có giới hạn tần suất. Mẫu tĩnh chỉ còn là dự phòng khi không có stack.
-- Kiểm thử W5-04: unit test dùng `jsonld` (BSD-3-Clause, devDependency) `expand()` tài nguyên, integration với PostgreSQL thật, `gateway-test.mjs` kiểm `/ld/catalog` không cần token và có rate limit.
-- Kiểm thử: integration W5-08 (API + PostgREST thật), `tests/setup-wiki.test.mjs`, nghiệm thu stack `tools/testing/week5-wiki.mjs`.
-- W5-05/06/07 (#38): bộ sinh dữ liệu giả lập 6–8 tuần có kịch bản VPN và tự đối chiếu KPI (dữ liệu CC0-1.0, migration 013); Metabase OSS v0.64.3 trong hồ sơ `full` với dashboard Manager nhúng ký tại `/bao-cao`; trang danh mục dữ liệu công khai hiển thị JSON-LD và DCAT; nghiệm thu `tools/testing/week5-metabase.mjs`.
+### Added
+- W5-08: Wiki.js 2.5.315 in the `full`/`demo-light` profiles, signing in with Keycloak (client `wikijs`, OIDC, groups by
+  role), configured automatically by `scripts/setup-wiki.mjs`; 6 knowledge articles under CC BY 4.0 and an index home
+  page (`docs/wiki/home.md`, avoiding the "Welcome to your wiki" screen at `/`) in `docs/wiki/`.
+- W5-08: migration 012 — knowledge articles, category → article mapping, "Đã tự xử lý được" (solved it myself)
+  records (RLS: only the owner can read) and the view `reporting.self_service_weekly` for Metabase; endpoints
+  `GET /api/categories/:id/articles`, `POST /api/self-service`; the ticket form suggests articles by category.
+- W5-10: migration 017 — `ticket_events.actor_type` also accepts `ai`; view `reporting.automation_weekly` (weekly
+  processing steps by human/system/AI, share of manual actions) granted to `reporting_reader`; the Metabase dashboard
+  gets the card "Bước xử lý theo tác nhân theo tuần (H-P-D-I)" (processing steps by actor per week).
+- W5-02: migration 018 + policy 003 — device request approval flow `pending → approved → preparing → handed_over`
+  (or `rejected`) through the RPC `transition_device_request`; the direct manager is a Manager of the same department
+  (Keycloak attribute `department` in the JWT, `scripts/setup-directory.mjs`); RLS by requester / department / IT;
+  history in `device_request_events`; outbox + n8n workflow `device-request` notify Mattermost with IDs only.
+- W5-01: app 2 "Xin cấp thiết bị" (Device request, `apps/device-request`, React) at `/thiet-bi/` — request form,
+  manager approval screen, IT queue, history; calls PostgREST through APISIX with the user's token, Keycloak client
+  `dxdesk-device` (PKCE), shares the session with DX-Desk; removed the experimental `appsmith` client.
+- W5-03: migration 019 — PDF device handover record (PDFKit, embedded Noto Sans font) generated at handover, stored in
+  SeaweedFS, downloaded through a 120-second signed URL via `POST /api/device-requests/:id/handover-url`; button
+  "Tải biên bản (PDF)" (download record) in app 2.
+- W5-04: real JSON-LD/DCAT from the Service Desk API at `/ld/catalog`, `/ld/services/{code}`,
+  `/ld/request-types/{code}`, `/ld/device-types/{code}` (public, `GET`/`HEAD` only, `application/ld+json`);
+  migration 020 adds the reference tables `private.device_types`, `private.linked_datasets` and two
+  `SECURITY DEFINER` functions granted only to `api_login`; APISIX route `linked-data` with rate limiting. Static
+  samples remain only as a fallback without a stack.
+- W5-04 tests: unit tests use `jsonld` (BSD-3-Clause, devDependency) to `expand()` resources, integration with a real
+  PostgreSQL, and `gateway-test.mjs` checks that `/ld/catalog` needs no token and is rate limited.
+- Tests: W5-08 integration (API + real PostgREST), `tests/setup-wiki.test.mjs`, stack acceptance
+  `tools/testing/week5-wiki.mjs`.
+- W5-05/06/07 (#38): synthetic data generator for 6–8 weeks with a VPN scenario and self-checking KPIs (CC0-1.0 data,
+  migration 013); Metabase OSS v0.64.3 in the `full` profile with a signed embedded Manager dashboard at `/bao-cao`;
+  public data catalogue page showing JSON-LD and DCAT; acceptance test `tools/testing/week5-metabase.mjs`.
 
-### Thay đổi
-- Giao diện web: trang chi tiết và trang tạo phiếu tách thành component con, dùng chung `Button`/`FormField`; thêm `Toast`, `Modal`, `Skeleton`; các trang tải theo kiểu lazy (skeleton trong vùng nội dung, có màn "Không thể tải trang" khi chunk cũ không còn sau lần cập nhật).
-- Trang tạo phiếu tự lưu bản nháp trong trình duyệt theo từng người dùng (lưu khi rời trang, xoá khi gửi phiếu hoặc đăng xuất); danh sách phiếu đồng bộ từ khoá, bộ lọc và số trang với URL.
-- Ứng dụng 2 "Xin cấp thiết bị": giao diện đồng bộ với DX-Desk, nút chuyển sáng/tối dùng chung thiết lập, thanh tiến trình có số bước.
-- Dark mode: màu chữ trạng thái của ứng dụng 2 và màu tint/viền nhấn của web tối theo nền để đủ tương phản.
-- W5-11 (#39): 6 bài tri thức Wiki.js và tài liệu thống nhất theo bối cảnh doanh nghiệp (bài LMS đổi thành "Phần mềm nghiệp vụ nội bộ"), migration 016.
+### Changed
+- Web UI: the detail and create-ticket pages are split into child components sharing `Button`/`FormField`; added
+  `Toast`, `Modal`, `Skeleton`; pages load lazily (skeleton in the content area, and a "Không thể tải trang" (cannot
+  load page) screen when an old chunk no longer exists after an update).
+- The create-ticket page saves a draft in the browser per user (saved when leaving the page, cleared when the ticket is
+  sent or the user signs out); the ticket list syncs keyword, filters and page number with the URL.
+- App 2 "Xin cấp thiết bị": UI aligned with DX-Desk, a light/dark toggle sharing the same setting, and a numbered
+  progress bar.
+- Dark mode: status text colours in app 2 and tint/accent border colours in the web app follow the background for
+  sufficient contrast.
+- W5-11 (#39): 6 Wiki.js knowledge articles and documents aligned with an enterprise setting (the LMS article became
+  "Phần mềm nghiệp vụ nội bộ", internal business software), migration 016.
 
-### Tài liệu (tuần 5)
-- QĐ-7: ADR 0010 chốt ngày 12/11 nơi chạy bản Internet — thuê VPS 4 vCPU/8 GB, dự phòng Cloudflare Tunnel; tên miền chọn sau khi thuê VPS.
-- W4-10 hủy (12/11): DX-Desk chỉ phục vụ doanh nghiệp, không khảo sát Trung tâm CNTT của trường. Tài liệu khảo sát đổi thành `docs/tham-so-du-lieu-gia-lap.md`, giữ tham số giả định của đội.
-- `THIRD-PARTY-NOTICES.md`: Wiki.js, Mattermost Team Edition, Metabase OSS chuyển từ mục PoC sang thành phần sản phẩm.
-- ADR 0008, `cai-dat.md`, `tai-nguyen.md`, hợp đồng API/OpenAPI và kịch bản demo cảnh 1 cập nhật theo W5-08.
-- W5-09: kịch bản demo tuần 5 cảnh 1–3 có ứng dụng 2 (`docs/demo-tuan-5.md`): SSO sang `/thiet-bi/`, luồng đề nghị → duyệt → bàn giao có biên bản PDF, báo cáo `/bao-cao` và danh mục `/du-lieu`.
-- W5-09: đo lại RAM ba lượt khi đã có ứng dụng 2 (`demo-light` 3,22 GiB, `full` 4,60 GiB đỉnh, ứng dụng 2 ~20 MiB) trong `tai-nguyen.md`; ADR 0010 cập nhật bảng ước lượng.
+### Documentation (week 5)
+- QĐ-7: ADR 0010 decided on 12 Nov where the Internet version runs — a rented 4 vCPU/8 GB VPS with Cloudflare Tunnel as
+  fallback; the domain name is chosen after renting the VPS.
+- W4-10 cancelled (12 Nov): DX-Desk serves enterprises only, so the university IT centre is not surveyed. The survey
+  document became `docs/tham-so-du-lieu-gia-lap.md`, keeping the team's assumed parameters.
+- `THIRD-PARTY-NOTICES.md`: Wiki.js, Mattermost Team Edition and Metabase OSS moved from the PoC section to product
+  components.
+- ADR 0008, `cai-dat.md`, `tai-nguyen.md`, the API contract/OpenAPI and demo scene 1 updated for W5-08.
+- W5-09: week 5 demo script, scenes 1–3 with app 2 (`docs/archive/demo-tuan-5.md`): SSO into `/thiet-bi/`, request → approval →
+  handover with a PDF record, the `/bao-cao` report and the `/du-lieu` catalogue.
+- W5-09: memory measured again three times with app 2 (`demo-light` 3.22 GiB, `full` 4.60 GiB peak, app 2 ~20 MiB) in
+  `tai-nguyen.md`; ADR 0010 estimates updated.
 
-### Tài liệu
-- W4-09: bảng RAM theo dịch vụ cho hồ sơ `demo-light` và `full` trên máy dev 16 GB (số đo tạm), đầu vào TN-05 vòng 2 (`docs/tai-nguyen.md`).
-- W4-04: ADR 0008 ghi Mattermost Team Edition 12.0.1 đã chạy runtime trong CI và kết quả kiểm giấy phép image; kịch bản demo tuần 4 (`docs/demo-tuan-4.md`).
-- W4-10: tham số giả định của đội cho bộ sinh dữ liệu (nay ở `docs/tham-so-du-lieu-gia-lap.md`).
+### Documentation
+- W4-09: memory per service for the `demo-light` and `full` profiles on a 16 GB development machine (provisional
+  figures), input to TN-05 round 2 (`docs/tai-nguyen.md`).
+- W4-04: ADR 0008 records that Mattermost Team Edition 12.0.1 ran in CI and the image license check result; week 4 demo
+  script (`docs/archive/demo-tuan-4.md`).
+- W4-10: the team's assumed parameters for the data generator (now in `docs/tham-so-du-lieu-gia-lap.md`).
 
 ## [0.1.0] - 2026-11-02
 
-### Thêm
-- W2-06: bảy bảng nghiệp vụ, dữ liệu tham chiếu, RLS dùng chung, audit tạo ticket, migration ledger/checksum.
-- W2-07: API NestJS/TypeScript, JWT Keycloak/JWKS, transaction claims và kiểm thử TN-02 bằng PostgreSQL/PostgREST thật.
-- W2-08: web React/Vite/Tailwind, OIDC PKCE, danh sách/tạo/chi tiết yêu cầu và trang xin thiết bị tối thiểu.
-- Route APISIX cho web/API, audience mapper, Dockerfile ứng dụng và lệnh vận hành Windows bằng Node.
-- Script nghiệm thu stack, kiểm tra n8n restart và công cụ đo RAM/tốc độ Ollama TN-05.
-- ADR 0002–0006, OpenAPI, tài liệu dữ liệu/cài đặt/demo và kế hoạch tuần 2 có checklist.
-- CI build/test thực cho API/web, job TN-02 và nghiệm thu stack. Kết quả CI cần chạy trên GitHub sau push.
-- W3-01/02/09: máy trạng thái ticket 8 trạng thái với `PATCH /api/tickets/:id/status`, Poka-yoke (Critical chỉ Manager, access vào pending_approval, trường bắt buộc theo danh mục, resolution note) ở cả API và DB; test RLS/máy trạng thái trong CI.
-- W3-03: lưu `sla_due_at` lúc tạo, cộng dồn thời gian chờ người dùng, reopen giữ hạn gốc.
-- W3-04/05: form tạo ticket có trường động theo danh mục và tệp đính kèm, màn chi tiết có dòng thời gian, kết quả xử lý và nút chuyển trạng thái theo vai trò.
-- W3-06: đính kèm quét ClamAV trước khi lưu SeaweedFS, tải tệp bằng URL ký HMAC hạn 120 giây (ADR 0007, 0009); migration 004, 006, 007.
-- W3-07: APISIX kiểm JWT RS256/issuer/audience bằng public key đồng bộ từ Keycloak, rate limit cho `/api` và `/rest`; realm OTP tùy chọn.
-- W3-08: PoC TN-04 cho Wiki.js, Mattermost Team Edition và Metabase OSS (ADR 0008), có job CI runtime riêng.
-- CI 12 job, gồm nghiệm thu stack thật với browser OTP, EICAR và khởi động lần hai bằng `make up`.
-- W4: outbox sự kiện bền vững có lease, tối đa 8 lần thử rồi quarantine, replay bằng `scripts/replay-outbox.mjs`; workflow n8n `ticket-events`/`ticket-sla` (#12).
-- W4: định tuyến tự động theo team, roster đồng bộ từ Keycloak, Agent nhận phiếu bằng `POST /tickets/:id/claim`, `expected_version` chống ghi đè; migration 008–011 (#12).
-- W4: nhắc SLA ở 80% và đánh dấu `sla_breached`, thông báo vào kênh Mattermost riêng của nhóm hỗ trợ (#12).
-- W4: bảng việc Agent `/work-queue` và hàng đợi phê duyệt Manager `/approvals`; endpoint service `/system/*` dùng client `dxdesk-automation` và guard riêng (#12).
-- W4: seed dữ liệu tổng hợp `scripts/seed-synthetic.mjs` (mặc định dry-run) và đo tài nguyên `scripts/benchmark-stack.mjs`; kiểm thử `week4-stack`/`week4-browser` (#12).
-- Giao diện web mới: header/sidebar, trang danh sách và chi tiết phiếu, chủ đề sáng/tối tùy chỉnh.
+### Added
+- W2-06: seven business tables, reference data, shared RLS, ticket creation audit, migration ledger/checksums.
+- W2-07: NestJS/TypeScript API, Keycloak JWT/JWKS, transaction claims and TN-02 tests on a real PostgreSQL/PostgREST.
+- W2-08: React/Vite/Tailwind web app, OIDC PKCE, request list/create/detail and a minimal device request page.
+- APISIX routes for web/API, audience mapper, application Dockerfiles and Windows operation commands through Node.
+- Stack acceptance script, n8n restart check and the TN-05 Ollama memory/speed measurement tool.
+- ADR 0002–0006, OpenAPI, data/installation/demo documents and the week 2 plan with checklists.
+- Real CI build/test for API/web, the TN-02 job and stack acceptance. CI results must be produced on GitHub after
+  pushing.
+- W3-01/02/09: 8-state ticket state machine with `PATCH /api/tickets/:id/status`, poka-yoke rules (Critical for
+  Managers only, access to pending_approval, required fields by category, resolution note) in both API and database;
+  RLS/state machine tests in CI.
+- W3-03: `sla_due_at` stored at creation, time waiting for the user accumulated, reopen keeps the original deadline.
+- W3-04/05: create-ticket form with dynamic fields by category and attachments; detail screen with a timeline, the
+  resolution and status buttons by role.
+- W3-06: attachments are scanned by ClamAV before being stored in SeaweedFS, downloaded through HMAC-signed URLs valid
+  for 120 seconds (ADR 0007, 0009); migrations 004, 006, 007.
+- W3-07: APISIX verifies RS256 JWT/issuer/audience with the public key synced from Keycloak, rate limits for `/api` and
+  `/rest`; optional OTP realm.
+- W3-08: TN-04 PoC for Wiki.js, Mattermost Team Edition and Metabase OSS (ADR 0008), with its own runtime CI job.
+- 12 CI jobs, including real stack acceptance with browser OTP, EICAR and a second start with `make up`.
+- W4: durable event outbox with leases, up to 8 attempts before quarantine, replay with `scripts/replay-outbox.mjs`;
+  n8n workflows `ticket-events`/`ticket-sla` (#12).
+- W4: automatic routing by team, roster synced from Keycloak, Agents claim tickets with `POST /tickets/:id/claim`,
+  `expected_version` prevents lost updates; migrations 008–011 (#12).
+- W4: SLA reminder at 80% and `sla_breached` marking, notifications in the support team's private Mattermost channel
+  (#12).
+- W4: Agent work queue `/work-queue` and Manager approval queue `/approvals`; service endpoints `/system/*` use the
+  `dxdesk-automation` client and a dedicated guard (#12).
+- W4: synthetic data seed `scripts/seed-synthetic.mjs` (dry run by default) and resource measurement
+  `scripts/benchmark-stack.mjs`; tests `week4-stack`/`week4-browser` (#12).
+- New web UI: header/sidebar, ticket list and detail pages, customisable light/dark theme.
 
-### Sửa
-- Sau review: bảo vệ trạng thái khởi tạo, trường động, SLA và kết quả xử lý trên cả API/PostgREST; giữ note từng lần resolve và hiển thị dữ liệu trên chi tiết.
-- Sửa Filer listener, ghi intent upload trước PUT và DELETE bù trừ khi lỗi; thêm nghiệm thu ClamAV/SeaweedFS thật trong stack test.
-- Dùng chung runner cho Make/Node, sửa mount OTP và dữ liệu kiểm thử native SSO.
-- Vá body-parser/multer bằng override có lockfile; thêm audit production trong CI. Xem docs/sec-dev-fixes.md.
-- Lấy JWKS trước khi bật PostgREST; quoting thông tin role/database bằng biến psql.
-- Kiểm issuer/exp ở pre-request PostgREST để đồng nhất với API.
-- Restart APISIX sau mỗi lần `up` để cổng không giữ IP cũ của container api (flake CI #10).
-- Giữ mã lỗi 4xx của client thay vì trả 500, chặn tệp vượt giới hạn kích thước ở cả cổng và API (#12).
-- Gateway chỉ công khai webhook hello PoC; webhook nghiệp vụ chỉ gọi trong mạng Compose và kiểm secret (#12).
-- Chủ đề, bố cục responsive và điều khiển truy cập được (aria) trên web (#12).
-- Browser smoke khớp giao diện mới: trường động theo danh mục, nút gửi, chọn loại thiết bị (#13).
+### Fixed
+- After review: protected the initial state, dynamic fields, SLA and resolution on both API and PostgREST; every
+  resolve note is kept and shown on the detail page.
+- Fixed the Filer listener, upload intent written before PUT and compensating DELETE on errors; real ClamAV/SeaweedFS
+  acceptance added to the stack test.
+- Shared runner for Make/Node, fixed the OTP mount and native SSO test data.
+- Patched body-parser/multer through lockfile overrides; production audit added to CI. See docs/archive/sec-dev-fixes.md.
+- JWKS fetched before PostgREST starts; role/database information quoted with psql variables.
+- issuer/exp checked in the PostgREST pre-request to match the API.
+- APISIX restarted after every `up` so the gateway does not keep the old IP of the api container (CI flake #10).
+- Client 4xx error codes are kept instead of returning 500, and oversized files are blocked at both the gateway and
+  the API (#12).
+- The gateway exposes only the PoC hello webhook; business webhooks are called only inside the Compose network and
+  check a secret (#12).
+- Theme, responsive layout and accessible controls (aria) in the web app (#12).
+- Browser smoke test matched to the new UI: dynamic fields by category, submit button, device type selection (#13).
 
-### Nền tảng có sẵn
-- Khung kho mã: giấy phép Apache-2.0, REUSE, README, CONTRIBUTING, mẫu Issue và pull request.
-- Docker Compose Tầng 1: Keycloak, APISIX (standalone), PostgreSQL, PostgREST, SeaweedFS, ClamAV, n8n; `Makefile` với `make up`, `down`, `reset`.
-- Realm Keycloak `dxdesk` với ba vai trò Employee/Agent/Manager, người dùng mẫu và ba client.
-- Nạp tự động workflow n8n mẫu khi khởi chạy.
-- GitHub Actions: `reuse lint` và kiểm tra Docker Compose.
-- `scripts/check-apisix.sh` và job CI `kiểm tra apisix.yaml`: nạp `apisix.yaml` bằng image APISIX, báo lỗi nếu thiếu `#END`, sai cú pháp, sai schema route hoặc route không được nạp.
+### Initial platform
+- Repository skeleton: Apache-2.0 license, REUSE, README, CONTRIBUTING, Issue and pull request templates.
+- Tier 1 Docker Compose: Keycloak, APISIX (standalone), PostgreSQL, PostgREST, SeaweedFS, ClamAV, n8n; `Makefile` with
+  `make up`, `down`, `reset`.
+- Keycloak realm `dxdesk` with the three roles Employee/Agent/Manager, sample users and three clients.
+- Sample n8n workflow imported automatically at start-up.
+- GitHub Actions: `reuse lint` and Docker Compose checks.
+- `scripts/check-apisix.sh` and the CI job `kiểm tra apisix.yaml`: loads `apisix.yaml` with the APISIX image and fails
+  on a missing `#END`, syntax errors, route schema errors or routes that are not loaded.
 - ADR 0001 (APISIX standalone).
 
-[Chưa phát hành]: https://github.com/TLU-OpenCoreSQN/dx-desk/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/TLU-OpenCoreSQN/dx-desk/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/TLU-OpenCoreSQN/dx-desk/compare/v0.1.0...v0.5.0
 [0.1.0]: https://github.com/TLU-OpenCoreSQN/dx-desk/releases/tag/v0.1.0

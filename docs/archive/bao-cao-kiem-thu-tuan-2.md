@@ -90,11 +90,11 @@ Các tài liệu ADR 0002–0006 giải thích quyết định và giới hạn 
 
 ## Tiếp tục nghiệm thu
 
-1. Có Docker Linux containers: làm theo [cài đặt](cai-dat.md), chạy `node scripts/dxdesk.mjs up`.
+1. Có Docker Linux containers: làm theo [cài đặt](../cai-dat.md), chạy `node scripts/dxdesk.mjs up`.
 2. Chạy `node scripts/stack-test.mjs --restart-n8n`; kiểm trình duyệt bằng user mẫu.
 3. Chạy `up` lần hai rồi `node scripts/stack-test.mjs --verify-preserved` để kiểm dữ liệu cũ.
 4. Có `psql` và `sh`: chạy lại `node tools/testing/migration-test.mjs` trên môi trường đích.
-5. Đo TN-05 trên máy demo theo [ADR 0005](adr/0005-tn05-tai-nguyen.md).
+5. Đo TN-05 trên máy demo theo [ADR 0005](../adr/0005-tn05-tai-nguyen.md).
 6. Cập nhật checkbox trong kế hoạch; sau review/CI mới thực hiện checklist phát hành.
 
 Có thể tạo gói review cục bộ bằng `node scripts/package-review.mjs`. Gói chỉ gồm

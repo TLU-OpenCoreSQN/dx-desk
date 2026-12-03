@@ -1,148 +1,174 @@
-# Hướng dẫn sử dụng DX-Desk
+# DX-Desk user guide
 
-Tài liệu cho giao diện sau PR #77, có hội thoại AI và mở lại phiếu trong 7 ngày.
-Ảnh minh họa dùng tài khoản demo và phiếu có nhãn `[SYNTHETIC]`, không phải dữ liệu vận hành.
-Địa chỉ mặc định là `http://localhost:9080`; quản trị viên cung cấp địa chỉ thật khi triển khai.
-Mật khẩu nhận riêng từ quản trị viên, không gửi vào phiếu hoặc Trợ lý AI.
+This guide covers the interface after PR #77, with AI conversations and reopening tickets within 7 days.
+Screenshots use demo accounts and tickets labelled `[SYNTHETIC]`, not operational data.
+The default address is `http://localhost:9080`; administrators give the real address when deploying.
+Passwords are handed over separately by an administrator; never put them in a ticket or the AI assistant.
 
-## Đăng nhập và chọn công việc
+The DX-Desk interface is in Vietnamese. Button and menu names are quoted below in Vietnamese, as they appear on
+screen, followed by an English translation.
 
-1. Mở DX-Desk, chọn **Đăng nhập hệ thống (SSO)**. Trang chuyển sang Keycloak.
-2. Nhập tài khoản của bạn; nếu được yêu cầu, thiết lập/nhập mã OTP từ ứng dụng xác thực.
-3. Sau khi quay lại, menu chỉ hiện chức năng được cấp. **Đăng xuất** khi dùng xong máy chung.
+## Table of contents
 
-| Vai trò | Công việc chính | Nơi mở |
+1. [Signing in and choosing a task](#1-signing-in-and-choosing-a-task)
+2. [Employee: send a ticket and follow it to the end](#2-employee-send-a-ticket-and-follow-it-to-the-end)
+3. [Agent: claim, work on and resolve](#3-agent-claim-work-on-and-resolve)
+4. [Manager: approve and monitor](#4-manager-approve-and-monitor)
+5. [Device requests and handover records](#5-device-requests-and-handover-records)
+6. [AI assistant: conversations and voice](#6-ai-assistant-conversations-and-voice)
+7. [Getting help](#7-getting-help)
+
+## 1. Signing in and choosing a task
+
+1. Open DX-Desk and choose **Đăng nhập hệ thống (SSO)** (sign in with SSO). The page moves to Keycloak.
+2. Enter your account; if asked, set up/enter the OTP code from your authenticator app.
+3. Back in DX-Desk, the menu shows only the functions you are granted. Choose **Đăng xuất** (sign out) when you finish
+   on a shared computer.
+
+| Role | Main tasks | Where |
 |---|---|---|
-| Employee | Gửi và theo dõi phiếu của mình, yêu cầu thiết bị, hỏi trợ lý | Danh sách phiếu, Tạo phiếu hỗ trợ, Yêu cầu cấp thiết bị, Trợ lý AI |
-| Agent | Nhận phiếu theo nhóm, yêu cầu bổ sung, xử lý và ghi kết quả | Bảng việc kỹ thuật viên |
-| Manager | Duyệt yêu cầu, theo dõi thiết bị đúng đơn vị và báo cáo | Phê duyệt phiếu hỗ trợ, Yêu cầu cấp thiết bị, Báo cáo vận hành |
+| Employee | Send and follow own tickets, request devices, ask the assistant | Ticket list, **Tạo phiếu hỗ trợ** (create ticket), **Yêu cầu cấp thiết bị** (device requests), **Trợ lý AI** (AI assistant) |
+| Agent | Claim tickets for the team, ask for more information, work on them and record the result | **Bảng việc kỹ thuật viên** (agent work queue) |
+| Manager | Approve requests, follow devices for their department and reports | **Phê duyệt phiếu hỗ trợ** (approvals), **Yêu cầu cấp thiết bị**, **Báo cáo vận hành** (operations report) |
 
-Một người có thể có nhiều vai trò. Vai trò không thay quyền sở hữu/đơn vị ở dữ liệu;
-không thấy phiếu của người khác là hành vi dự kiến. Trang báo 404 cũng có thể vì không có quyền đọc.
+One person may have several roles. A role does not override data ownership/department; not seeing other people's
+tickets is expected. A 404 page can also mean that you have no read permission.
 
-## Employee: gửi phiếu và theo dõi đến khi xong
+## 2. Employee: send a ticket and follow it to the end
 
-1. Chọn **Tạo phiếu hỗ trợ** (`/tickets/new`). Chọn đúng danh mục trước, vì mỗi danh mục có trường bắt buộc riêng.
-   Ví dụ VPN cần phiên bản ứng dụng và thông báo lỗi. Mô tả điều đã thử, thời điểm lỗi và kết quả mong muốn.
-2. Đọc bài tri thức được gợi ý. Nếu đã tự xử lý được, chọn hành động hoàn tất tự phục vụ;
-   nếu chưa được, tiếp tục gửi phiếu. Bản nháp được giữ khi chọn giữ nháp, có thể xóa khi rời trang.
-3. Chọn mức ưu tiên phù hợp; **Critical** cần quyền Manager. Thêm tệp nếu cần, tối đa 10 MiB/tệp;
-   hệ thống chỉ nhận loại được phép và quét ClamAV. Tệp bị chặn/quét lỗi chưa được coi là đã gửi thành công.
-4. Bấm **Gửi phiếu hỗ trợ**, chờ thông báo thành công, rồi **Xem chi tiết phiếu**.
-   Tránh gửi lại chỉ vì hàng đợi chưa xử lý ngay. Phiếu VPN được n8n chuyển đến nhóm Network khi tự động hóa bật.
-5. Theo dõi trạng thái, người phụ trách, hạn SLA và lịch sử tại `/tickets/<id>`.
-   Tải tệp từ chính trang phiếu; liên kết tải có hạn, hết hạn thì bấm tải lại để lấy liên kết mới.
+1. Choose **Tạo phiếu hỗ trợ** (`/tickets/new`). Pick the right category first, because each category has its own
+   required fields. VPN, for example, needs the client version and the error message. Describe what you tried, when
+   the error happened and the expected result.
+2. Read the suggested knowledge articles. If you solved the problem yourself, choose the self-service completion
+   action; otherwise keep sending the ticket. The draft is kept when you choose to keep it and can be deleted when
+   leaving the page.
+3. Choose a suitable priority; **Critical** needs the Manager role. Add files if needed, up to 10 MiB per file;
+   only allowed types are accepted and ClamAV scans them. A blocked file or a failed scan does not count as sent.
+4. Press **Gửi phiếu hỗ trợ** (send ticket), wait for the success message, then **Xem chi tiết phiếu** (view ticket).
+   Do not send again just because the queue has not picked it up yet. VPN tickets are routed by n8n to the Network
+   team when automation is enabled.
+5. Follow the status, assignee, SLA deadline and history at `/tickets/<id>`. Download files from the ticket page
+   itself; download links expire, so press download again to get a new link.
 
-**Tệp đính kèm:** phiếu **Đã đóng** (`closed`) hoặc **Đã hủy** (`cancelled`) không nhận tệp mới;
-khung chọn/kéo thả và nút tải lên được ẩn. Phiếu **Đã giải quyết** (`resolved`) vẫn cho bổ sung tệp.
-Tệp an toàn đã có vẫn tải xuống được nếu bạn còn quyền đọc phiếu. Nếu phiếu vừa khép lại ở nơi khác,
-API có thể trả **HTTP 409** khi tải lên: tải lại chi tiết phiếu để xem trạng thái mới, không bấm gửi lặp.
-Upload đã được máy chủ ghi nhận metadata thành công trước khi đóng/hủy có thể hoàn tất sau đó; nếu phiếu đóng trong lúc quét mà chưa ghi nhận metadata, upload vẫn bị chặn.
+**Attachments:** a **Đã đóng** (`closed`) or **Đã hủy** (`cancelled`) ticket accepts no new files; the file picker,
+drag-and-drop area and upload button are hidden. A **Đã giải quyết** (`resolved`) ticket still accepts extra files.
+Existing safe files can still be downloaded while you can read the ticket. If the ticket was just closed elsewhere,
+the API may return **HTTP 409** on upload: reload the ticket to see the new status instead of pressing send again.
+An upload whose metadata the server recorded before closing/cancelling may still complete afterwards; if the ticket
+closes during the scan before the metadata is recorded, the upload is still blocked.
 
-Khi phiếu **Chờ người dùng**, khung phản hồi trích câu hỏi của kỹ thuật viên.
-Nhập câu trả lời rõ ràng (ít nhất 5 ký tự), chọn **Gửi phản hồi** để trả lại bước xử lý.
-Khi **Đã giải quyết**, đọc kết quả, thử lại trên máy của bạn:
+When a ticket is **Chờ người dùng** (waiting for user), the reply box quotes the agent's question.
+Write a clear answer (at least 5 characters) and choose **Gửi phản hồi** (send reply) to return it to processing.
+When it is **Đã giải quyết** (resolved), read the result and try again on your computer:
 
-- Đã ổn: chọn **Xác nhận đã hài lòng, đóng phiếu** và xác nhận đóng.
-- Chưa ổn: trong **7 ngày kể từ lần giải quyết gần nhất**, chọn **Chưa khắc phục được**,
-  ghi lý do 5–2.000 ký tự rồi **Gửi lại để xử lý**. Phiếu trở lại **Đang xử lý**, giữ kỹ thuật viên,
-  nhóm và hạn SLA cũ. Đây không phải một phiếu mới và không cấp lại thời gian SLA.
-- Quá 7 ngày hoặc đã đóng: tạo phiếu mới và ghi mã phiếu cũ. Nếu không có thời điểm giải quyết
-  hợp lệ trong lịch sử, nút mở lại không xuất hiện. Không sửa đồng hồ/trạng thái bằng cách khác.
+- It works: choose **Xác nhận đã hài lòng, đóng phiếu** (confirm and close) and confirm.
+- It still fails: within **7 days of the latest resolution**, choose **Chưa khắc phục được** (not fixed yet),
+  write a reason of 5–2,000 characters, then **Gửi lại để xử lý** (send back for processing). The ticket returns to
+  **Đang xử lý** (in progress) and keeps the agent, team and original SLA deadline. It is not a new ticket and the SLA
+  time is not reset.
+- After 7 days or once closed: create a new ticket and mention the old ticket number. If the history has no valid
+  resolution time, the reopen button does not appear. Do not change clocks/status in any other way.
 
-![Người tạo phiếu nhập lý do chưa khắc phục](images/guide-employee-reopen.png)
+![Requester entering the reason the problem is not fixed](images/guide-employee-reopen.png)
 
-Hủy phiếu chỉ khi giao diện còn cho phép và phải nêu lý do dài **5–2000 ký tự sau khi bỏ khoảng trắng đầu/cuối**.
-Cùng giới hạn này áp dụng khi kỹ thuật viên yêu cầu bổ sung và khi người tạo không phải
-Agent/Manager trả lời để chuyển từ chờ người dùng sang đang xử lý. Staff bấm tiếp tục xử lý
-không bắt buộc ghi lý do, kể cả khi chính họ tạo phiếu. Yêu cầu không hợp lệ không đổi
-trạng thái hoặc lịch sử; nội dung hợp lệ được lưu trên timeline.
-Client tích hợp cũ phải gửi thêm `note`: API từ chối thiếu lý do bằng 422; rỗng/quá dài
-bị DTO chặn bằng 400. Với tiếng Việt có dấu hãy gửi JSON `note` qua API, không đưa vào
-header `X-Status-Note` của PostgREST bằng Fetch; header không tự giải mã URL/Base64. Nếu báo phiếu đã thay đổi,
-tải lại, đọc lịch sử rồi quyết định lại; không bấm lặp để ghi đè thao tác của người khác.
+Cancel a ticket only while the interface still allows it, with a reason of **5–2000 characters after trimming leading
+and trailing spaces**. The same limit applies when an agent asks for more information and when a requester who is not
+an Agent/Manager replies to move the ticket from waiting-for-user to in progress. Staff pressing continue need no
+reason, even on tickets they created. Invalid requests change neither status nor history; valid text is stored on the
+timeline. Older integration clients must also send `note`: the API rejects a missing reason with 422; empty/too long
+values are blocked by the DTO with 400. For Vietnamese text with diacritics, send the JSON `note` through the API
+instead of the PostgREST `X-Status-Note` header with Fetch; the header does not decode URL/Base64 automatically. If
+the ticket is reported as changed, reload it, read the history and decide again; do not press repeatedly to overwrite
+someone else's action.
 
-## Agent: nhận, xử lý và giải quyết
+## 3. Agent: claim, work on and resolve
 
-1. Mở **Bảng việc kỹ thuật viên** (`/work-queue`), chọn nhóm và hàng đợi **Nhóm của tôi · Chưa nhận**.
-   Nhận phiếu bằng **Nhận**. Nếu người khác nhận trước, tải lại để xem người phụ trách thực tế.
-   Manager không tự có quyền nhận phiếu chỉ vì là Manager.
-2. Chọn **Đang phụ trách**, mở phiếu và **Mở chi tiết và lịch sử**.
-   Đọc mô tả, trường danh mục, tệp đã quét, lịch sử và hạn SLA trước khi hành động.
-   Bộ lọc nhanh trong trang chỉ lọc trang dữ liệu hiện tại; dùng hàng đợi, phân trang và bộ lọc máy chủ
-   để tìm rộng hơn. SLA trên giao diện giúp ưu tiên; lịch sử là căn cứ thao tác.
-3. Chọn **Bắt đầu xử lý**. Khi cần thêm dữ liệu, chọn **Chờ người dùng phản hồi**, ghi rõ cần gì
-   rồi **Gửi yêu cầu bổ sung**. Người dùng trả lời ngay trên phiếu; mở lại chi tiết để đọc.
-4. Khi đã xử lý, chọn **Đánh dấu đã giải quyết**, nhập kết quả thực tế 5–2.000 ký tự và xác nhận.
-   Nêu cách khắc phục và cách người dùng kiểm tra lại. Người tạo xác nhận đóng sau đó.
+1. Open **Bảng việc kỹ thuật viên** (`/work-queue`), choose the team and the queue **Nhóm của tôi · Chưa nhận**
+   (my team · unclaimed). Claim a ticket with **Nhận** (claim). If someone else claimed it first, reload to see the
+   actual assignee. Managers cannot claim tickets just because they are Managers.
+2. Choose **Đang phụ trách** (assigned to me), open the ticket and **Mở chi tiết và lịch sử** (open detail and history).
+   Read the description, category fields, scanned files, history and SLA deadline before acting.
+   The quick filter only filters the current page of data; use the queues, pagination and server filters to search
+   more widely. SLA in the interface helps prioritise; the history is the basis for actions.
+3. Choose **Bắt đầu xử lý** (start working). When you need more data, choose **Chờ người dùng phản hồi** (wait for
+   user), state clearly what you need, then **Gửi yêu cầu bổ sung** (send request). The user answers on the ticket;
+   open the detail again to read it.
+4. When done, choose **Đánh dấu đã giải quyết** (mark resolved), enter the actual result in 5–2,000 characters and
+   confirm. Explain the fix and how the user can check it. The requester confirms closing afterwards.
 
-![Kỹ thuật viên xem phiếu thử nghiệm và các thao tác theo trạng thái](images/guide-agent-ticket.png)
+![Agent viewing a test ticket and the actions available for its status](images/guide-agent-ticket.png)
 
-Đề xuất phân loại của AI chỉ là gợi ý: kiểm tra danh mục, ưu tiên, nhóm và nội dung;
-chỉnh lại nếu cần rồi chủ động áp dụng. Không tự xem gợi ý là thao tác đã thành công.
-Phiếu mở lại bởi người tạo giữ nguyên phụ trách/SLA, vì vậy kiểm tra lại trong hàng việc của mình.
+AI triage suggestions are only suggestions: check category, priority, team and content, adjust if needed, then apply
+them yourself. Never treat a suggestion as an action that already succeeded. A ticket reopened by the requester keeps
+its assignee/SLA, so check your own queue again.
 
-## Manager: duyệt và theo dõi
+## 4. Manager: approve and monitor
 
-Mở **Phê duyệt phiếu hỗ trợ** (`/approvals`) và xem từng yêu cầu đang chờ.
-Đối chiếu hệ thống, mức quyền, hạn dùng và lý do trước khi đồng ý. Từ chối phải ghi lý do
-để người tạo biết cần bổ sung gì. Hai người quyết định cùng lúc có thể báo xung đột:
-tải lại để đọc quyết định đã ghi, không gửi lại một quyết định cũ.
+Open **Phê duyệt phiếu hỗ trợ** (`/approvals`) and review each pending request.
+Check the system, access level, validity period and reason before approving. A rejection needs a reason so the
+requester knows what to add. Two people deciding at the same time may get a conflict: reload to read the recorded
+decision instead of sending an old decision again.
 
-![Quản lý kiểm tra yêu cầu cấp quyền giả lập trước khi duyệt](images/guide-manager-approval.png)
+![Manager reviewing a synthetic access request before approval](images/guide-manager-approval.png)
 
-**Báo cáo vận hành** (`/bao-cao`) chỉ cho Manager. Chọn khoảng thời gian đúng trước khi so sánh;
-phân biệt số phiếu, tỷ lệ SLA và số bước xử lý H-P-D-I. Dữ liệu seed/demo chỉ để minh họa,
-không dùng làm chỉ số doanh nghiệp thật. Liên kết Metabase có thể cần tài khoản Metabase riêng;
-phiên bản đang dùng không mặc định có SSO OIDC miễn phí.
+**Báo cáo vận hành** (operations report, `/bao-cao`) is for Managers only. Choose the right time range before
+comparing; distinguish ticket counts, SLA rates and the number of H-P-D-I processing steps. Seed/demo data is for
+illustration only and is not a real enterprise metric. The Metabase link may need a separate Metabase account; the
+edition in use has no free OIDC SSO by default.
 
-## Xin cấp thiết bị và nhận biên bản
+## 5. Device requests and handover records
 
-1. Từ **Yêu cầu cấp thiết bị** hoặc **Xin cấp thiết bị (ứng dụng 2)** (`/thiet-bi/`),
-   chọn loại, số lượng và ghi lý do. Ứng dụng 2 dùng cùng Keycloak, có thể chuyển qua trang đăng nhập.
-2. Gửi một lần, theo dõi mã yêu cầu và trạng thái. Yêu cầu gắn với đơn vị đã cấu hình trong tài khoản.
-3. Manager đúng đơn vị duyệt hoặc từ chối có lý do. Bộ phận IT chuẩn bị và xác nhận bàn giao
-   theo các nút hiện ở trạng thái hiện hành. Không đánh dấu bàn giao khi chưa bàn giao thực tế.
-4. Sau bàn giao, người có quyền tải **biên bản PDF**. Chỉ các bên được phân quyền đọc được;
-   nếu URL hết hạn, mở lại yêu cầu để xin URL mới. Biên bản được lưu trong SeaweedFS.
+1. From **Yêu cầu cấp thiết bị** (device requests) or **Xin cấp thiết bị (ứng dụng 2)** (device request app,
+   `/thiet-bi/`), choose the type and quantity and write a reason. App 2 uses the same Keycloak and may pass through
+   the sign-in page.
+2. Send once and follow the request number and status. The request is tied to the department configured on your
+   account.
+3. A Manager of the same department approves, or rejects with a reason. IT prepares and confirms the handover with
+   the buttons shown for the current status. Never mark a handover before it actually happened.
+4. After handover, authorised people can download the **PDF record**. Only parties with permission can read it;
+   if the URL has expired, open the request again to get a new URL. Records are stored in SeaweedFS.
 
-## Trợ lý AI: hội thoại và giọng nói
+## 6. AI assistant: conversations and voice
 
-Menu **Trợ lý AI** (`/tro-ly`) chỉ hiện khi tính năng được bật cho tài khoản/hồ sơ triển khai.
-Nếu chưa cấu hình AI hoặc dịch vụ chưa sẵn sàng, báo quản trị viên; không gửi khóa API vào ô chat.
+The **Trợ lý AI** menu (`/tro-ly`) appears only when the feature is enabled for the account/deployment profile.
+If AI is not configured or the service is not ready, tell an administrator; never paste API keys into the chat.
 
-![Trợ lý AI với ô nhập và điều khiển giọng nói; lịch sử riêng đã được che](images/guide-assistant-voice.png)
+![AI assistant with the input box and voice controls; private history is masked](images/guide-assistant-voice.png)
 
-- **Cuộc trò chuyện mới** tạo ngữ cảnh riêng. Chọn cuộc cũ để hỏi tiếp, đổi tên để dễ tìm.
-  Tải lại trang vẫn giữ tin nhắn; **Tải tin nhắn cũ** xem phần lịch sử trước đó.
-  Xóa hội thoại cần xác nhận và xóa cả tin nhắn/bộ nhớ. Trên điện thoại mở danh sách bằng **Mở lịch sử hội thoại**.
-- Hỏi về mạng/VPN, tài khoản/quyền, phần mềm, thiết bị, phiếu hoặc báo cáo IT. Nêu lỗi và điều đã thử.
-  Câu ngoài phạm vi sẽ được hướng về hỗ trợ IT. Trợ lý dùng ngữ cảnh hội thoại và tri thức Wiki;
-  kiểm tra nguồn/kết quả trước khi làm theo, không đưa mật khẩu/OTP/dữ liệu nhạy cảm vào chat.
-- Bấm **Nhập giọng nói**, cấp quyền micro và nói tiếng Việt. Nội dung vào ô nhập,
-  **chưa tự gửi**. **Tạm dừng micro** để sửa chữ, **Tiếp tục nói** nối thêm, **Kết thúc** đóng micro.
-  Nhận giọng nói phụ thuộc trình duyệt, HTTPS/localhost và dịch vụ của trình duyệt;
-  âm thanh có thể được gửi tới dịch vụ đó. DX-Desk không lưu audio. Nhập chữ vẫn dùng được khi micro không hoạt động.
-- Bấm gửi/Enter; Shift+Enter xuống dòng. Trong lúc chờ hiển thị **Thinking**,
-  có thể **Dừng trả lời** cả lúc chuẩn bị gửi hoặc đang nhận. Phần đã nhận được giữ;
-  không mặc định xem phần bị dừng là kết quả hoàn chỉnh. Khi xong có thể xem nguồn Wiki tham khảo;
-  giao diện không hiển thị nhật ký nội bộ như “Các bước xử lý” hoặc “Đang tìm bài Wiki liên quan”.
-- **Nghe câu trả lời** dùng giọng trên thiết bị, có tạm dừng/tiếp tục/dừng.
-  Trình duyệt thiếu giọng tiếng Việt có thể đọc bằng giọng mặc định. Đổi hội thoại, gửi câu hỏi
-  hoặc rời trang sẽ dừng micro/đọc để tránh thu lại tiếng đọc.
-- Nếu AI đề xuất tạo phiếu/task, đọc bản xem trước rồi **xác nhận** hoặc hủy.
-  Chỉ báo đã tạo khi có mã/kết quả từ hệ thống. AI không tự phê duyệt hoặc vượt quyền người đăng nhập.
+- **Cuộc trò chuyện mới** (new conversation) creates a separate context. Pick an old one to continue, and rename it to
+  find it easily. Reloading the page keeps the messages; **Tải tin nhắn cũ** (load older messages) shows earlier
+  history. Deleting a conversation needs confirmation and deletes its messages/memory too. On phones, open the list
+  with **Mở lịch sử hội thoại** (open conversation history).
+- Ask about network/VPN, accounts/permissions, software, devices, tickets or IT reports. State the error and what you
+  tried. Out-of-scope questions are redirected to IT support. The assistant uses the conversation context and Wiki
+  knowledge; check the sources/results before following them, and never put passwords/OTP/sensitive data in the chat.
+- Press **Nhập giọng nói** (voice input), allow the microphone and speak Vietnamese. The text goes into the input box
+  and is **not sent automatically**. **Tạm dừng micro** (pause microphone) lets you edit, **Tiếp tục nói** (continue
+  speaking) appends, **Kết thúc** (finish) closes the microphone. Speech recognition depends on the browser,
+  HTTPS/localhost and the browser's service; audio may be sent to that service. DX-Desk stores no audio. Typing still
+  works when the microphone does not.
+- Press send/Enter; Shift+Enter adds a new line. While waiting, **Thinking** is shown, and **Dừng trả lời** (stop
+  answering) works both while preparing to send and while receiving. The part already received is kept; a stopped
+  answer is not treated as complete by default. When finished you can view the Wiki sources used; the interface does
+  not show internal logs such as "Các bước xử lý" (processing steps) or "Đang tìm bài Wiki liên quan" (searching
+  related Wiki articles).
+- **Nghe câu trả lời** (listen to the answer) uses the device's voice, with pause/resume/stop. Browsers without a
+  Vietnamese voice may read with the default voice. Changing conversation, sending a question or leaving the page
+  stops the microphone/reading so the speech is not recorded again.
+- If the AI proposes creating a ticket/task, read the preview, then **confirm** or cancel. It is reported as created
+  only when the system returns a number/result. The AI never approves by itself or exceeds the signed-in user's
+  permissions.
 
-Mỗi hội thoại chỉ sinh một câu trả lời tại một thời điểm. Khi mất mạng, đợi đồng bộ lại
-hoặc tải lại trang trước khi gửi tiếp. Nếu tiến trình chết giữa chừng, lease lượt đang dở
-hết sau khoảng 5 phút. Token hết hạn lúc hoàn tất không làm mất kết quả đã được dịch vụ ký và lưu.
+Each conversation generates only one answer at a time. When the network drops, wait for it to resync or reload the
+page before sending again. If the process dies midway, the lease of the pending turn expires after about 5 minutes.
+A token that expires at completion does not lose the result already signed and stored by the service.
 
-## Khi cần hỗ trợ
+## 7. Getting help
 
-Ghi thời điểm, mã phiếu/yêu cầu, vai trò và thông báo lỗi; gửi ảnh đã che thông tin nhạy cảm.
-401: thử đăng nhập lại. 403: kiểm tra quyền với quản trị viên. 404: kiểm tra mã và quyền sở hữu.
-Không gửi cookie, token, mật khẩu hoặc khóa AI. Vận hành xem [van-hanh.md](van-hanh.md).
+Note the time, ticket/request number, role and error message; send screenshots with sensitive data masked.
+401: sign in again. 403: check your permissions with an administrator. 404: check the number and ownership.
+Never send cookies, tokens, passwords or AI keys. Operations are described in [van-hanh.md](van-hanh.md).
 
-Người nghiệm thu khác tác giả thực hiện lần lượt: tạo VPN → nhận/xử lý → hỏi bổ sung/trả lời →
-giải quyết → mở lại có lý do → giải quyết/đóng; duyệt cấp quyền; xin/duyệt/bàn giao thiết bị/PDF;
-chat mới/hỏi tiếp/đổi tên/xóa, nhập giọng nói và đọc/tạm dừng. Ghi SHA và kết quả vào PR/issue #91.
+An acceptance tester other than the author runs, in order: create a VPN ticket → claim/work → ask for more/answer →
+resolve → reopen with a reason → resolve/close; approve an access request; request/approve/hand over a device and its
+PDF; new chat/follow-up/rename/delete, voice input and read-aloud/pause. Record the SHA and results in PR/issue #91.

@@ -1,68 +1,69 @@
-# Tài liệu DX-Desk
+# DX-Desk documentation
 
-Thư mục này chứa tài liệu kỹ thuật dài hơn [README](../README.md) của kho: kiến trúc, cài đặt chi tiết, vận hành, đặc tả API và các quyết định kiến trúc. README chỉ giới thiệu và hướng dẫn chạy nhanh bằng `make up`.
+This directory holds the technical documents that go beyond the repository [README](../README.md): architecture,
+detailed installation, operations, API specification and architecture decisions. The README only introduces the
+project and shows the quick start with `make up`.
 
-| Tệp | Trả lời câu hỏi | Trạng thái |
+Documents marked *(vi)* are only available in Vietnamese. File names are Vietnamese without diacritics and are kept
+unchanged so existing links keep working.
+
+## Table of contents
+
+1. [Main documents](#1-main-documents)
+2. [Data and resources](#2-data-and-resources)
+3. [Architecture decisions](#3-architecture-decisions)
+4. [Releases](#4-releases)
+5. [Archive](#5-archive)
+6. [Conventions](#6-conventions)
+
+## 1. Main documents
+
+| File | Question it answers | Status |
 |---|---|---|
-| [adr/](adr/README.md) | Vì sao hệ thống được thiết kế như vậy, thử nghiệm nào đã làm và kết quả ra sao | Đang viết |
-| [kien-truc.md](kien-truc.md) | Ba tầng DX-OS, ánh xạ H-P-D-I, Zero-Trust, luồng phiếu và AI | Bản source W7; chờ review độc lập |
-| [du-lieu.md](du-lieu.md) | Schema/RLS tuần 2; JSON-LD/DCAT ở mốc sau | Bản tuần 2; migration 003–011 ghi trong CHANGELOG |
-| [cai-dat.md](cai-dat.md) | Cài đặt/kiểm thử, Windows/Linux, xử lý sự cố | Cập nhật tuần 4 |
-| [van-hanh.md](van-hanh.md) | Khởi động/dừng, cấu hình, workflow/realm, log, backup/restore và nghiệm thu | Bản source W7; chờ review độc lập |
-| [huong-dan-su-dung.md](huong-dan-su-dung.md) | Thao tác Employee/Agent/Manager, thiết bị, hội thoại và giọng nói AI | Bản source W7; chờ người khác thực hiện walkthrough |
-| [api/](api/contract.md) | Contract và OpenAPI cho các endpoint | Cập nhật tuần 4 |
-| [danh-gia-ui-toan-dien.md](danh-gia-ui-toan-dien.md) | Kiểm toán và đánh giá toàn diện giao diện người dùng (UI/UX) hậu R2 theo từng màn hình và module | Tham khảo từ nhánh giao diện, mã không gộp |
-| [de-xuat-thiet-ke-toi-gian-doanh-nghiep.md](de-xuat-thiet-ke-toi-gian-doanh-nghiep.md) | Luận chứng giữ màu/bố cục R2 và đặc tả thiết kế tối giản chuyên nghiệp cho doanh nghiệp (chỉ đặc tả) | Tham khảo từ nhánh giao diện, mã không gộp |
+| [kien-truc.md](kien-truc.md) | The three DX-OS layers, H-P-D-I mapping, Zero Trust, ticket flow and AI | W7 source version; awaiting independent review |
+| [cai-dat.md](cai-dat.md) | Installation/testing, Windows/Linux, troubleshooting | Updated through week 7 |
+| [van-hanh.md](van-hanh.md) | Start/stop, configuration, workflows/realm, logs, backup/restore and acceptance | W7 source version; awaiting independent review |
+| [huong-dan-su-dung.md](huong-dan-su-dung.md) | Tasks for Employee/Agent/Manager, devices, AI conversations and voice | W7 source version; awaiting a walkthrough by someone else |
+| [api/contract.md](api/contract.md), [api/openapi.yaml](api/openapi.yaml) | Contract and OpenAPI for the endpoints | Updated through week 7 |
+| [ra-soat-giay-phep.md](ra-soat-giay-phep.md) | Which libraries and services meet, fail or still need confirmation for open source (OSI) licensing | Reviewed on 2 Dec 2026 against `main` `98d590f` |
 
-## Tài liệu tuần 2
+Automation, outbox replay, seed and resource measurement commands are in
+[README – Automation and queues](../README.md#72-automation-and-queues). The Wiki.js knowledge base is described in
+[installation](cai-dat.md#18-wikijs-knowledge-base-w5-08); its source articles are in [wiki/](wiki/) *(vi)*.
 
-- [Kế hoạch và tiến độ có ô tick](ke-hoach-tuan-2.md).
-- [Cài đặt Windows/Linux và kiểm thử](cai-dat.md).
-- [Schema và quyền dữ liệu](du-lieu.md).
-- [API contract](api/contract.md) và [OpenAPI](api/openapi.yaml).
-- [Kịch bản demo/nghiệm thu](demo-tuan-2.md).
-- [Báo cáo kiểm thử và bàn giao](bao-cao-kiem-thu-tuan-2.md).
-- [Danh sách Issue chuẩn bị cho GitHub](github-issues-tuan-2.md).
+## 2. Data and resources
 
-## Tài liệu tuần 3
+| File | Content |
+|---|---|
+| [du-lieu.md](du-lieu.md) *(vi)* | Schema, RLS and data permissions; migrations after week 2 are recorded in the CHANGELOG |
+| [data/README.md](data/README.md) *(vi)* | Data card for the synthetic data set and JSON-LD/DCAT catalogue |
+| [tham-so-du-lieu-gia-lap.md](tham-so-du-lieu-gia-lap.md) *(vi)* | Assumed parameters for the synthetic data generator |
+| [tai-nguyen.md](tai-nguyen.md) *(vi)* | Memory per service for the `full` and `demo-light` profiles (provisional figures) |
 
-- [Kế hoạch tuần 3 và trạng thái tiêu chí M2](ke-hoach-tuan-3.md).
-- [Hoàn thiện tuần 3: ánh xạ W3-01…W3-09, lệnh kiểm thử, phần cần người nghiệm thu](hoan-thien-tuan-3.md).
-- [Các bản sửa sau review source](sec-dev-fixes.md).
-- ADR tuần 3: [0007 vị trí quét ClamAV](adr/0007-vi-tri-quet-clamav.md), [0008 SSO cho ứng dụng có sẵn](adr/0008-sso-keycloak-cho-ung-dung-co-san.md), [0009 JWT tại gateway và URL tải tệp](adr/0009-gateway-jwt-va-url-tai-tep.md).
+## 3. Architecture decisions
 
-## Kế hoạch tuần 2–4 (lịch sử)
+[adr/](adr/README.md) explains why the system is designed this way, which experiments were run and what they showed.
 
-- [Kế hoạch hợp nhất: đóng nợ tuần 2–3 trước, sau đó triển khai tuần 4](ke-hoach-tuan-4.md).
-- Giai đoạn A: 12 ticket C23, có checklist/bằng chứng và hướng làm để đóng 100% W2–W3.
-- Giai đoạn B: 17 ticket ánh xạ W4-01…09; chỉ mở khi C23-11 DONE. Có contract đề xuất, ownership nhiều agent, test và gate M3.
-- Checklist/journal cũ của tuần 2–3 giữ nguyên làm lịch sử; không tự tick công việc mới chỉ vì đã viết kế hoạch.
+## 4. Releases
 
-## Tài liệu tuần 5
+- [Changelog](../CHANGELOG.md).
+- [Draft v1.0.0 release checklist](phat-hanh-v1.0.0.md) *(vi)*.
+- Earlier releases: [v0.1.0](archive/phat-hanh-v0.1.0.md) *(vi)*, [v0.5.0](archive/phat-hanh-v0.5.0.md) *(vi)*.
 
-- Wiki.js tri thức với SSO Keycloak, bài gợi ý theo danh mục và lượt tự phục vụ: [cài đặt](cai-dat.md#wikijs-tri-thức-w5-08), [bài nguồn](wiki/), [ADR 0008](adr/0008-sso-keycloak-cho-ung-dung-co-san.md) (W5-08).
-- [ADR 0010 — nơi chạy bản Internet](adr/0010-noi-chay-ban-internet.md) (QĐ-7, đề xuất).
-- [Bản nháp phát hành v1.0.0](phat-hanh-v1.0.0.md) (#93).
-- [Chuẩn bị phát hành v0.5.0 và bảng mốc M4](phat-hanh-v0.5.0.md) (W5-09).
+## 5. Archive
 
-## Tài liệu tuần 4
+[archive/](archive/README.md) keeps the team's working records from weeks 2–7 in Vietnamese: weekly plans, test
+reports, review notes, decisions, demo scripts and UI proposals. They are history, not current instructions; when
+they disagree with the main documents, the main documents win.
 
-- Lệnh tự động hóa, replay outbox, seed và đo tài nguyên: [README – Tự động hóa và hàng đợi](../README.md#tự-động-hóa-và-hàng-đợi).
-- Endpoint queue, claim, phê duyệt và `/system/*`: [hợp đồng API](api/contract.md) và [OpenAPI](api/openapi.yaml).
-- [Kịch bản demo tuần 4 — luồng VPN](demo-tuan-4.md).
-- [Kịch bản demo tuần 5 — cảnh 1–3 có ứng dụng 2](demo-tuan-5.md) (v0.5.0).
-- [RAM theo dịch vụ cho hồ sơ `full` và `demo-light`](tai-nguyen.md) (W4-09, số đo tạm).
-- [Tham số giả định cho bộ sinh dữ liệu](tham-so-du-lieu-gia-lap.md) (W4-10 đã hủy ngày 12/11/2026).
-- ADR 0008 cập nhật trạng thái runtime Mattermost và giấy phép image 12.0.1 (W4-04).
+## 6. Conventions
 
-## Phát hành
-
-- [Nhật ký thay đổi](../CHANGELOG.md).
-- [Phát hành v0.1.0: release notes, checklist và việc cần người phụ trách](phat-hanh-v0.1.0.md).
-
-## Quy ước
-
-- Tên tệp viết tiếng Việt không dấu, nối bằng gạch ngang. Chỉ tạo thư mục con khi có nhiều tệp cùng loại.
-- Sơ đồ vẽ bằng [Mermaid](https://mermaid.js.org/) ngay trong tệp `.md` để GitHub hiển thị được và không cần khai báo giấy phép riêng cho ảnh. Nếu buộc phải dùng ảnh, thêm đường dẫn ảnh vào `REUSE.toml`.
-- Tệp YAML hoặc mã trong `docs/` ghi chú thích SPDX ở đầu tệp để `reuse lint` không báo lỗi.
-- Thay đổi cách cài đặt, vận hành hay API thì sửa tài liệu trong cùng pull request với mã.
+- File names are Vietnamese without diacritics, joined with hyphens. Create a subdirectory only when there are many
+  files of the same kind.
+- Main documents are written in English; the Vietnamese README (`README.vi.md`), the Wiki articles in `wiki/` and
+  the archive stay in Vietnamese.
+- Plans, reports and other working notes that are not current instructions go into `archive/` once they are done.
+- Diagrams are drawn with [Mermaid](https://mermaid.js.org/) inside the `.md` file so GitHub renders them and images
+  need no separate license entry. If an image is unavoidable, add its path to `REUSE.toml`.
+- YAML or code files in `docs/` start with the SPDX header so `reuse lint` passes.
+- Changes to installation, operations or the API update the documentation in the same pull request as the code.

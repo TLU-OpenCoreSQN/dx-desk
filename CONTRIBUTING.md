@@ -1,139 +1,173 @@
-# Hướng dẫn đóng góp
+# Contributing guide
 
-Tài liệu này dành cho thành viên nhóm khi sửa mã, cấu hình hoặc tài liệu của DX-Desk.
-Cài đặt và vận hành chi tiết xem [README](README.md) và [docs/cai-dat.md](docs/cai-dat.md);
-mục lục tài liệu ở [docs/README.md](docs/README.md).
+This guide is for team members who change DX-Desk code, configuration or documentation.
+For installation and operations see the [README](README.md) and [docs/cai-dat.md](docs/cai-dat.md);
+the documentation index is [docs/README.md](docs/README.md).
 
-## Chuẩn bị môi trường
+## Table of contents
 
-- Git, Docker Engine với Compose v2, Node.js `>=22.12`.
-- GNU Make là tùy chọn. Trên Windows dùng `node scripts/dxdesk.mjs <lệnh>`, chạy cùng runner với `make`.
-- Để chạy các cổng kiểm tra cục bộ: `reuse` (`pip install reuse`), `shellcheck`.
+1. [Setting up](#1-setting-up)
+2. [Workflow](#2-workflow)
+3. [Commit messages](#3-commit-messages)
+4. [Tests before opening a pull request](#4-tests-before-opening-a-pull-request)
+5. [Mandatory technical rules](#5-mandatory-technical-rules)
+6. [License headers](#6-license-headers)
+7. [Documentation](#7-documentation)
+8. [Definition of done](#8-definition-of-done)
 
-Dựng stack lần đầu:
+## 1. Setting up
+
+- Git, Docker Engine with Compose v2, Node.js `>=22.12`.
+- GNU Make is optional. On Windows use `node scripts/dxdesk.mjs <command>`, which runs the same runner as `make`.
+- To run the local check gates: `reuse` (`pip install reuse`) and `shellcheck`.
+
+First start of the stack:
 
 ```sh
 cp .env.example .env
-node scripts/dxdesk.mjs up       # hoặc: make up
-node scripts/dxdesk.mjs verify   # kiểm chứng Keycloak, APISIX, API, PostgREST, n8n
+node scripts/dxdesk.mjs up       # or: make up
+node scripts/dxdesk.mjs verify   # checks Keycloak, APISIX, API, PostgREST, n8n
 ```
 
-Tài khoản thử nghiệm và mật khẩu xem README. Không có `package.json` ở thư mục gốc:
-mỗi gói có lockfile riêng, chạy npm với `--prefix` (ví dụ `npm ci --prefix apps/api`).
+Test accounts and passwords are in the README. There is no `package.json` at the repository root:
+each package has its own lockfile, so run npm with `--prefix` (for example `npm ci --prefix apps/api`).
 
-## Quy trình làm việc
+## 2. Workflow
 
-1. **Issue.** Mỗi việc là một Issue, tạo từ mẫu *Công việc theo kế hoạch* (mã `W<tuần>-<số>`,
-   ví dụ `W6-15`) hoặc *Báo lỗi*. Gắn nhãn tuần và nhãn không gian (H, P, D, I, nền tảng, PoF).
-2. **Nhánh phát triển.** Mỗi thành viên làm việc trên nhánh `develop-<tên>` của mình
-   (ví dụ `develop-secnv`). Đồng bộ `main` trước khi bắt đầu, sau đó phát triển, sửa lỗi,
-   build và chạy thử trên nhánh này. Không tự đổi tên hoặc xóa nhánh của người khác.
-3. **Commit** theo mục [Thông điệp commit](#thông-điệp-commit). Gom các sửa nhỏ cùng một
-   chức năng trước khi bàn giao.
-4. **Nhánh bàn giao.** Chỉ xuất bản `feature/<ten-chuc-nang>` khi chức năng đã hoàn thiện,
-   build và kiểm thử đạt. Không đưa việc đang dở vào nhánh feature. Cần sửa tiếp thì quay lại
-   nhánh `develop-<tên>`, kiểm thử, rồi cập nhật nhánh feature bằng các commit đúng phạm vi.
-5. **Pull request** vào `main` theo mẫu có sẵn, ghi `Closes #<số>`. Cần ít nhất một người duyệt
-   và CI xanh. `main` là bản tích hợp, không đẩy trực tiếp.
+1. **Issue.** Every piece of work is an Issue, created from the *Planned task* template (code `W<week>-<number>`,
+   for example `W6-15`) or the *Bug report* template. Add the week label and the space label (H, P, D, I,
+   platform, PoF).
+2. **Development branch.** Each member works on their own `develop-<name>` branch
+   (for example `develop-secnv`). Sync with `main` before starting, then develop, fix, build and test on
+   that branch. Never rename or delete someone else's branch.
+3. **Commit** following [Commit messages](#3-commit-messages). Squash small fixes to the same feature
+   before handing over.
+4. **Hand-over branch.** Publish `feature/<feature-name>` only when the feature is complete, builds and passes
+   its tests. Do not push unfinished work to a feature branch. For further changes go back to
+   `develop-<name>`, test, then update the feature branch with commits of the right scope.
+5. **Pull request** into `main` using the template, with `Closes #<number>`. At least one reviewer and a green
+   CI are required. `main` is the integration branch; never push to it directly.
 
-CI chạy cho mọi pull request và khi push vào `main`, `feature/**` và các nhánh `develop-*` được khai báo
-trong [.github/workflows/ci.yml](.github/workflows/ci.yml). Build thành công hay checkbox được đánh
-dấu không phải là nghiệm thu: trong pull request ghi SHA của bản đã chạy và bằng chứng
-(lệnh, kết quả, báo cáo trong `.local/reports/` hoặc artifact CI).
+CI runs for every pull request and on pushes to `main`, `feature/**` and the `develop-*` branches declared in
+[.github/workflows/ci.yml](.github/workflows/ci.yml). A green build or a ticked checkbox is not acceptance:
+in the pull request, record the SHA you ran and the evidence (commands, results, reports in `.local/reports/`
+or CI artifacts).
 
-## Thông điệp commit
+## 3. Commit messages
 
-Theo [Conventional Commits](https://www.conventionalcommits.org/vi), viết bằng tiếng Việt:
+Follow [Conventional Commits](https://www.conventionalcommits.org/). The team writes commit messages in
+Vietnamese:
 
 ```text
-<loại>(<phạm vi>): <mô tả ngắn, chữ thường, không dấu chấm cuối>
+<type>(<scope>): <short description, lower case, no final period>
 
-- Thay đổi gì và vì sao, mỗi ý một dòng.
-- Ghi rõ đã cập nhật tài liệu/kiểm thử nào.
+- What changed and why, one point per line.
+- Which documents/tests were updated.
 ```
 
-- Loại: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`.
-- Phạm vi theo phần bị ảnh hưởng: `web`, `api`, `db`, `infra`, `config`, `scripts`, `docs`…;
-  nhiều phần thì nối bằng dấu phẩy, ví dụ `feat(web,config): …`.
-- Ghi mã việc ở cuối dòng tiêu đề khi có, ví dụ `(W6-15)`.
-- Mỗi commit là một thay đổi có ý nghĩa, đi kèm kiểm thử và tài liệu liên quan.
+- Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`.
+- Scope is the affected area: `web`, `api`, `db`, `infra`, `config`, `scripts`, `docs`…;
+  join several areas with a comma, for example `feat(web,config): …`.
+- Put the task code at the end of the subject line when there is one, for example `(W6-15)`.
+- Each commit is one meaningful change, together with its tests and documentation.
 
-## Kiểm thử trước khi mở pull request
+## 4. Tests before opening a pull request
 
-Chạy các lệnh ứng với phần đã sửa; CI chạy lại toàn bộ.
+Run the commands for the parts you changed; CI runs everything again.
 
-| Đã sửa | Lệnh |
+| Changed | Command |
 |---|---|
-| Mọi thay đổi | `reuse lint` |
+| Anything | `reuse lint` |
 | `apps/api` | `npm ci --prefix apps/api && npm test --prefix apps/api` |
 | `apps/web`, `apps/device-request` | `npm ci --prefix apps/<app> && npm run build --prefix apps/<app> && npm test --prefix apps/<app>` |
-| `db/` (migration, policy), máy trạng thái | build `apps/api` rồi `npm ci --prefix tools/testing && npm run integration --prefix tools/testing`; `node tools/testing/migration-test.mjs` (cần `psql`) |
+| `db/` (migrations, policies), state machine | build `apps/api`, then `npm ci --prefix tools/testing && npm run integration --prefix tools/testing`; `node tools/testing/migration-test.mjs` (needs `psql`) |
 | `config/` | `node scripts/dxdesk.mjs config validate`, `npm run check --prefix tools/testing` |
 | `infra/compose`, `.env.example` | `docker compose --env-file .env -f infra/compose/docker-compose.yml [--profile full\|demo-light] config -q` |
 | `infra/apisix` | `sh scripts/check-apisix.sh`, `node tools/testing/gateway-test.mjs` |
 | `scripts/*.sh`, `infra/postgres/init/*.sh` | `shellcheck` |
-| Dependency mới | `npm audit --omit=dev --audit-level=high` trong gói đó |
-| Luồng chạy trên stack thật | `node scripts/dxdesk.mjs verify`; tự động hóa: `node tools/testing/week4-stack.mjs` |
+| New dependency | `npm audit --omit=dev --audit-level=high` in that package |
+| Flows on a real stack | `node scripts/dxdesk.mjs verify`; automation: `node tools/testing/week4-stack.mjs` |
 
-`make test` chạy build và unit test cho cả ba ứng dụng.
+`make test` builds and runs the unit tests of all three applications.
 
-Lưu ý:
+Notes:
 
-- Các bài nghiệm thu stack làm thay đổi trạng thái dùng chung (khởi động lại n8n, tạm đổi chính sách SLA).
-  Không chạy hai bài cùng lúc trên một stack.
-- `make reset` xóa toàn bộ volume và dữ liệu.
+- Stack acceptance tests change shared state (they restart n8n and temporarily change the SLA policy).
+  Never run two of them against the same stack at once.
+- `make reset` deletes all volumes and data.
 
-## Quy tắc kỹ thuật bắt buộc
+## 5. Mandatory technical rules
 
-- **Migration không sửa lại.** Migration đã áp dụng được lưu checksum trong `migration_meta.applied`.
-  Muốn thay đổi thì thêm tệp mới đánh số tiếp theo trong `db/migrations/` (policy trong `db/policies/`).
-- **Phân quyền nằm ở RLS của PostgreSQL**, không nằm trong mã ứng dụng. API truy cập CSDL qua
-  `Database.asUser` / `asAutomation` (`apps/api/src/database.ts`); không thêm đường đi vòng qua RLS.
-- **Máy trạng thái phiếu có hai bản**, phải khớp 1:1: `apps/api/src/state-machine.ts` và bảng
-  `private.ticket_transitions` trong migration. Sửa một bên thì sửa cả bên kia; kiểm thử tích hợp
-  sẽ báo lỗi khi lệch.
-- **Thông báo lỗi** trả cho người dùng là câu tiếng Việt cố định (ánh xạ trong `apps/api/src/app.ts`).
-  Không để thông báo gốc của PostgreSQL hay câu SQL lọt ra client.
-- **Gateway:** sửa `infra/apisix/apisix.yaml`. `runtime.yaml` do `scripts/render-gateway.mjs` sinh ra, không sửa tay.
-- **Thông báo Mattermost** chỉ mang loại sự kiện và ID; không đưa tiêu đề, mô tả, thông tin người yêu cầu hay liên kết.
-- **Image Docker** ghim phiên bản trong `.env.example`, không dùng `latest`.
-- **Bí mật:** không đưa giá trị thật vào kho. `.env.example` chỉ chứa giá trị mẫu.
+- **Never edit an applied migration.** Applied migrations are checksummed in `migration_meta.applied`.
+  To change the schema, add a new file with the next number in `db/migrations/` (policies in `db/policies/`).
+- **Authorization lives in PostgreSQL RLS**, not in application code. The API reaches the database through
+  `Database.asUser` / `asAutomation` (`apps/api/src/database.ts`); never add a path that bypasses RLS.
+- **The ticket state machine exists twice** and both copies must match 1:1: `apps/api/src/state-machine.ts`
+  and the `private.ticket_transitions` table in the migrations. Change one, change the other; the integration
+  tests fail when they diverge.
+- **Error messages** returned to users are fixed Vietnamese sentences (mapped in `apps/api/src/app.ts`).
+  Raw PostgreSQL messages or SQL must never reach the client.
+- **Gateway:** edit `infra/apisix/apisix.yaml`. `runtime.yaml` is generated by `scripts/render-gateway.mjs`;
+  never edit it by hand.
+- **Mattermost notifications** carry only the event kind and IDs; no titles, descriptions, requester data
+  or links.
+- **Docker images** are pinned in `.env.example`; never use `latest`.
+- **Secrets:** never commit real values. `.env.example` holds sample values only.
 
-## Header giấy phép
+## 6. License headers
 
-Mọi tệp mã mới bắt đầu bằng header SPDX, dùng cú pháp chú thích của ngôn ngữ đó:
+Every new source file starts with the SPDX lines followed by the Apache License 2.0 notice, in the comment
+syntax of its language. TypeScript and JavaScript example:
 
 ```text
-# SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN      (shell, YAML, Makefile, Dockerfile)
-# SPDX-License-Identifier: Apache-2.0
-
-// SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN     (TypeScript, JavaScript)
+// SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
 // SPDX-License-Identifier: Apache-2.0
-
--- SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN     (SQL)
--- SPDX-License-Identifier: Apache-2.0
+//
+// Copyright 2026 TLU-OpenCoreSQN (https://github.com/TLU-OpenCoreSQN/dx-desk)
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 ```
 
-- JSON, Markdown, `.gitkeep`, `.gitignore`… đã được khai báo chung trong [REUSE.toml](REUSE.toml), không cần header.
-- Tệp khác không viết được chú thích (ảnh, CSV…) hoặc dùng giấy phép khác Apache-2.0
-  (bài wiki CC BY 4.0, dữ liệu CC0-1.0) phải thêm vào `REUSE.toml`.
-- Kiểm tra bằng `reuse lint`.
+Use `#` for shell, YAML, Makefile, Dockerfile and `.env` files, `/* … */` (with ` * ` lines) for CSS and
+`<!-- … -->` for HTML. Copy the header from an existing file of the same type.
 
-## Tài liệu
+- **Exception — database migrations and policies** (`db/migrations/*.sql`, `db/policies/*.sql`) carry only the
+  two SPDX lines (`-- SPDX-FileCopyrightText: …`, `-- SPDX-License-Identifier: Apache-2.0`). The migration
+  runner checksums the whole file, so the header of an applied file must never change.
+- JSON, Markdown, `.gitkeep`, `.gitignore`, `LICENSE`, `COPYRIGHT.txt`… are declared in [REUSE.toml](REUSE.toml)
+  and need no header.
+- Other files that cannot carry a comment (images, CSV…) or that use a license other than Apache-2.0
+  (wiki articles CC BY 4.0, data CC0-1.0) must be added to `REUSE.toml`.
+- New third-party components go into [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and
+  [COPYRIGHT.txt](COPYRIGHT.txt). Check their license against the [OSI list](https://opensource.org/licenses).
+- Check with `reuse lint`.
 
-Cập nhật tài liệu trong cùng pull request với mã:
+## 7. Documentation
 
-- Đổi cách cài đặt hoặc vận hành: `README.md`, `docs/cai-dat.md`.
-- Đổi API: `docs/api/contract.md` và `docs/api/openapi.yaml`.
-- Thay đổi người dùng hoặc người vận hành nhận thấy được: thêm dòng vào mục `[Chưa phát hành]` của
-  [CHANGELOG.md](CHANGELOG.md) (nhóm Thêm / Thay đổi / Sửa…, mở đầu bằng mã việc).
-- Quyết định kiến trúc: tạo `docs/adr/NNNN-ten.md` từ [mẫu](docs/adr/0000-mau.md), số tiếp theo.
-- Quy ước đặt tên và vẽ sơ đồ trong `docs/` xem [docs/README.md](docs/README.md#quy-ước).
+Documentation is written in English, except `README.vi.md` (the Vietnamese README) and the knowledge articles
+in `docs/wiki/`, which are user content. Update documentation in the same pull request as the code:
 
-## Định nghĩa "xong"
+- Installation or operations changes: `README.md`, `README.vi.md`, `docs/cai-dat.md`.
+- API changes: `docs/api/contract.md` and `docs/api/openapi.yaml`.
+- Changes that users or operators notice: add a line to the `[Unreleased]` section of
+  [CHANGELOG.md](CHANGELOG.md) (groups Added / Changed / Fixed…, starting with the task code).
+- Architecture decisions: create `docs/adr/NNNN-name.md` from the [template](docs/adr/0000-mau.md), next number.
+- Naming and diagram conventions in `docs/`: see [docs/README.md](docs/README.md#6-conventions).
 
-- [ ] Mã đã gộp vào `main` qua pull request được duyệt, CI xanh.
-- [ ] Tệp mới có header SPDX hoặc được khai báo trong `REUSE.toml`.
-- [ ] Chạy được từ máy sạch bằng `cp .env.example .env && make up`, không phải sửa tay tệp nào khác.
-- [ ] Quy tắc nghiệp vụ mới có kiểm thử tự động.
-- [ ] README, `docs/`, OpenAPI và CHANGELOG đã cập nhật nếu cần.
+## 8. Definition of done
+
+- [ ] Code merged into `main` through an approved pull request, CI green.
+- [ ] New files carry the license header or are declared in `REUSE.toml`.
+- [ ] Runs on a clean machine with `cp .env.example .env && make up`, without editing any other file by hand.
+- [ ] New business rules have automated tests.
+- [ ] README, `docs/`, OpenAPI and CHANGELOG updated where needed.

@@ -1,98 +1,99 @@
-# 0010. Nơi chạy bản Internet của DX-Desk
+# 0010. Where the Internet version of DX-Desk runs
 
-- Trạng thái: **Đã chốt** 12/11/2026 — thầy đồng ý phương án A (thuê VPS) và chi phí; tên miền chọn sau khi thuê VPS
-- Ngày: 04/11/2026 (đề xuất), 12/11/2026 (chốt)
-- Người ghi: TV1 (Nguyên, nền tảng)
-- Mã kế hoạch: QĐ-7 (issue #36), đầu vào cho W6-06
+- Status: **Decided** 12/11/2026 — the supervisor approved option A (rent a VPS) and its cost; the domain is chosen after renting the VPS
+- Date: 04/11/2026 (proposed), 12/11/2026 (decided)
+- Recorded by: TV1 (Nguyên, platform)
+- Plan code: QĐ-7 (issue #36), input for W6-06
 
-## Bối cảnh
+## Context
 
-Giám khảo chấm kho mã 7–9/12, trình diễn 10/12, công bố giải 11/12/2026. Đề bài khuyến khích
-sản phẩm chạy trên Internet; tiêu chí xong tuần 6 là người ngoài đội truy cập được bản Internet
-và đăng nhập bằng tài khoản thử. Ràng buộc:
+Judges review the repository on 7–9/12, the demo is on 10/12 and awards are announced on 11/12/2026. The brief
+encourages products running on the Internet; the week 6 done criterion is that someone outside the team can reach
+the Internet version and sign in with a test account. Constraints:
 
-- **RAM.** Hồ sơ `demo-light` đo ở W4-09 khoảng 3 GiB container ([tai-nguyen.md](../tai-nguyen.md)).
-  Tuần 5 thêm Wiki.js + CSDL của nó (W5-08), Metabase (W5-06) và ứng dụng 2 (W5-01).
-  Ước lượng sau tuần 5 ở mục *Ước lượng tài nguyên*.
-- **Tên miền và HTTPS.** Keycloak cần URL HTTPS ổn định cho issuer và redirect URI
-  (`KEYCLOAK_PUBLIC_URL`, `WIKI_PUBLIC_URL`, client `dxdesk-web`, `wikijs`).
-- **Ổn định** ít nhất đến 11/12/2026; chi phí đội chịu được; không vi phạm thể lệ.
+- **RAM.** The `demo-light` profile measured in W4-09 is about 3 GiB of containers ([tai-nguyen.md](../tai-nguyen.md)).
+  Week 5 added Wiki.js + its database (W5-08), Metabase (W5-06) and app 2 (W5-01).
+  The estimate after week 5 is in *Resource estimate*.
+- **Domain and HTTPS.** Keycloak needs a stable HTTPS URL for the issuer and redirect URIs
+  (`KEYCLOAK_PUBLIC_URL`, `WIKI_PUBLIC_URL`, clients `dxdesk-web`, `wikijs`).
+- **Stable** at least until 11/12/2026; a cost the team can bear; no breach of the competition rules.
 
-## Ước lượng tài nguyên (hồ sơ chạy Internet)
+## Resource estimate (Internet profile)
 
-| Thành phần | RAM ước lượng | Nguồn |
+| Component | Estimated RAM | Source |
 |---|---|---|
-| `demo-light` tuần 5 (Tầng 1, API, web, n8n, Mattermost, Wiki.js + CSDL, ứng dụng 2) | ~3,2 GiB | Đo 17/11, ba lượt (12/11 chưa có ứng dụng 2: ~3,0 GiB) |
-| Metabase OSS + PostgreSQL riêng (hồ sơ `full`) | ~1,4 GiB | Đo 12/11 và 17/11, [tai-nguyen.md](../tai-nguyen.md) |
-| Ứng dụng 2 (Nginx phục vụ SPA, dùng chung API/PostgREST) | ~20 MiB | W5-01, đo 17/11 |
-| **Tổng không có Ollama** | **~4,6 GiB** | `full` đo 17/11 (Ollama rỗng ~15 MiB) |
-| Ollama + mô hình 1,5–4B (cảnh 4) | +2–4 GiB, CPU nặng | ADR 0005, chờ W6-05 |
+| Week 5 `demo-light` (Tier 1, API, web, n8n, Mattermost, Wiki.js + DB, app 2) | ~3.2 GiB | Measured 17/11, three runs (12/11 without app 2: ~3.0 GiB) |
+| Metabase OSS + its own PostgreSQL (`full` profile) | ~1.4 GiB | Measured 12/11 and 17/11, [tai-nguyen.md](../tai-nguyen.md) |
+| App 2 (Nginx serving an SPA, sharing API/PostgREST) | ~20 MiB | W5-01, measured 17/11 |
+| **Total without Ollama** | **~4.6 GiB** | `full` measured 17/11 (empty Ollama ~15 MiB) |
+| Ollama + 1.5–4B model (scene 4) | +2–4 GiB, CPU heavy | ADR 0005, awaiting W6-05 |
 
-Ổ đĩa: image + volume hiện khoảng 10–15 GB; dành 40 GB trở lên (60 GB của Gói 8 đủ khi không tải mô hình). CPU: 2 vCPU đủ cho demo không có
-mô hình; mô hình cục bộ cần 4 vCPU trở lên và vẫn chậm.
+Disk: images + volumes currently take about 10–15 GB; reserve 40 GB or more (Gói 8's 60 GB is enough without
+downloading models). CPU: 2 vCPU is enough for a demo without a model; a local model needs 4 vCPU or more and is
+still slow.
 
-**Đề xuất về Ollama:** không chạy mô hình trên máy chủ Internet. Cảnh 4 (trợ lý AI) trình diễn trên
-máy của đội ở bản cục bộ; bản Internet tắt hồ sơ `full`. Như vậy máy chủ 8 GB RAM đủ, còn dư khoảng
-3 GB cho hệ điều hành và đỉnh tải.
+**Proposal for Ollama:** do not run a model on the Internet server. Scene 4 (AI assistant) is demonstrated on the
+team's machine in the local version; the Internet version disables the `full` profile. An 8 GB RAM server is then
+enough, leaving about 3 GB for the operating system and load peaks.
 
-## Phương án đã xem xét
+## Options considered
 
-Giá đối chiếu trên **trang chính thức** của nhà cung cấp ngày 04/11/2026 (xem mục Nguồn). Giá có thể
-đổi; người thuê kiểm lại lần cuối khi đặt hàng.
+Prices checked on the providers' **official pages** on 04/11/2026 (see Sources). Prices may change; whoever rents
+the server checks them once more when ordering.
 
-| Gói (04/11/2026) | Cấu hình | Giá/tháng | Ghi chú |
+| Plan (04/11/2026) | Configuration | Price/month | Notes |
 |---|---|---|---|
-| BizFly Cloud — VPS Gói 8 | 4 vCPU, 8 GB RAM, 60 GB SSD, 100 Mbps | 460.000 đ chưa VAT (~506.000 đ gồm VAT 10%) | Trong nước, thanh toán nội địa |
-| BizFly Cloud — VPS Gói 5 | 2 vCPU, 8 GB RAM, 40 GB SSD | 340.000 đ chưa VAT | Đủ RAM nhưng CPU sát, ổ đĩa hẹp |
-| Hetzner — CX33 | 4 vCPU, 8 GB, 80 GB NVMe, 20 TB | €8,99 chưa VAT, gồm IPv4 | Trang ghi **tạm hết hàng**; gói Arm CAX21 không dùng được vì image ClamAV/n8n… cần amd64 |
+| BizFly Cloud — VPS Gói 8 | 4 vCPU, 8 GB RAM, 60 GB SSD, 100 Mbps | 460,000 VND excl. VAT (~506,000 VND incl. 10% VAT) | Domestic, local payment |
+| BizFly Cloud — VPS Gói 5 | 2 vCPU, 8 GB RAM, 40 GB SSD | 340,000 VND excl. VAT | Enough RAM but tight CPU, small disk |
+| Hetzner — CX33 | 4 vCPU, 8 GB, 80 GB NVMe, 20 TB | €8.99 excl. VAT, incl. IPv4 | Page says **temporarily out of stock**; the Arm CAX21 plan is unusable because images such as ClamAV/n8n need amd64 |
 
-| Phương án | Chi phí đến 11/12 | Ưu điểm | Nhược điểm / rủi ro | Kết luận |
+| Option | Cost until 11/12 | Pros | Cons / risks | Conclusion |
 |---|---|---|---|---|
-| A. Thuê VPS 4 vCPU / 8 GB (BizFly VPS Gói 8) | 16/11–11/12 tính 2 tháng: ~1,01 triệu đồng gồm VAT + tên miền | Có IP công khai, chủ động cấu hình, chạy 24/7, dựng ngay trong ngày | Tốn phí (VPS nước ngoài còn cần thẻ quốc tế); đội tự vận hành bảo mật máy chủ | **Chọn** (12/11) |
-| B. Xin máy của trường (qua Trung tâm CNTT của trường) | 0 đồng | Không tốn phí | Thời gian cấp chưa biết; có thể không có IP công khai/cổng 443; phụ thuộc lịch người khác sát mốc W6-06 | **Loại** (12/11): DX-Desk chỉ phục vụ doanh nghiệp, không còn liên quan Trung tâm CNTT của trường; buổi W4-10 đã hủy |
-| C. Đường hầm từ máy của đội (Cloudflare Tunnel có tên, cần tên miền trên DNS Cloudflare) | 0 đồng + tên miền | Không cần IP công khai; HTTPS do Cloudflare cấp | Máy phải bật suốt 7–11/12; mất điện/mạng là mất bản Internet; Quick Tunnel (`trycloudflare.com`) đổi URL mỗi lần chạy và không dành cho sản phẩm, nên không dùng được với issuer Keycloak cố định | **Dự phòng** (giả định G6) |
+| A. Rent a 4 vCPU / 8 GB VPS (BizFly VPS Gói 8) | 16/11–11/12 billed as 2 months: ~1.01 million VND incl. VAT + domain | Public IP, full control of configuration, runs 24/7, can be set up the same day | Costs money (foreign VPSs also need an international card); the team runs server security itself | **Chosen** (12/11) |
+| B. Ask for a university machine (through the university IT centre) | 0 VND | No cost | Unknown lead time; may have no public IP/port 443; depends on other people's schedules close to W6-06 | **Rejected** (12/11): DX-Desk serves enterprises only and is no longer related to the university IT centre; the W4-10 meeting was cancelled |
+| C. Tunnel from a team machine (named Cloudflare Tunnel, needs a domain on Cloudflare DNS) | 0 VND + domain | No public IP needed; HTTPS issued by Cloudflare | The machine must stay on throughout 7–11/12; a power/network outage takes the Internet version down; Quick Tunnel (`trycloudflare.com`) changes URL on every run and is not meant for production, so it cannot work with a fixed Keycloak issuer | **Fallback** (assumption G6) |
 
-## Quyết định
+## Decision
 
-1. Thuê **một VPS 4 vCPU / 8 GB RAM / 60 GB SSD** (BizFly Cloud VPS Gói 8, kiến trúc amd64), Ubuntu LTS, chạy hồ sơ `demo-light`
-   (không Ollama) từ 16/11 đến hết 11/12/2026.
-2. **Tên miền** (chọn sau khi thuê VPS, trong W6-06): một tên miền riêng của đội (ưu tiên `.id.vn` nếu thành viên đủ điều kiện nhận
-   miễn phí theo chương trình của VNNIC — cần kiểm lại điều kiện hiện hành; nếu không, mua một tên
-   miền rẻ năm đầu). Ba tên miền con: `desk.` (APISIX), `sso.` (Keycloak), `wiki.` (Wiki.js).
-3. **HTTPS:** reverse proxy Caddy trước APISIX/Keycloak/Wiki.js, chứng chỉ Let's Encrypt tự gia hạn
-   (cách làm chi tiết thuộc W6-06, ghi ADR riêng nếu chọn khác).
-4. **Dự phòng:** Cloudflare Tunnel có tên từ máy của một thành viên, dùng cùng tên miền (chuyển
-   DNS sang Cloudflare). Nếu cả hai không ổn định trong thời gian chấm: trình diễn bản cục bộ, bản
-   Internet chỉ giới thiệu bằng đường dẫn.
-5. Không dùng phương án B (xem bảng trên).
+1. Rent **one VPS with 4 vCPU / 8 GB RAM / 60 GB SSD** (BizFly Cloud VPS Gói 8, amd64), Ubuntu LTS, running the
+   `demo-light` profile (no Ollama) from 16/11 to the end of 11/12/2026.
+2. **Domain** (chosen after renting the VPS, in W6-06): the team's own domain (preferably `.id.vn` if a member
+   qualifies for it free of charge under VNNIC's programme — the current conditions must be rechecked; otherwise buy a
+   domain that is cheap in its first year). Three subdomains: `desk.` (APISIX), `sso.` (Keycloak), `wiki.` (Wiki.js).
+3. **HTTPS:** a Caddy reverse proxy in front of APISIX/Keycloak/Wiki.js, with auto-renewing Let's Encrypt
+   certificates (details belong to W6-06; a separate ADR if a different choice is made).
+4. **Fallback:** a named Cloudflare Tunnel from a member's machine, using the same domain (moving DNS to
+   Cloudflare). If neither is stable during judging: demonstrate the local version and only point to the Internet
+   version by link.
+5. Option B is not used (see the table above).
 
-## Hệ quả
+## Consequences
 
-- W6-06 cần: tách `KEYCLOAK_PUBLIC_URL`, `WIKI_PUBLIC_URL`, redirect URI của `dxdesk-web`/`wikijs`
-  sang HTTPS; bỏ chế độ `start-dev` của Keycloak; đổi toàn bộ mật khẩu mẫu trong `.env`.
-  Script `setup-automation.mjs` hiện chỉ chạy với Keycloak cục bộ (`localDemo`), nên bootstrap
-  roster/Mattermost trên máy chủ phải cấu hình tường minh; `setup-wiki.mjs` chạy được với Keycloak
-  bất kỳ khi có admin credentials.
-- Metabase (W5-06) hiện chỉ có trong hồ sơ `full`, nên `demo-light` trên VPS không có dashboard
-  `/bao-cao`. W6-06 chọn một trong hai: thêm Metabase vào hồ sơ chạy Internet (vẫn không Ollama),
-  hoặc chỉ trình diễn dashboard ở bản cục bộ. Số đo RAM 12/11 và 17/11 ở [tai-nguyen.md](../tai-nguyen.md).
-- Chỉ mở cổng 80/443 (và SSH bằng khóa); các cổng dịch vụ tiếp tục bind `127.0.0.1` như compose hiện tại.
-- Tài khoản thử cho giám khảo: tạo riêng, không dùng mật khẩu mẫu trong README.
-- Người thuê giữ hóa đơn.
+- W6-06 needs to: move `KEYCLOAK_PUBLIC_URL`, `WIKI_PUBLIC_URL` and the redirect URIs of `dxdesk-web`/`wikijs`
+  to HTTPS; drop Keycloak's `start-dev` mode; change all sample passwords in `.env`.
+  `setup-automation.mjs` currently only works with a local Keycloak (`localDemo`), so the roster/Mattermost
+  bootstrap on the server must be configured explicitly; `setup-wiki.mjs` works with any Keycloak given admin
+  credentials.
+- Metabase (W5-06) is currently only in the `full` profile, so `demo-light` on the VPS has no `/bao-cao`
+  dashboard. W6-06 picks one of two: add Metabase to the Internet profile (still without Ollama), or only
+  demonstrate the dashboard in the local version. RAM figures from 12/11 and 17/11 are in [tai-nguyen.md](../tai-nguyen.md).
+- Only ports 80/443 are open (plus SSH with keys); service ports stay bound to `127.0.0.1` as in the current compose.
+- Test accounts for the judges: created separately, never using the sample passwords from the README.
+- Whoever rents the server keeps the invoices.
 
-## Theo dõi
+## Tracking
 
-- [x] Đối chiếu giá trên trang chính thức của BizFly Cloud và Hetzner (04/11/2026).
-- [x] Phương án B: loại ngày 12/11/2026 do đổi phạm vi sang doanh nghiệp.
-- [x] Thầy đồng ý phương án A và chi phí (12/11/2026).
-- [x] Đổi trạng thái ADR sang **Đã chốt** và cập nhật bảng ADR.
-- [ ] Cập nhật issue #36 khi xác nhận các bước thuê VPS và chọn tên miền.
-- [ ] Thuê VPS (kiểm lại giá khi đặt hàng), SSH bằng khóa vào được — hạn 16/11 để W6-06 bắt đầu.
-- [ ] Chọn tên miền và cấp HTTPS (W6-06).
+- [x] Check prices on the official BizFly Cloud and Hetzner pages (04/11/2026).
+- [x] Option B: rejected on 12/11/2026 because the scope changed to enterprises.
+- [x] The supervisor approved option A and its cost (12/11/2026).
+- [x] Change the ADR status to **Decided** and update the ADR table.
+- [ ] Update issue #36 once the VPS rental and domain steps are confirmed.
+- [ ] Rent the VPS (recheck the price when ordering), with working SSH key access — deadline 16/11 so W6-06 can start.
+- [ ] Choose the domain and issue HTTPS (W6-06).
 
-## Nguồn
+## Sources
 
-- Cloudflare Quick Tunnels (không cần tài khoản, không bảo đảm uptime, chỉ cho thử nghiệm):
+- Cloudflare Quick Tunnels (no account needed, no uptime guarantee, for testing only):
   https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/
-- Bảng giá BizFly Cloud (chính thức, giá chưa VAT): https://bizflycloud.vn/cloud-server/bang-gia
-- Bảng giá Hetzner Cost-Optimized (chính thức, gồm IPv4): https://www.hetzner.com/cloud/cost-optimized/
+- BizFly Cloud price list (official, prices excl. VAT): https://bizflycloud.vn/cloud-server/bang-gia
+- Hetzner Cost-Optimized price list (official, incl. IPv4): https://www.hetzner.com/cloud/cost-optimized/

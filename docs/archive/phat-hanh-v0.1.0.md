@@ -2,7 +2,7 @@
 
 Tài liệu chuẩn bị. Nhánh chuẩn bị là `release-v0.1.0`. Chưa tạo tag, GitHub Release
 hoặc gửi báo cáo ra ngoài. Chỉ phát hành sau khi checklist nghiệm thu thực tế đạt.
-Danh sách thay đổi đầy đủ ở [CHANGELOG](../CHANGELOG.md#010---2026-11-02).
+Danh sách thay đổi đầy đủ ở [CHANGELOG](../../CHANGELOG.md#010---2026-11-02).
 
 ## Release notes
 

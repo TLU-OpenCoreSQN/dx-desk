@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 
 Tài liệu chuẩn bị cho #93. Người phụ trách: `Enrique-Nguyen`; người duyệt PR phát hành: `itsthquyen`.
 **Chưa phát hành, chưa nâng version, chưa gắn thẻ.** Chỉ gắn thẻ khi cả đội đồng ý. Quy trình gắn thẻ
-giống [v0.1.0](phat-hanh-v0.1.0.md); bài học của lần trước ở [v0.5.0](phat-hanh-v0.5.0.md).
+giống [v0.1.0](archive/phat-hanh-v0.1.0.md); bài học của lần trước ở [v0.5.0](archive/phat-hanh-v0.5.0.md).
 
 Cập nhật 29/11/2026. "Đạt local" nghĩa là test chạy trên máy phát triển, **chưa** phải CI hay stack thật.
 
@@ -18,7 +18,7 @@ Cập nhật 29/11/2026. "Đạt local" nghĩa là test chạy trên máy phát 
 | #78, #80, #81, #88, #91, #97–#100, #102 | Gộp ở PR #101 | Đã đóng; bổ sung test và sửa #81 ở local | Hậu kiểm trên stack; walkthrough #91 và thử giọng thật #97 |
 | #79, #82, #84, #85 | Sửa 4 lỗi | Đạt local | PR, review, CI, E2E trên stack |
 | #83 | Giao diện | Làm ở local theo [DESIGN.md](../DESIGN.md) | Duyệt thiết kế; kiểm bàn phím; chụp lại ảnh hướng dẫn; đối chiếu nhánh `feature/enterprise-ui-lockdown` |
-| #90 | Hardening | Một phần ở local | Xem bảng nghiệm thu trong [kế hoạch](ke-hoach-hoan-thien-18-issue.md#checklist-nghiệm-thu-90) |
+| #90 | Hardening | Một phần ở local | Xem bảng nghiệm thu trong [kế hoạch](archive/ke-hoach-hoan-thien-18-issue.md#checklist-nghiệm-thu-90) |
 | #92 | Hồi quy và máy sạch | **Chưa chạy** | Toàn bộ, trên đúng SHA gắn thẻ |
 
 ## Mục dời sang mốc sau
@@ -37,7 +37,7 @@ từ report-only sang chặn; API tìm kiếm và lọc phiếu phía máy chủ
 Ghi SHA, link CI hoặc tên người nghiệm thu cạnh mỗi mục khi tick.
 
 - [ ] Mọi PR thuộc phạm vi đã gộp `main`; bảng trên cập nhật; mục dời có lý do.
-- [ ] `CHANGELOG.md`: đổi "Chưa phát hành" thành `[1.0.0] - <ngày gắn thẻ>`.
+- [ ] `CHANGELOG.md`: đổi mục `[Unreleased]` thành `[1.0.0] - <ngày gắn thẻ>`.
 - [ ] Nâng `0.5.0 → 1.0.0`: `package.json` và lockfile của `api`, `web`, `device-request`; chuỗi version trong `/api/health` (`apps/api/src/controllers.ts`) và `docs/api/openapi.yaml`; fixture test dùng chuỗi này. Tìm toàn kho `0.5.0` để rà, giữ nguyên tài liệu lịch sử.
 - [ ] `THIRD-PARTY-NOTICES.md` rà dependency mới; `reuse lint` sạch tại SHA gắn thẻ.
 - [ ] `npm audit --omit=dev --audit-level=high` sạch trên SHA đó.

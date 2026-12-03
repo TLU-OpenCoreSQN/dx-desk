@@ -1,84 +1,146 @@
-# Thành phần bên thứ ba
+# Third-party components
 
-Các thành phần dưới đây được dùng dưới dạng image Docker chính thức, chạy như dịch vụ độc lập và giao tiếp qua mạng.
-Kho mã này không chứa, không sửa và không đóng gói lẫn mã nguồn của chúng. Phiên bản được ghim trong `.env.example`.
+The components below are used as official Docker images. They run as separate services and communicate over the
+network. This repository does not contain, modify or bundle their source code. Versions are pinned in `.env.example`.
 
-| Thành phần | Phiên bản | Giấy phép | Vai trò |
+The "OSI" column shows whether the license is on the [OSI list](https://opensource.org/licenses). The full review,
+including items that still need confirmation, is in [docs/ra-soat-giay-phep.md](docs/ra-soat-giay-phep.md).
+A summary of copyright and licensing for the whole project is in [COPYRIGHT.txt](COPYRIGHT.txt).
+
+| Component | Version | License | OSI | Role |
+|---|---|---|---|---|
+| Keycloak | 26.8.1 | Apache-2.0 | Yes | Identity, SSO, OTP |
+| Apache APISIX | 3.19.0 (`-debian`) | Apache-2.0 | Yes | API gateway |
+| PostgreSQL | 17.11 | PostgreSQL License | Yes | Structured data |
+| PostgREST | 16.4 | MIT | Yes | REST API generated from the database |
+| SeaweedFS | 3.99 | Apache-2.0 | Yes | File storage, S3 API |
+| ClamAV | 1.5.4 | GPL-2.0 (engine) | Yes | Malware scanning in a separate container; see the note on the signature database |
+| n8n | 2.44.4 | Sustainable Use License 1.0; `.ee` files under the n8n Enterprise License | **No** | Workflow automation; see the note on n8n |
+| Mattermost Team Edition | 12.0.1 | Compiled binary: MIT; server source: AGPL-3.0; webapp, templates, i18n: Apache-2.0 ([LICENSE.txt](https://github.com/mattermost/mattermost/blob/v12.0.1/LICENSE.txt)) | Yes | Support team notifications, `full`/`demo-light` profiles (W4-04); `mattermost-team-edition` image, not Enterprise |
+| Wiki.js | 2.5.315 | [AGPL-3.0](https://github.com/requarks/wiki/blob/v2.5.315/LICENSE) | Yes | Self-service knowledge base, `full`/`demo-light` profiles (W5-08); official image, unmodified, accessed through GraphQL |
+| Metabase OSS | v0.64.3 | AGPL-3.0 for code outside the `enterprise/` directory and for the `metabase/metabase` image ([LICENSE.txt](https://github.com/metabase/metabase/blob/v0.64.3/LICENSE.txt)) | Yes | Manager dashboards, `full` profile (W5-06); the `metabase-enterprise` image (commercial license) is not used |
+| Qdrant | v1.20.1 | [Apache-2.0](https://github.com/qdrant/qdrant/blob/v1.20.1/LICENSE) | Yes | Vector index for Wiki articles, `full` profile (W6-01) |
+
+The AGPL/GPL components (Wiki.js, Metabase, the Mattermost server, ClamAV) run in their own containers, are not
+modified and are not linked with the team's code, so they do not affect the Apache-2.0 license of DX-Desk. If their
+code is ever modified and offered to users over a network, the modified source must be published under AGPL-3.0.
+
+The name and logo "Mattermost" are trademarks of Mattermost, Inc.; this repository mentions the name only to
+describe the component it uses.
+
+## External service that is not open source
+
+| Service | Default configuration | Terms | Scope |
 |---|---|---|---|
-| Keycloak | 26.8.1 | Apache-2.0 | Định danh, SSO, OTP |
-| Apache APISIX | 3.19.0 | Apache-2.0 | Cổng API |
-| PostgreSQL | 17.11 | PostgreSQL License | Dữ liệu có cấu trúc |
-| PostgREST | 16.4 | MIT | REST API từ CSDL |
-| SeaweedFS | 3.99 | Apache-2.0 | Kho tệp, S3 API |
-| ClamAV | 1.5.4 | GPL-2.0 | Quét mã độc, chạy container riêng |
-| n8n | 2.44.4 | Sustainable Use License (fair-code, không thuộc danh sách OSI) | Tự động hóa quy trình |
-| Mattermost Team Edition | 12.0.1 | [Giấy phép binary do Mattermost phát hành và các điều khoản nguồn](https://github.com/mattermost/mattermost/blob/v12.0.1/LICENSE.txt) | Kênh thông báo nhóm hỗ trợ, hồ sơ `full`/`demo-light` (W4-04); Team Edition, không thay bằng Enterprise |
-| Wiki.js | 2.5.315 | [AGPL-3.0](https://github.com/requarks/wiki/blob/v2.5.315/LICENSE) | Tri thức tự phục vụ, hồ sơ `full`/`demo-light` (W5-08); chạy image chính thức không sửa, giao tiếp qua GraphQL |
-| Metabase OSS | v0.64.3 | [AGPL cho binary OSS; Enterprise có giấy phép khác](https://github.com/metabase/metabase/blob/v0.64.3/LICENSE.txt) | Dashboard Manager, hồ sơ `full` (W5-06); tài khoản nội bộ và static embedding |
-| Qdrant | v1.20.1 | [Apache-2.0](https://github.com/qdrant/qdrant/blob/v1.20.1/LICENSE) | Chỉ mục véc-tơ Wiki, hồ sơ `full` (W6-01) |
+| Google Gemini API (OpenAI-compatible endpoint) | `AI_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`, models `gemini-flash-latest` and `gemini-embedding-001` | Proprietary cloud service, under the terms of the team's API plan | AI assistant, ticket triage suggestions, Wiki embeddings (`full` profile, ADR 0011) |
 
-## Image PoC, benchmark và build/runtime ứng dụng
+The repository neither contains nor distributes the provider's models or SDK; the code calls a standard
+OpenAI-compatible API (`apps/assistant/llm.mjs`, `apps/api/src/ticket-ai-suggestion.ts`). When the assistant is
+enabled, questions, tickets and Wiki articles are sent to the provider. `AI_API_BASE_URL` can point to an open source
+OpenAI-compatible model server (for example vLLM or Ollama) without code changes; Compose does not ship such a
+service yet. The default and `demo-light` profiles never call this service.
 
-Các image sau cũng được ghim trong `infra/compose/tn04.yml`, `.env.example` hoặc
-Dockerfile. PoC TN-04 (`tn04.yml`) chạy tách biệt và dùng cùng phiên bản Wiki.js, Mattermost,
-Metabase như bảng trên. Mô hình AI dùng qua API của nhà cung cấp (ADR 0011), không phân phối
-kèm kho mã; điều khoản sử dụng theo gói API của nhóm.
+## Build/runtime images and proof-of-concept
 
-| Image / phiên bản | Metadata giấy phép upstream | Phạm vi |
+The images below are also pinned in `infra/compose/tn04.yml`, `.env.example` or a Dockerfile. The TN-04
+proof-of-concept (`tn04.yml`) runs separately with the same Wiki.js, Mattermost and Metabase versions as above.
+
+| Image / version | Upstream license metadata | Scope |
 |---|---|---|
-| `node:22.22.0-alpine` | Node.js MIT và notices thành phần đi kèm | Build web, runtime API và đồng bộ Wiki |
-| `nginx:1.28.0-alpine` | Nginx BSD-2-Clause và notices thành phần đi kèm | Phục vụ static web |
-| `postgres:17.11-alpine` | PostgreSQL License và notices thành phần đi kèm | DB PoC |
+| `node:22.22.0-alpine` | Node.js MIT and the notices of bundled components | Web build, API runtime, AI assistant and Wiki indexing |
+| `nginx:1.28.0-alpine` | nginx BSD-2-Clause and the notices of bundled components | Static web server |
+| `postgres:17.11-alpine` | PostgreSQL License and the notices of bundled components | Databases of DX-Desk, Mattermost, Wiki.js, Metabase and the PoC |
 
-Tag image không thay thế notices trong image và giấy phép từng gói Alpine/dependency.
-Khi phân phối hoặc sửa thành phần bên thứ ba, giữ hồ sơ nguồn/license theo đúng bản;
-không suy rằng chạy container riêng tự giải quyết mọi nghĩa vụ giấy phép.
+An image tag does not replace the notices inside the image or the license of each Alpine/Debian package and
+dependency. When distributing or modifying a third-party component, keep its source/license records for that exact
+version; do not assume that running it in a separate container settles every license obligation.
 
-## Ghi chú về n8n
+## Note on n8n
 
-n8n dùng giấy phép fair-code nên được để ngoài kho mã và chỉ nạp khi chạy: `docker-compose.yml` kéo image chính thức đã ghim phiên bản,
-còn các tệp workflow JSON do đội thiết kế được cấp phép Apache-2.0 và nạp tự động khi khởi chạy.
-Chưa có văn bản BTC được lưu trong kho xác nhận phạm vi sử dụng này.
-Không coi bảng notices hoặc CI là xác nhận của BTC.
-Dự phòng khi cần thay thế: Node-RED hoặc Kestra (Apache-2.0).
+n8n uses a fair-code license (Sustainable Use License) that is **not on the OSI list**: it may be used or modified
+only for internal business, non-commercial or personal purposes, and redistributed only free of charge for
+non-commercial purposes. n8n is therefore kept out of the repository and only pulled at run time:
+`docker-compose.yml` pulls the pinned official image, while the workflow JSON files designed by the team are
+Apache-2.0 and imported automatically at start-up. The workflows use only built-in nodes (`webhook`, `httpRequest`,
+`if`, `respondToWebhook`, `scheduleTrigger`), no community nodes and no Enterprise features.
+No written confirmation from the competition organisers about this use is stored in the repository yet.
+Neither this notices file nor CI counts as such a confirmation.
+Fallback if it must be replaced: Node-RED or Kestra (Apache-2.0).
 
-## Ghi chú về ClamAV
+## Note on ClamAV
 
-ClamAV (GPL-2.0) chạy trong container riêng và chỉ giao tiếp qua mạng nội bộ, không liên kết với mã của đội.
+ClamAV (GPL-2.0) runs in its own container and talks only over the internal network; it is not linked with the
+team's code. The virus signature database (CVD) is downloaded at run time by `freshclam` inside the image; neither
+the repository nor the release archives contain these files. The distribution terms of the CVD have not yet been
+verified by the team against a written ClamAV source.
 
-Giấy phép của phiên bản đã ghim cần được rà soát lại trước mỗi bản phát hành.
+## Note on installation tools
 
-## Thư viện ứng dụng tuần 2
+Building needs only open source tools: Docker Engine and Docker Compose v2 (Apache-2.0), Node.js (MIT), GNU Make
+(GPL-3.0, optional), Git (GPL-2.0). Docker Desktop is proprietary software; it is only one optional way to get
+Docker Engine on Windows/macOS and is not required.
 
-Web/API dùng thư viện npm, ngoài các dịch vụ Docker ở trên. Phiên bản chính xác,
-dependency bắc cầu và integrity được lưu trong `apps/*/package-lock.json`.
-Metadata kiểm tại dependency đã cài ngày 21/10/2026:
+The licenses of the pinned versions must be reviewed again before every release.
 
-- React/React DOM 18.3.1, React Router 7.18.4: MIT.
+## npm libraries
+
+The web app and the API use npm libraries in addition to the Docker services above. Exact versions, transitive
+dependencies and integrity hashes are recorded in `apps/*/package-lock.json` and `tools/testing/package-lock.json`.
+Metadata checked against the lockfiles on `main` on 2 December 2026.
+
+API runtime (`apps/api`):
+
+- NestJS 11.2.7 (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`, pulling in Express 5.2.1): MIT.
+- class-validator 0.14.2, class-transformer 0.5.1, pg 8.16.3, jose 6.1.0: MIT.
+- RxJS 7.8.2, reflect-metadata 0.2.2: Apache-2.0.
+- PDFKit 0.20.2 (W5-03, generates handover records): MIT. The package ships 14 Core14 font metric files
+  (`js/data/*.afm`) marked "Copyright Adobe Systems Incorporated. All Rights Reserved." without separate terms;
+  these files are commonly distributed freely with PDF libraries, but the terms are not on the OSI list and have
+  not been verified by the team. DX-Desk handover PDFs use Noto Sans, not these Core14 fonts.
+- Three transitive packages, `busboy` 1.6.0, `streamsearch` 1.1.0 (through `@nestjs/platform-express` → Multer)
+  and `png-js` 2.0.0 (through PDFKit), do not declare a `license` field in the lockfile; the LICENSE file in each
+  package says MIT.
+- Noto Sans Regular/Bold fonts (W5-03): SIL Open Font License 1.1, © 2022 The Noto Project Authors. The original
+  `.ttf` files come from the npm package `@expo-google-fonts/noto-sans` 0.4.2, unmodified, and are stored in
+  `apps/api/assets/fonts/` with `OFL.txt`; handover PDFs embed a subset of the font. License text:
+  `LICENSES/OFL-1.1.txt`.
+
+Web runtime (`apps/web`) and app 2 (`apps/device-request`):
+
+- React/React DOM 18.3.1, React Router (`react-router-dom`/`react-router`) 7.18.7: MIT.
 - keycloak-js 26.2.4: Apache-2.0.
 - lucide-react 0.453.0: ISC.
-- NestJS 11.2.7, pg 8.16.3, jose 6.1.0: MIT.
-- RxJS 7.8.2: Apache-2.0.
-- PDFKit 0.20.2 (W5-03, sinh biên bản bàn giao trong API): MIT; dependency bắc cầu trong `apps/api/package-lock.json`.
-- Phông Noto Sans Regular/Bold (W5-03): SIL Open Font License 1.1, © 2022 The Noto Project Authors. Tệp `.ttf` nguyên
-  bản lấy từ gói npm `@expo-google-fonts/noto-sans` 0.4.2, đặt ở `apps/api/assets/fonts/` kèm `OFL.txt`; biên bản PDF
-  nhúng tập con của phông. Văn bản giấy phép: `LICENSES/OFL-1.1.txt`.
-- Phông Be Vietnam Pro (giao diện web, 11/2026): SIL Open Font License 1.1, © 2021 The Be Vietnam Pro Project
-  Authors. Tự host qua gói npm `@fontsource/be-vietnam-pro` 5.3.0 trong `apps/web`, không tải từ CDN. Văn bản giấy
-  phép: `LICENSES/OFL-1.1.txt`; build web chép LICENSE của gói vào `dist/THIRD-PARTY-LICENSES.txt`.
-- Ứng dụng 2 (`apps/device-request`, W5-01) chỉ dùng React/React DOM 18.3.1 và keycloak-js 26.2.4 cùng phiên bản
-  với web; không thêm thư viện runtime mới. Build cũng tạo `dist/THIRD-PARTY-LICENSES.txt`.
-- jsonld 9.0.0 (Digital Bazaar): BSD-3-Clause; chỉ là devDependency của API để kiểm
-  thử JSON-LD W5-04, không nằm trong image runtime.
-- Playwright và @playwright/test 1.62.1 (Microsoft): Apache-2.0; devDependency kiểm thử trình duyệt
-  trong `tools/testing`, không đóng gói vào runtime. Phiên bản và dependency bắc cầu được ghim trong
-  `tools/testing/package-lock.json`; LICENSE/NOTICE được giữ trong các gói đã cài.
-- Ajv 8.20.0: MIT; công cụ kiểm JSON Schema cho cấu hình doanh nghiệp W6-12,
-  được ghim trong `tools/testing/package-lock.json`, không thêm vào runtime API/web.
-- react-markdown 10.1.0 và remark-gfm 4.0.1: MIT; hiển thị Markdown trong hội thoại AI.
-  License của toàn bộ dependency bắc cầu được giữ trong `dist/THIRD-PARTY-LICENSES.txt`.
+- react-markdown 10.1.0 and remark-gfm 4.0.1: MIT; render Markdown in AI conversations.
+- Be Vietnam Pro font (web interface, 11/2026): SIL Open Font License 1.1, © 2021 The Be Vietnam Pro Project
+  Authors. Self-hosted through the npm package `@fontsource/be-vietnam-pro` 5.3.0 in `apps/web`, not loaded from a
+  CDN. License text: `LICENSES/OFL-1.1.txt`; the web build copies the package LICENSE into
+  `dist/THIRD-PARTY-LICENSES.txt`.
+- App 2 (`apps/device-request`, W5-01) uses only React/React DOM 18.3.1 and keycloak-js 26.2.4, the same versions as
+  the web app, with no new runtime library. Its build also writes `dist/THIRD-PARTY-LICENSES.txt`.
 
-Build web tạo `dist/THIRD-PARTY-LICENSES.txt` từ LICENSE/NOTICE của toàn bộ cây
-runtime dependency đã cài và đóng gói cùng static assets. Docker API giữ LICENSE
-trong cây `node_modules` production. Giấy phép mã do đội viết không thay thế
-giấy phép các thư viện này. Công cụ phát triển/kiểm thử được ghi riêng trong lockfile.
+Build and test tools (not included in runtime images):
+
+- TypeScript (Apache-2.0); Vite 7.3.7, Vitest 4.1.12, Tailwind CSS 4.3.3, PostCSS, jsdom, Testing Library: MIT.
+- Lightning CSS 1.32.0 (transitive through Tailwind CSS and Vite): MPL-2.0. `caniuse-lite` (transitive through
+  browserslist): CC-BY-4.0 data.
+- jsonld 9.0.0 (Digital Bazaar): BSD-3-Clause; API devDependency for the W5-04 JSON-LD tests.
+- Playwright and @playwright/test 1.62.1 (Microsoft): Apache-2.0; browser tests in `tools/testing`.
+- embedded-postgres 17.10.0-beta.17: MIT; downloads PostgreSQL binaries (PostgreSQL License) for integration tests
+  without Docker in `tools/testing`.
+- Ajv 8.20.0: MIT; yaml 2.9.1: ISC; JSON Schema and enterprise configuration checks (W6-12) in `tools/testing`.
+
+Every npm license listed above is on the OSI list, except the CC-BY-4.0 data of `caniuse-lite` (a content license,
+used only at build time).
+
+The web build writes `dist/THIRD-PARTY-LICENSES.txt` from the LICENSE/NOTICE files of the whole installed runtime
+dependency tree and ships it with the static assets. The API Docker image keeps the LICENSE files in its production
+`node_modules` tree. The license of the team's code does not replace the licenses of these libraries. Development
+and test tools are recorded separately in the lockfiles.
+
+## Content that is not source code
+
+- Wiki knowledge articles in `docs/wiki/`: CC-BY-4.0.
+- Synthetic data (`apps/web/public/data/synthetic/`) and sample employee CSV files (`config/doanh-nghiep/*.csv`):
+  CC0-1.0.
+
+These are content licenses and are not used for code files. The per-file assignment is recorded in `REUSE.toml`.

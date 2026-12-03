@@ -1,60 +1,59 @@
-# 0004. TN-01 / QĐ-1 — Ứng dụng xin cấp thiết bị dùng React
+# 0004. TN-01 / QĐ-1 — The device request app uses React
 
-- Trạng thái: Đã chấp nhận qua review W5-01. React đã hiện thực thành ứng dụng 2 riêng.
-- Ngày: 21/10/2026.
-- Người phụ trách theo kế hoạch: Séc (TV3), Quyền hỗ trợ.
-- Mã: W2-09, TN-01, QĐ-1.
+- Status: Accepted through the W5-01 review. React has been implemented as a separate app 2.
+- Date: 21/10/2026.
+- Owner per the plan: Séc (TV3), with support from Quyền.
+- Code: W2-09, TN-01, QĐ-1.
 
-## Tiêu chí
+## Criteria
 
-Appsmith Community phải đăng nhập Keycloak, gọi APISIX/PostgREST bằng token của
-chính người dùng, RLS chặn dữ liệu của người khác và cấu hình xuất JSON được.
-Không sử dụng tài khoản chung để thay thế danh tính của người dùng.
+Appsmith Community must sign in with Keycloak, call APISIX/PostgREST with the user's own token, have RLS block
+other people's data, and export its configuration as JSON.
+A shared account must never stand in for the user's identity.
 
-## Bằng chứng tài liệu
+## Documentary evidence
 
-Ngày 21/10/2026, [tài liệu OIDC chính thức](https://docs.appsmith.com/getting-started/setup/instance-configuration/authentication/openid-connect-oidc)
-gắn nhãn Enterprise. [Trang tính năng các gói](https://www.appsmith.com/pricing)
-đặt SAML/OIDC SSO trong Enterprise. Điều này không đáp ứng cách tích hợp native OIDC
-trên Community mà kế hoạch yêu cầu.
+On 21/10/2026 the [official OIDC documentation](https://docs.appsmith.com/getting-started/setup/instance-configuration/authentication/openid-connect-oidc)
+was labelled Enterprise. The [plan features page](https://www.appsmith.com/pricing)
+places SAML/OIDC SSO in Enterprise. This does not meet the plan's requirement of native OIDC integration on
+Community.
 
-Đây là đánh giá tài liệu, **chưa phải kết quả đăng nhập thử Appsmith runtime**.
-Máy không có Docker; không có bản export Appsmith giả hay tuyên bố RLS Appsmith đã đạt.
-Không suy rộng thành mọi hình thức custom auth của Appsmith đều bất khả thi.
+This is a documentation assessment, **not the result of a runtime Appsmith sign-in trial**.
+The machine has no Docker; there is no fake Appsmith export and no claim that Appsmith RLS passed.
+It must not be generalised to say that every form of Appsmith custom auth is impossible.
 
-## Quyết định triển khai
+## Implementation decision
 
-Áp dụng phương án dự phòng đã nêu ở slide 16: trang “Xin cấp thiết bị” trong cùng
-ứng dụng React và phiên Keycloak với DX-Desk. Dùng API `/api/device-requests`,
-RLS giống PostgREST. Khung tối thiểu cho phép tạo và xem yêu cầu của mình.
-Quy trình duyệt/fulfillment thuộc tuần 5, chưa triển khai trong tuần 2.
+Apply the fallback stated on slide 16: a "Xin cấp thiết bị" (device request) page in the same React application
+and Keycloak session as DX-Desk. It uses the `/api/device-requests` API with the same RLS as PostgREST. The
+minimal skeleton lets users create and view their own requests. The approval/fulfilment workflow belongs to
+week 5 and is not implemented in week 2.
 
-Phần này dùng lại Keycloak, APISIX và PostgreSQL của Tầng 1, không dựng hệ thống
-đăng nhập hoặc dữ liệu riêng. Test backend kiểm chứng Employee B không đọc được
-yêu cầu của A. Harness SSO native ngày 21/10/2026 đã tạo thiết bị `pending` qua
-trình duyệt với Keycloak thật, kiểm quyền API/PostgREST của hai Employee và staff.
-Nghiệm thu qua APISIX/container và thử Appsmith runtime vẫn chưa thực hiện.
+This part reuses Tier 1's Keycloak, APISIX and PostgreSQL and builds no separate sign-in system or data store.
+Backend tests verify that Employee B cannot read A's requests. The native SSO harness on 21/10/2026 created a
+`pending` device request through the browser with a real Keycloak and checked API/PostgREST permissions of two
+Employees and staff. Acceptance through APISIX/containers and a runtime Appsmith trial have not been done.
 
-## Hệ quả
+## Consequences
 
-Không cần gói Enterprise hoặc thêm login dùng chung. Đội mất phần minh chứng
-low-code Appsmith, cần trình bày trung thực phương án dự phòng đã chọn.
-Giữ client Appsmith mẫu trong realm để có thể khảo sát lại, không đưa client secret
-đó vào frontend.
+No Enterprise plan or shared login is needed. The team loses the Appsmith low-code evidence and must present the
+chosen fallback honestly.
+The sample Appsmith client is kept in the realm so it can be re-evaluated; its client secret is never put in the
+frontend.
 
-## Cập nhật W5-01 (13/11/2026): ứng dụng 2 tách riêng
+## W5-01 update (13/11/2026): separate app 2
 
-Tuần 5 tách trang thiết bị thành ứng dụng React riêng `apps/device-request` để chứng minh Tầng 1 là nền
-tảng dùng chung, đúng tiêu chí ban đầu của TN-01:
+Week 5 split the device page into a separate React application `apps/device-request` to show that Tier 1 is a
+shared platform, in line with the original TN-01 criteria:
 
-- **Không có backend riêng.** Trình duyệt gọi PostgREST qua APISIX (`/rest/device_requests`,
-  `/rest/rpc/transition_device_request`) bằng token của chính người dùng; không tài khoản dịch vụ.
-  Quy tắc duyệt và quyền đọc nằm ở PostgreSQL (migration 018, policy 003).
-- **Client OIDC riêng** `dxdesk-device` (công khai, PKCE S256, redirect chỉ dưới `/thiet-bi/`), cùng realm.
-  Vì dùng chung phiên Keycloak, người đã đăng nhập DX-Desk mở ứng dụng 2 không phải đăng nhập lại.
-- **Cùng origin** `http://localhost:9080/thiet-bi/` sau APISIX: không mở cổng mới, không cần CORS.
-- Realm cài mới bỏ client thử nghiệm `appsmith`. Với realm đã chạy, quản trị viên xác nhận client không còn được dùng trước khi gỡ.
-- Trang `/device-requests` trong `apps/web` và `/api/device-requests` giữ lại để tương thích; thanh bên
-  DX-Desk có thêm liên kết sang ứng dụng 2.
+- **No backend of its own.** The browser calls PostgREST through APISIX (`/rest/device_requests`,
+  `/rest/rpc/transition_device_request`) with the user's own token; no service account.
+  Approval rules and read permissions live in PostgreSQL (migration 018, policy 003).
+- **Its own OIDC client** `dxdesk-device` (public, PKCE S256, redirects only under `/thiet-bi/`), in the same realm.
+  Because the Keycloak session is shared, someone already signed in to DX-Desk does not sign in again for app 2.
+- **Same origin** `http://localhost:9080/thiet-bi/` behind APISIX: no new port, no CORS needed.
+- A fresh realm no longer includes the trial `appsmith` client. On a running realm, an administrator confirms the client is no longer used before removing it.
+- The `/device-requests` page in `apps/web` and `/api/device-requests` are kept for compatibility; the DX-Desk
+  sidebar adds a link to app 2.
 
-Thử Appsmith runtime vẫn chưa thực hiện và không còn nằm trong kế hoạch.
+A runtime Appsmith trial has still not been done and is no longer planned.
