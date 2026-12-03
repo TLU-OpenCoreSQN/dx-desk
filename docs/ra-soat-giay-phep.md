@@ -9,7 +9,7 @@ Review date: 02/12/2026. Subject: branch `main` at commit `98d590f`.
 Purpose: check whether every component DX-Desk uses meets the mandatory requirement of the OLP PMNM 2026 rules
 ("open source software released under an OSI-approved license") and PoF criteria 2, 4 and 5.
 The recorded licenses are listed in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md); the project's own
-copyright statement is in [NOTICE](../NOTICE).
+copyright statement is in [COPYRIGHT.txt](../COPYRIGHT.txt).
 
 ## Table of contents
 
@@ -157,10 +157,8 @@ Licensing and documentation changes made afterwards (branch `docs/license-header
 - Every source file that can carry comments now has the full Apache-2.0 notice under its SPDX lines, with
   `Copyright 2026 TLU-OpenCoreSQN`. Applied migrations and policies under `db/migrations/` and `db/policies/` keep
   only the SPDX lines, because the migration runner checksums each file.
-- Added `NOTICE` (covered by `REUSE.toml`) summarising the project license, files under other licenses,
-  trademarks and third-party components. It is named `NOTICE`, the Apache-2.0 convention, rather than
-  `COPYRIGHT.txt`: GitHub treats a `COPYRIGHT*` file with more than bare copyright lines as a second license
-  file and then reports the repository license as NOASSERTION instead of Apache-2.0.
+- Added `COPYRIGHT.txt` (covered by `REUSE.toml`) with the project copyright and license, third-party components
+  classified as source or binary, files under other licenses and trademark notes.
 - The README is now in English by default, with a Vietnamese copy in `README.vi.md`; the other main Markdown files
   were translated to English.
 - Docker Engine (Linux or WSL2) is the main installation path; Docker Desktop is optional (item 4.1).
