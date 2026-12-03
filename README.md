@@ -8,8 +8,6 @@
 
 DX-Desk is an internal IT service desk that receives, routes and automates IT requests. It is built on a
 DX-OS Open-Core platform and follows the H-P-D-I model (Human, Process, Data, Intelligence).
-It is the entry of team TLU-OpenCoreSQN (Thuyloi University) in the Open Source Software track of the
-Vietnam Student Olympiad in Informatics (OLP) 2026.
 
 > **Status:** the latest release is **v0.5.0** (milestone M4). The `main` branch contains further unreleased
 > work toward v1.0.0 (AI assistant, server-side ticket filtering, backup/restore, CSV employee import and more).

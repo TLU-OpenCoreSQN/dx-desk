@@ -8,8 +8,6 @@
 
 DX-Desk là hệ thống tiếp nhận, điều phối và tự động xử lý yêu cầu IT nội bộ, xây dựng trên nền tảng
 DX-OS Open-Core theo mô hình H-P-D-I (Con người, Quy trình, Dữ liệu, Trí tuệ).
-Đây là sản phẩm dự thi Olympic Tin học Sinh viên Việt Nam 2026, nội dung Phần mềm nguồn mở,
-của đội TLU-OpenCoreSQN (Trường Đại học Thủy lợi).
 
 > **Trạng thái:** bản phát hành mới nhất là **v0.5.0** (mốc M4). Nhánh `main` đã có thêm nhiều thay đổi chưa
 > phát hành hướng tới v1.0.0 (trợ lý AI, lọc phiếu phía máy chủ, sao lưu/khôi phục, nhập nhân viên từ CSV...).
