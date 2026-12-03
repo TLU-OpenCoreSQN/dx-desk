@@ -92,6 +92,16 @@ export async function classifySupportTopic(question, history, complete, signal, 
   if (/^(?:ban la ai|ban la tro ly (?:gi|nao)|ban la ai cua dx desk|ban la ai cua dxdesk|(?:hay )?(?:tu )?gioi thieu (?:ve )?(?:ban|ban than))$/.test(normalized)) {
     return { topic: 'greeting', reply: policy.greeting_reply };
   }
+  // A narrow recall request must reach the saved context rather than a variable greeting classifier.
+  const recalledField = '(?:ma nhan dien|he dieu hanh|ma loi|ma phieu|ten phan mem|thiet bi)';
+  const recall = new RegExp('^(?:(?:hay )?nhac lai )?' + recalledField + '(?: va ' + recalledField + ')? ' +
+    '(?:ma )?(?:toi|minh) (?:vua|da) (?:noi|chon|cung cap)(?: la gi)?$');
+  if (history.some(message => message.role === 'user') && recall.test(normalized)) {
+    return { topic: 'service_desk', recallOnly: true, system: policy.scope +
+      '\nNgười dùng muốn nhắc lại thông tin IT đã cung cấp trong cuộc trò chuyện hiện tại. ' +
+      'Chỉ trả lời thông tin có trong lịch sử/bộ nhớ; nếu chưa có thì nói chưa được cung cấp. ' +
+      'Không tự giới thiệu, hỏi lại thông tin đã có, tra Wiki hoặc đề xuất thao tác mới. Không nhắc lại mật khẩu, OTP hoặc khóa API.' };
+  }
   const replies = { greeting: policy.greeting_reply, clarify: policy.clarify_reply, out_of_scope: policy.outside_reply };
   const topics = policy.topics.map(({ id, name, instruction }) => ({ id, name, instruction }));
   const messages = [

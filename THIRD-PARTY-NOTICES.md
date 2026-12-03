@@ -139,6 +139,11 @@ and test tools are recorded separately in the lockfiles.
 
 ## Content that is not source code
 
+- The technology logos in `docs/images/architecture.svg` and its PNG export come from Simple Icons 16.39.0
+  ([source package](https://www.npmjs.com/package/simple-icons/v/16.39.0)); the Docker and Vite marks use
+  [13.21.0](https://www.npmjs.com/package/simple-icons/v/13.21.0). Both versions are released under CC0-1.0.
+  Only the selected SVG paths are embedded; the npm package is not an application dependency. The diagram's
+  layout is Apache-2.0. Product names and logos identify integrations and remain their owners' trademarks.
 - Wiki knowledge articles in `docs/wiki/`: CC-BY-4.0.
 - Synthetic data (`apps/web/public/data/synthetic/`) and sample employee CSV files (`config/doanh-nghiep/*.csv`):
   CC0-1.0.

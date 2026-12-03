@@ -67,6 +67,8 @@ try {
   const prompt = 'Tôi không kết nối được VPN khi làm từ xa, phải làm gì?';
   const stream = employee.waitForResponse(response => response.url().endsWith('/api/assistant/chat') && response.status() === 200);
   await question(employee, prompt);
+  await employee.getByRole('status', { name: 'Thinking', exact: true }).waitFor();
+  assert.equal(await employee.getByRole('button', { name: 'Dừng trả lời', exact: true }).isVisible(), true);
   const source = employee.getByRole('list', { name: 'Bài Wiki tham chiếu' }).first().getByRole('link').first();
   await source.waitFor();
   assert.match(await source.getAttribute('href'), /\/en\/ho-tro\/vpn$/);
@@ -76,8 +78,9 @@ try {
   assert.match((await stream).headers()['content-type'], /^application\/x-ndjson/);
   assert.ok((await answer.textContent())?.trim().length > 20);
   assert.equal(await employee.getByRole('alert').count(), 0);
-  await employee.getByText('Các bước xử lý', { exact: true }).first().click();
-  await employee.getByRole('list', { name: 'Các bước gọi công cụ' }).getByText('Đang tìm bài Wiki liên quan').waitFor();
+  assert.equal(await employee.getByText('Các bước xử lý', { exact: true }).count(), 0);
+  assert.equal(await employee.getByRole('list', { name: 'Các bước gọi công cụ' }).count(), 0);
+  assert.equal(await employee.getByText('Enter để gửi · Shift + Enter để xuống dòng', { exact: true }).count(), 0);
   pass('Employee obtains a streamed answer and a link to the Wiki VPN article');
 
   await question(employee, `Tôi đã thử hướng dẫn nhưng vẫn không kết nối được VPN. ${unique}`);
@@ -96,8 +99,8 @@ try {
   await manager.getByRole('link', { name: 'Trợ lý AI' }).click();
   await question(manager, 'Tại sao ticket VPN tăng mạnh tuần này?');
   await manager.getByText(/tuần này \d+, tuần trước \d+/).first().waitFor();
-  await manager.getByText('Các bước xử lý', { exact: true }).first().click();
-  await manager.getByRole('list', { name: 'Các bước gọi công cụ' }).getByText('Thống kê phiếu').waitFor();
+  assert.equal(await manager.getByText('Các bước xử lý', { exact: true }).count(), 0);
+  assert.equal(await manager.getByRole('list', { name: 'Các bước gọi công cụ' }).count(), 0);
   await manager.getByRole('heading', { name: 'Tạo công việc', exact: true }).waitFor();
   const task = (await confirm(manager)).result;
   assert.equal(task.ticket_id, null);

@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Changed
+- #115: both READMEs include a commented project tree and the reviewed component architecture PNG, with
+  the SVG source retained. The diagram follows the reference layout; embedded technology logos have license
+  and copyright notices. No UI screenshot gallery or additional product features were added.
 - AI assistant supports a separate embeddings endpoint/key from chat, so a gateway that offers only chat can still be
   used while Wiki retrieval (RAG) keeps working; keys are never forwarded between the two endpoints. Qdrant separates
   indexes by endpoint and embedding model and keeps the old collection on upgrade; added key-isolation tests and a
@@ -58,6 +61,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   and `scripts/benchmark.mjs` (it only measured Ollama).
 
 ### Fixed
+- #114: narrow requests to recall saved IT details use the current conversation without loading Wiki/tools.
+  Stopping generation preserves the interrupted answer without a false provider error; the input waits until
+  conversation creation/history loading finishes so a draft cannot be lost. Removed the idle Enter hint and
+  updated regression tests and browser runners for Thinking and hidden internal processing steps.
 - #83 after merging the enterprise UI: queue tabs widened the page on phones again (the #99 fix was lost) and the last
   step of a device request overflowed when a phone was turned sideways; `ui-audit` is back to 0 overflowing pages.
   Components use theme classes again instead of `[var(--color-…)]`; shadows only come from `shadow-raised`/

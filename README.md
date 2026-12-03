@@ -34,10 +34,12 @@ DX-OS Open-Core platform and follows the H-P-D-I model (Human, Process, Data, In
 7. [Testing](#7-testing)
    1. [Unit and integration tests](#71-unit-and-integration-tests)
    2. [Automation and queues](#72-automation-and-queues)
-8. [Repository layout](#8-repository-layout)
+8. [Project Structure](#8-project-structure)
 9. [Documentation](#9-documentation)
 10. [License and copyright](#10-license-and-copyright)
 11. [Contributing](#11-contributing)
+12. [Authors](#12-authors)
+13. [Contact](#13-contact)
 
 ## 1. Overview
 
@@ -64,6 +66,8 @@ configuration under `config/doanh-nghiep`, so a new organisation changes reviewe
 source code.
 
 ## 3. Architecture
+
+![DX-Desk Architecture](./docs/images/architecture.png)
 
 ### 3.1 The three DX-OS layers
 
@@ -247,20 +251,51 @@ The stack acceptance tests stop and restart n8n and temporarily change the SLA p
 SLA ticket, then restore the policy. Never run two of them against the same stack at once. The seed script
 defaults to a dry run; applying it needs a demo or test database and a real identity map.
 
-## 8. Repository layout
+<a id="8-repository-layout"></a>
 
-| Directory | Contents |
-|---|---|
-| `infra/compose` | `docker-compose.yml` for the whole stack |
-| `infra/keycloak`, `infra/apisix`, `infra/n8n`, `infra/postgres` | Realm, routes, workflow importer and database initialisation |
-| `config/doanh-nghiep` | Enterprise configuration, module projection and n8n workflows |
-| `db/migrations`, `db/policies` | Database schema and row-level security policies (applied in order, checksummed) |
-| `apps/web`, `apps/api` | App 1, DX-Desk: React web and NestJS API |
-| `apps/device-request` | App 2, "Device request" (React, no separate back end) at `/thiet-bi/` |
-| `apps/assistant` | AI assistant with Wiki/Qdrant retrieval, in the `full` profile |
-| `tools/testing` | Portable PostgreSQL + PostgREST harness, browser and configuration checks |
-| `scripts/` | Runner (`dxdesk.mjs`), bootstrap, backup, seed and import scripts |
-| `docs/` | Documentation and architecture decision records (`docs/adr/`) |
+## 8. Project Structure
+
+```text
+dx-desk/
+├── apps/
+│   ├── web/
+│   │   └── src/
+│   │       ├── modules/          # core, desk, devices, data; routes and page manifests
+│   │       ├── components/       # shared UI, ticket forms and workflow controls
+│   │       └── test/             # frontend tests
+│   ├── api/
+│   │   ├── src/                  # NestJS, auth, DB access, outbox, files and AI tools
+│   │   └── test/                 # API and business-rule tests
+│   ├── assistant/                # chat, session context, policy, model client, Wiki index
+│   └── device-request/           # second React application at /thiet-bi/
+├── config/
+│   ├── schema.json               # enterprise configuration schema
+│   ├── doanh-nghiep/             # categories, teams, SLA, modules and assistant topics
+│   │   └── workflows/            # reviewed n8n workflow JSON
+│   └── evaluation/               # independent AI evaluation cases
+├── db/
+│   ├── migrations/               # ordered, checksummed schema changes
+│   └── policies/                 # PostgreSQL row-level security policies
+├── infra/
+│   ├── compose/                  # full stack and separate proof-of-concept stack
+│   ├── apisix/                   # gateway routes and templates
+│   ├── keycloak/                 # realm template and OTP overlay
+│   ├── n8n/                      # workflow validation and publishing
+│   └── postgres/                 # database and migration bootstrap
+├── scripts/                      # runner, configuration, backup, seed and import tools
+├── tests/                        # runner and infrastructure unit tests
+├── tools/testing/                # integration, browser, UI audit and acceptance harnesses
+├── docs/
+│   ├── adr/                      # architecture decisions
+│   ├── api/                      # API contract and OpenAPI
+│   ├── images/                   # screenshots with declared licenses
+│   ├── wiki/                     # source knowledge articles
+│   └── archive/                  # historical plans, demos and reports
+├── .github/workflows/            # GitHub Actions CI
+├── .env.example                  # public configuration template; no real API keys
+├── REUSE.toml                    # license declarations for non-commentable files
+└── LICENSE                       # Apache License 2.0
+```
 
 ## 9. Documentation
 
@@ -290,3 +325,19 @@ Third-party components keep their own licenses: see [THIRD-PARTY-NOTICES.md](THI
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report bugs and suggest features through
 [GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).
+
+## 12. Authors
+
+DX-Desk is developed by **[TLU-OpenCoreSQN](https://github.com/TLU-OpenCoreSQN)**.
+
+| Author | GitHub | Email |
+|---|---|---|
+| Nguyen Phu Nguyen | [@Enrique-Nguyen](https://github.com/Enrique-Nguyen) | [nguyenphunguyen2005@gmail.com](mailto:nguyenphunguyen2005@gmail.com) |
+| Nguyen Van Quyen | [@itsthquyen](https://github.com/itsthquyen) | [quyen5848@gmail.com](mailto:quyen5848@gmail.com) |
+| Nguyen Van Sec | [@vansec0812](https://github.com/vansec0812) | [vanlibglibg@gmail.com](mailto:vanlibglibg@gmail.com) |
+
+## 13. Contact
+
+- Project questions, bug reports and feature requests: [GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).
+- Direct contact: use the team members' email addresses in the Authors table above.
+- Development and pull requests: see [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -150,7 +150,9 @@ export function assistantServer(dependencies, proposals = proposalStore()) {
         } catch (error) {
           generationError = error;
           saved.status = controller.signal.aborted ? 'interrupted' : 'error';
-          saved.metadata.error = error.status ? error.message : 'Trợ lý chưa xử lý được yêu cầu. Bạn có thể gửi tiếp tin nhắn.';
+          if (!controller.signal.aborted) {
+            saved.metadata.error = error.status ? error.message : 'Trợ lý chưa xử lý được yêu cầu. Bạn có thể gửi tiếp tin nhắn.';
+          }
         }
         if (saved.status !== 'complete') delete saved.metadata.proposal;
         if (started) await dependencies.finishTurn(sessionId, requestId, {

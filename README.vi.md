@@ -34,10 +34,12 @@ DX-OS Open-Core theo mô hình H-P-D-I (Con người, Quy trình, Dữ liệu, T
 7. [Kiểm thử](#7-kiểm-thử)
    1. [Kiểm thử đơn vị và tích hợp](#71-kiểm-thử-đơn-vị-và-tích-hợp)
    2. [Tự động hóa và hàng đợi](#72-tự-động-hóa-và-hàng-đợi)
-8. [Cấu trúc kho mã](#8-cấu-trúc-kho-mã)
+8. [Cấu trúc kho mã (Project Structure)](#8-cấu-trúc-kho-mã)
 9. [Tài liệu](#9-tài-liệu)
 10. [Giấy phép và bản quyền](#10-giấy-phép-và-bản-quyền)
 11. [Đóng góp](#11-đóng-góp)
+12. [Tác giả](#12-tác-giả)
+13. [Liên hệ](#13-liên-hệ)
 
 ## 1. Giới thiệu
 
@@ -62,6 +64,8 @@ Cấu hình riêng của doanh nghiệp (module, danh mục, workflow, chủ đ�
 `config/doanh-nghiep`, nên doanh nghiệp mới chỉ cần sửa cấu hình đã review thay vì sửa mã nguồn.
 
 ## 3. Kiến trúc
+
+![Kiến trúc DX-Desk](./docs/images/architecture.png)
 
 ### 3.1 Ba tầng DX-OS
 
@@ -245,18 +249,47 @@ và identity map thật.
 
 ## 8. Cấu trúc kho mã
 
-| Thư mục | Nội dung |
-|---|---|
-| `infra/compose` | `docker-compose.yml` của toàn bộ stack |
-| `infra/keycloak`, `infra/apisix`, `infra/n8n`, `infra/postgres` | Realm, route, bộ nạp workflow và khởi tạo CSDL |
-| `config/doanh-nghiep` | Cấu hình doanh nghiệp, projection module và workflow n8n |
-| `db/migrations`, `db/policies` | Lược đồ CSDL và chính sách RLS (chạy theo thứ tự, có checksum) |
-| `apps/web`, `apps/api` | Ứng dụng 1 DX-Desk: web React và API NestJS |
-| `apps/device-request` | Ứng dụng 2 "Xin cấp thiết bị" (React, không có backend riêng) tại `/thiet-bi/` |
-| `apps/assistant` | Trợ lý AI tìm kiếm Wiki/Qdrant, trong hồ sơ `full` |
-| `tools/testing` | Harness PostgreSQL portable + PostgREST, kiểm tra trình duyệt và cấu hình |
-| `scripts/` | Runner (`dxdesk.mjs`), bootstrap, sao lưu, seed và nhập dữ liệu |
-| `docs/` | Tài liệu và các quyết định kiến trúc (`docs/adr/`) |
+```text
+dx-desk/
+├── apps/
+│   ├── web/
+│   │   └── src/
+│   │       ├── modules/          # core, desk, devices, data; route và manifest trang
+│   │       ├── components/       # UI dùng chung, biểu mẫu phiếu và điều khiển workflow
+│   │       └── test/             # kiểm thử frontend
+│   ├── api/
+│   │   ├── src/                  # NestJS, auth, CSDL, outbox, tệp và công cụ AI
+│   │   └── test/                 # kiểm thử API và quy tắc nghiệp vụ
+│   ├── assistant/                # chat, ngữ cảnh, policy, model client và chỉ mục Wiki
+│   └── device-request/           # ứng dụng React thứ hai tại /thiet-bi/
+├── config/
+│   ├── schema.json               # schema cấu hình doanh nghiệp
+│   ├── doanh-nghiep/             # danh mục, nhóm, SLA, module và chủ đề trợ lý
+│   │   └── workflows/            # workflow n8n dạng JSON đã review
+│   └── evaluation/               # bộ câu hỏi đánh giá AI độc lập
+├── db/
+│   ├── migrations/               # thay đổi lược đồ theo thứ tự, có checksum
+│   └── policies/                 # chính sách phân quyền theo dòng PostgreSQL
+├── infra/
+│   ├── compose/                  # stack đầy đủ và stack thử nghiệm riêng
+│   ├── apisix/                   # route và template gateway
+│   ├── keycloak/                 # template realm và cấu hình OTP bổ sung
+│   ├── n8n/                      # kiểm tra và nạp workflow
+│   └── postgres/                 # khởi tạo CSDL và migration
+├── scripts/                      # runner, cấu hình, sao lưu, seed và nhập dữ liệu
+├── tests/                        # kiểm thử đơn vị cho runner và hạ tầng
+├── tools/testing/                # kiểm thử tích hợp, trình duyệt, UI và nghiệm thu
+├── docs/
+│   ├── adr/                      # quyết định kiến trúc
+│   ├── api/                      # hợp đồng API và OpenAPI
+│   ├── images/                   # ảnh giao diện có khai báo giấy phép
+│   ├── wiki/                     # bài tri thức nguồn
+│   └── archive/                  # kế hoạch, demo và báo cáo lịch sử
+├── .github/workflows/            # CI GitHub Actions
+├── .env.example                  # mẫu cấu hình công khai, không có API key thật
+├── REUSE.toml                    # giấy phép cho file không ghi được chú thích
+└── LICENSE                       # Apache License 2.0
+```
 
 ## 9. Tài liệu
 
@@ -286,3 +319,19 @@ chữ, bài tri thức và dữ liệu giả lập dùng OFL-1.1, CC-BY-4.0 ho�
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md). Báo lỗi hoặc đề xuất qua
 [GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).
+
+## 12. Tác giả
+
+DX-Desk do đội **[TLU-OpenCoreSQN](https://github.com/TLU-OpenCoreSQN)** phát triển.
+
+| Tác giả | GitHub | Email |
+|---|---|---|
+| Nguyen Phu Nguyen | [@Enrique-Nguyen](https://github.com/Enrique-Nguyen) | [nguyenphunguyen2005@gmail.com](mailto:nguyenphunguyen2005@gmail.com) |
+| Nguyen Van Quyen | [@itsthquyen](https://github.com/itsthquyen) | [quyen5848@gmail.com](mailto:quyen5848@gmail.com) |
+| Nguyen Van Sec | [@vansec0812](https://github.com/vansec0812) | [vanlibglibg@gmail.com](mailto:vanlibglibg@gmail.com) |
+
+## 13. Liên hệ
+
+- Hỏi đáp về dự án, báo lỗi và đề xuất tính năng: [GitHub Issues](https://github.com/TLU-OpenCoreSQN/dx-desk/issues).
+- Liên hệ trực tiếp: dùng email của các thành viên trong bảng Tác giả phía trên.
+- Trao đổi về phát triển và pull request: xem [CONTRIBUTING.md](CONTRIBUTING.md).
