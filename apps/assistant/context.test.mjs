@@ -191,6 +191,7 @@ test('disconnect saves the partial answer as interrupted so it can be resumed', 
     async *complete(_messages, _tools, signal) {
       yield { content: 'Phần đã trả lời.' };
       await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+      throw signal.reason;
     },
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -218,6 +219,7 @@ test('disconnect saves the partial answer as interrupted so it can be resumed', 
   const result = await finished;
   assert.equal(result.status, 'interrupted');
   assert.equal(result.answer, 'Phần đã trả lời.');
+  assert.equal(result.metadata.error, undefined, 'a cancelled provider request is not a generation failure');
 });
 
 test('stopping before the first stream event releases the newly started turn', async (t) => {

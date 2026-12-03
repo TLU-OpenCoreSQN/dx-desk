@@ -85,7 +85,8 @@ try {
   await page.getByRole('button', { name: conversationTitle, exact: true }).waitFor();
   pass('Rename is persisted across reload');
 
-  await page.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).click();
+  // The action precedes the history list, which may also contain an untitled conversation.
+  await page.getByRole('button', { name: 'Cuộc trò chuyện mới', exact: true }).first().click();
   await page.getByRole('heading', { name: 'Bạn cần hỗ trợ việc gì?', exact: true }).waitFor();
   const isolation = 'Tôi cần hỗ trợ VPN. Nếu tôi chưa cung cấp mã nhận diện ở cuộc trò chuyện này, hãy trả lời CHƯA CÓ.';
   const fresh = await send(isolation);

@@ -697,6 +697,7 @@ export function AssistantPage() {
               rows={2}
               maxLength={8000}
               value={question}
+              disabled={mutating || loadingTurns}
               readOnly={listening}
               onChange={(event) => updateDraft(event.target.value)}
               onKeyDown={(event) => {
@@ -733,7 +734,7 @@ export function AssistantPage() {
                     ? turns.at(-1)?.answer ? 'Đang trả lời…' : 'Thinking…'
                     : remotePending
                       ? 'Thinking…'
-                      : 'Enter để gửi · Shift + Enter để xuống dòng'}
+                      : ''}
               </p>
               {confirming ? (
                 <button

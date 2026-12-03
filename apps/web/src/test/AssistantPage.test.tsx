@@ -170,6 +170,28 @@ it('renames a conversation and requires confirmation before deleting its history
   );
 });
 
+it('holds input until a new conversation and its history are ready so typed text cannot be lost', async () => {
+  let finishCreate: ((session: api.AssistantSession) => void) | undefined;
+  let finishHistory: ((detail: api.SessionDetail) => void) | undefined;
+  vi.mocked(api.createAssistantSession).mockImplementation(() => new Promise(resolve => { finishCreate = resolve; }));
+  const read = vi.mocked(api.getAssistantSession).getMockImplementation()!;
+  vi.mocked(api.getAssistantSession).mockImplementation((id, ...args) => id === created
+    ? new Promise(resolve => { finishHistory = resolve; }) : read(id, ...args));
+  mount(original);
+  const input = screen.getByLabelText('Câu hỏi hỗ trợ IT');
+  await waitFor(() => expect(input).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới' }));
+  expect(input).toBeDisabled();
+  const next = row(created, 'Cuộc trò chuyện mới');
+  await act(async () => { sessions.unshift(next); finishCreate!(next); });
+  await waitFor(() => expect(finishHistory).toBeTypeOf('function'));
+  expect(input).toBeDisabled();
+  await act(async () => { finishHistory!({ session: next, turns: [], has_more: false }); });
+  await waitFor(() => expect(input).toBeEnabled());
+  fireEvent.change(input, { target: { value: 'Máy Windows 11.' } });
+  expect(input).toHaveValue('Máy Windows 11.');
+});
+
 it.each([
   [true, 'Xác nhận', 'Đã thực hiện.'],
   [false, 'Hủy đề xuất', 'Đã hủy đề xuất.'],

@@ -58,6 +58,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   and `scripts/benchmark.mjs` (it only measured Ollama).
 
 ### Fixed
+- #114: narrow requests to recall saved IT details use the current conversation without loading Wiki/tools.
+  Stopping generation preserves the interrupted answer without a false provider error; the input waits until
+  conversation creation/history loading finishes so a draft cannot be lost. Removed the idle Enter hint and
+  updated regression tests and browser runners for Thinking and hidden internal processing steps.
 - #83 after merging the enterprise UI: queue tabs widened the page on phones again (the #99 fix was lost) and the last
   step of a device request overflowed when a phone was turned sideways; `ui-audit` is back to 0 overflowing pages.
   Components use theme classes again instead of `[var(--color-…)]`; shadows only come from `shadow-raised`/
