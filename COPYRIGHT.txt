@@ -1,4 +1,4 @@
-All DX-Desk code is Copyright by TLU-OpenCoreSQN (Thuyloi University, Vietnam)
+All DX-Desk code is Copyright by TLU-OpenCoreSQN
 (https://github.com/TLU-OpenCoreSQN/dx-desk), unless a file states otherwise.
 
 This program is free software; you can redistribute it and/or modify it under
