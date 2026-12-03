@@ -4,7 +4,7 @@
 **Trạng thái:** giai đoạn A ĐANG CHẠY — đã có bằng chứng test thật và hồ sơ quyết định; giai đoạn B vẫn BLOCKED đúng gate. Không có dòng code W4 nào trong lượt 02/11.  
 **Bắt đầu nhận việc:** [C23-01 — khóa snapshot và phạm vi release](#c23-01).  
 **Đọc trước nếu bạn quay lại sau 02/11:** [A.8 Nhật ký chạy bằng chứng 02/11](#a-8) — harness lệch UI đã sửa, push `c683d2e` và **CI #53 xanh 12/12**; `origin/main` vẫn đỏ tới khi merge; C23-02 đạt 5/7 bằng chứng; hồ sơ quyết định W4-00 và 14 finding review đã soạn sẵn chờ người ký.
-**Nguồn:** DOCX `DX-Desk_Ke-hoach-trien-khai_OLP-PMNM-2026_ban-1.1.docx`, mục 3.1, 4.3–4.5, 5.1–5.3, 6, 9–11; [kế hoạch W2](ke-hoach-tuan-2.md), [W3](ke-hoach-tuan-3.md), [hoàn thiện W3](hoan-thien-tuan-3.md), [release checklist](phat-hanh-tuan-2.md).
+**Nguồn:** DOCX `DX-Desk_Ke-hoach-trien-khai_OLP-PMNM-2026_ban-1.1.docx`, mục 3.1, 4.3–4.5, 5.1–5.3, 6, 9–11; [kế hoạch W2](ke-hoach-tuan-2.md), [W3](ke-hoach-tuan-3.md), [hoàn thiện W3](hoan-thien-tuan-3.md), [release checklist](../phat-hanh-tuan-2.md).
 
 ## 0. Cách sử dụng và thứ tự bắt buộc
 
@@ -50,7 +50,7 @@ Các số 0/12 và 0/17 là **gate mới chưa đóng**, không phủ nhận cod
 | **Thiếu: văn bản gốc của đề án** | `DX-Desk_Ke-hoach-trien-khai_OLP-PMNM-2026_ban-1.1.docx` **không có trong repo**: `find -iname *.docx` = 0 kết quả và `git log --all --diff-filter=A -- *.docx` rỗng, nên cũng không bị `.gitignore` chặn | Kế hoạch này và W3 nhiều lần yêu cầu "đọc DOCX mục 5.3/6". **Người khácclone sẽ không đối chiếu được yêu cầu gốc.** Phải một trong hai: commit DOCX (hoặc trích bảng yêu cầu 5.3/6/QĐ-1…7 vào một file được track như `docs/de-an-goc.md`), hoặc ghi rõ ai đang giữ file và nơi cất. Đây là gate của C23-01, không phải việc phụ |
 | **Plan này chưa được commit** | `git status` ngày 02/11: `?? docs/ke-hoach-tuan-4.md` | Prompt giao việc bắt agent mở `docs/ke-hoach-tuan-4.md`; khi file còn untracked thì worktree/nhánh khác không thấy backlog. Phải commit tài liệu (được ủy quyền) trước khi giao ticket |
 
-**Các tệp phải đọc trước khi nhận ticket:** [README](../README.md), [CONTRIBUTING trên main](../CONTRIBUTING.md), [hoàn thiện tuần 3](hoan-thien-tuan-3.md), [bản sửa sau review](sec-dev-fixes.md), [báo cáo tuần 2](bao-cao-kiem-thu-tuan-2.md), [cài đặt](cai-dat.md), [dữ liệu](du-lieu.md), [contract](api/contract.md), [OpenAPI](api/openapi.yaml), [ADR](adr/README.md), và DOCX gốc. `CONTRIBUTING.md` tại checkout cũ cần được đối chiếu với `origin/main`.
+**Các tệp phải đọc trước khi nhận ticket:** [README](../../README.md), [CONTRIBUTING trên main](../../CONTRIBUTING.md), [hoàn thiện tuần 3](hoan-thien-tuan-3.md), [bản sửa sau review](sec-dev-fixes.md), [báo cáo tuần 2](bao-cao-kiem-thu-tuan-2.md), [cài đặt](../cai-dat.md), [dữ liệu](../du-lieu.md), [contract](../api/contract.md), [OpenAPI](../api/openapi.yaml), [ADR](../adr/README.md), và DOCX gốc. `CONTRIBUTING.md` tại checkout cũ cần được đối chiếu với `origin/main`.
 
 ### A.3. Quy tắc ticket và điều phối nhiều agent
 
@@ -114,7 +114,7 @@ Các số 0/12 và 0/17 là **gate mới chưa đóng**, không phủ nhận cod
 
 #### C23-02 — Chạy bộ nghiệm thu đúng SHA
 
-**Owner:** Nguyên; Quyền kiểm lỗi nghiệp vụ. **Đọc:** [CI](../.github/workflows/ci.yml), [stack harness](../scripts/stack-test.mjs), [browser stack](../tools/testing/stack-browser.mjs), [integration runner](../tools/testing/run-integration.mjs).
+**Owner:** Nguyên; Quyền kiểm lỗi nghiệp vụ. **Đọc:** [CI](../../.github/workflows/ci.yml), [stack harness](../../scripts/stack-test.mjs), [browser stack](../../tools/testing/stack-browser.mjs), [integration runner](../../tools/testing/run-integration.mjs).
 
 **Hướng làm:** trên snapshot C23-01, build/test cả API và web; integration PostgreSQL/PostgREST; migration bootstrap/nâng cấp/checksum/rollback; REUSE, audit dependency, YAML/Compose, gateway container; browser fixture; sau đó stack/browser thật. Dùng các lệnh ở mục 6, không báo trước số test giả định. CI hiện có 12 job mở rộng matrix; ghi từng job, không chỉ badge.
 
@@ -133,7 +133,7 @@ Các số 0/12 và 0/17 là **gate mới chưa đóng**, không phủ nhận cod
 
 #### C23-03 — Người khác cài và demo M1–M2 từ máy sạch
 
-**Owner:** Nguyên điều phối; người thực hiện không phải tác giả phần vừa kiểm. **Đọc:** [cài đặt](cai-dat.md), [demo W2](demo-tuan-2.md), [M2](ke-hoach-tuan-3.md#tiêu-chí-hoàn-thành-tuần-3-m2--nguyên-văn-từ-kế-hoạch-triển-khai).
+**Owner:** Nguyên điều phối; người thực hiện không phải tác giả phần vừa kiểm. **Đọc:** [cài đặt](../cai-dat.md), [demo W2](demo-tuan-2.md), [M2](ke-hoach-tuan-3.md#tiêu-chí-hoàn-thành-tuần-3-m2--nguyên-văn-từ-kế-hoạch-triển-khai).
 
 **Hướng làm:** dùng clone/volume/project Docker riêng cho nghiệm thu, `.env.example` với secret dev riêng; không reset DB đang dùng. Ghi từ pull images đến healthy, chạy browser qua APISIX, không dùng Vite proxy/native portable thay cho nghiệm thu full stack.
 
@@ -159,7 +159,7 @@ Các số 0/12 và 0/17 là **gate mới chưa đóng**, không phủ nhận cod
 
 **Bằng chứng:** nhận xét người review, SHA, danh sách findings và test sửa; agent review chỉ là hỗ trợ.
 
-**Hồ sơ chuẩn bị 02/11 (agent A-SEC, review tĩnh + `npm audit` local — CHƯA phải review người, ticket vẫn mở):** [review-cheo-2026-11-02.md](review-cheo-2026-11-02.md) trả lời đủ 8 mục checklist, ghi **14 finding SEC-01…SEC-14** (2 High, 6 Medium, 5 Low, 3 Info) theo đúng mẫu `mức độ → file → tái hiện → owner → fix → OPEN`, kèm mục "Điểm đã kiểm và ĐẠT". Lead đã tự mở file kiểm chứng độc lập các điểm nặng nhất: route `/webhook/*` thật sự **không có plugin nào** (SEC-06, [infra/apisix/apisix.yaml:56-61](../infra/apisix/apisix.yaml#L56-L61) — đối lập `/api/*` `:68-77`); `GET /api/health` chạy `SELECT 1` xuống DB cho mỗi request công khai ([apps/api/src/controllers.ts:25](../apps/api/src/controllers.ts#L25)) và route không `limit-req`; **lệch allow-list MIME** API 6 loại (`image/gif`, `image/webp` — [apps/api/src/dto.ts:21](../apps/api/src/dto.ts#L21)) so với UI 4 loại ([apps/web/src/lib/attachments.ts:4](../apps/web/src/lib/attachments.ts#L4)); **vùng body 16–20 MiB** lọt cổng (`client_max_body_size: 20m`, [infra/apisix/config.yaml:19](../infra/apisix/config.yaml#L19)) rồi chết ở parser 16mb ([apps/api/src/app.ts:55](../apps/api/src/app.ts#L55)) → 500 thay vì 413; và **không có quota đính kèm** (grep `quota|COUNT(*)` trong controllers = 0). `npm audit --omit=dev --audit-level=high` cả hai app: 0 lỗ hổng. **Agent bác bỏ 1 nhận định của chính kế hoạch này** (cột SLA mới bị hở grant — sai, vì grant ở `003:242` là column-level và `005:68` đã thu hồi), đã cập nhật lại ở [B.6.0 mục 5](#b60). ba finding còn lại người ký cần quyết: SEC-09 credential demo plaintext trong realm import, SEC-13 thiếu notices license cho image tn04/ollama (Wiki.js AGPL), SEC-12 signed URL replay được trong TTL 120 s.
+**Hồ sơ chuẩn bị 02/11 (agent A-SEC, review tĩnh + `npm audit` local — CHƯA phải review người, ticket vẫn mở):** [review-cheo-2026-11-02.md](review-cheo-2026-11-02.md) trả lời đủ 8 mục checklist, ghi **14 finding SEC-01…SEC-14** (2 High, 6 Medium, 5 Low, 3 Info) theo đúng mẫu `mức độ → file → tái hiện → owner → fix → OPEN`, kèm mục "Điểm đã kiểm và ĐẠT". Lead đã tự mở file kiểm chứng độc lập các điểm nặng nhất: route `/webhook/*` thật sự **không có plugin nào** (SEC-06, [infra/apisix/apisix.yaml:56-61](../../infra/apisix/apisix.yaml#L56-L61) — đối lập `/api/*` `:68-77`); `GET /api/health` chạy `SELECT 1` xuống DB cho mỗi request công khai ([apps/api/src/controllers.ts:25](../../apps/api/src/controllers.ts#L25)) và route không `limit-req`; **lệch allow-list MIME** API 6 loại (`image/gif`, `image/webp` — [apps/api/src/dto.ts:21](../../apps/api/src/dto.ts#L21)) so với UI 4 loại ([apps/web/src/lib/attachments.ts:4](../../apps/web/src/lib/attachments.ts#L4)); **vùng body 16–20 MiB** lọt cổng (`client_max_body_size: 20m`, [infra/apisix/config.yaml:19](../../infra/apisix/config.yaml#L19)) rồi chết ở parser 16mb ([apps/api/src/app.ts:55](../../apps/api/src/app.ts#L55)) → 500 thay vì 413; và **không có quota đính kèm** (grep `quota|COUNT(*)` trong controllers = 0). `npm audit --omit=dev --audit-level=high` cả hai app: 0 lỗ hổng. **Agent bác bỏ 1 nhận định của chính kế hoạch này** (cột SLA mới bị hở grant — sai, vì grant ở `003:242` là column-level và `005:68` đã thu hồi), đã cập nhật lại ở [B.6.0 mục 5](#b60). ba finding còn lại người ký cần quyết: SEC-09 credential demo plaintext trong realm import, SEC-13 thiếu notices license cho image tn04/ollama (Wiki.js AGPL), SEC-12 signed URL replay được trong TTL 120 s.
 
 <a id="c23-05"></a>
 
@@ -182,7 +182,7 @@ Các số 0/12 và 0/17 là **gate mới chưa đóng**, không phủ nhận cod
 
 #### C23-06 — TN-05 vòng 1 trên máy demo 16 GB
 
-**Owner:** Séc; Nguyên chuẩn bị môi trường; Quyền kiểm số. **Đọc:** [ADR 0005](adr/0005-tn05-tai-nguyen.md), [benchmark](../scripts/benchmark.mjs).
+**Owner:** Séc; Nguyên chuẩn bị môi trường; Quyền kiểm số. **Đọc:** [ADR 0005](../adr/0005-tn05-tai-nguyen.md), [benchmark](../../scripts/benchmark.mjs).
 
 **Hướng làm:** xác nhận đúng máy mục tiêu trước. Chạy đủ stack healthy + Ollama; cài model chỉ khi được phép và đủ đĩa/mạng. Công cụ hiện đo mặc định `qwen2.5:1.5b`, `qwen2.5:3b`, `qwen3:4b`; ghi digest/quantization thay vì chỉ tên model.
 
@@ -199,7 +199,7 @@ Các số 0/12 và 0/17 là **gate mới chưa đóng**, không phủ nhận cod
 
 #### C23-07 — BTC: hạn nộp, hồ sơ và phạm vi n8n/QĐ-4
 
-**Owner:** Nguyên liên hệ; Quyền ghi quyết định n8n. **Đọc:** [mẫu hỏi BTC](phat-hanh-tuan-2.md#w2-11--nội-dung-hỏi-btc-để-nguyên-gửi), [ADR 0006](adr/0006-n8n-import.md), [notices](../THIRD-PARTY-NOTICES.md).
+**Owner:** Nguyên liên hệ; Quyền ghi quyết định n8n. **Đọc:** [mẫu hỏi BTC](../phat-hanh-tuan-2.md#w2-11--nội-dung-hỏi-btc-để-nguyên-gửi), [ADR 0006](../adr/0006-n8n-import.md), [notices](../../THIRD-PARTY-NOTICES.md).
 
 - [ ] Chuẩn bị câu hỏi: hạn/năm/giờ/kênh/hồ sơ; `17:00 06/12/2026` chỉ là giả định cho đến khi BTC trả lời.
 - [ ] Chuẩn bị câu hỏi về n8n/license/phạm vi được phép; không diễn giải n8n thành Apache-2.0.
@@ -224,7 +224,7 @@ Các số 0/12 và 0/17 là **gate mới chưa đóng**, không phủ nhận cod
 
 #### C23-09 — Gate phát hành và gói sạch
 
-**Owner:** Nguyên; reviewer Quyền + Séc. **Đọc:** [release checklist](phat-hanh-tuan-2.md), [Makefile](../Makefile), [package-review](../scripts/package-review.mjs).
+**Owner:** Nguyên; reviewer Quyền + Séc. **Đọc:** [release checklist](../phat-hanh-tuan-2.md), [Makefile](../../Makefile), [package-review](../../scripts/package-review.mjs).
 
 - [ ] C23-01…08 đã có kết luận/bằng chứng; gate chưa đạt phải giữ mở (không bắt đầu W4, không công bố đóng tuần).
 - [ ] Test/CI/review trên đúng SHA chốt, CHANGELOG và release notes khớp phạm vi/version đã được đội chọn.
@@ -404,17 +404,17 @@ PR/merge SHA: ... | Người xác nhận DONE: ... | Ngày: ...
 
 | Phần có sẵn | File nguồn / ý nghĩa cho W4 |
 |---|---|
-| Ticket CRUD/events/status | [controllers.ts](../apps/api/src/controllers.ts): các endpoint hiện hữu; status update khóa dòng, validation và audit cùng giao dịch |
-| JWT người dùng | [auth.ts](../apps/api/src/auth.ts): chỉ nhận Employee/Agent/Manager; **chưa phải guard service account** |
-| Quyền dữ liệu | [database.ts](../apps/api/src/database.ts), [policies](../db/policies/): transaction claims/RLS, không dùng superuser làm API |
-| Team routing tham chiếu | [schema](../db/migrations/001_schema.sql), [seed](../db/migrations/002_reference_data.sql): routing_rules có tên team; chưa có cơ chế gán thực |
-| Máy trạng thái và SLA | [state-machine.ts](../apps/api/src/state-machine.ts), [rules.ts](../apps/api/src/rules.ts), [ticketWorkflow.ts](../apps/web/src/lib/ticketWorkflow.ts), migration 003/005: bảo toàn parity |
-| Web | [API client](../apps/web/src/services/api.ts), [list](../apps/web/src/pages/TicketListPage.tsx), [detail](../apps/web/src/pages/TicketDetailPage.tsx): filter hiện chỉ trong trang; không phải queue server-side |
-| Automation | [hello.json](../infra/n8n/workflows/hello.json), [ADR 0006](adr/0006-n8n-import.md): mẫu import/restart, chưa là workflow nghiệp vụ W4 |
-| Tests/runtime | [stack-test](../scripts/stack-test.mjs), [stack-browser](../tools/testing/stack-browser.mjs), [integration](../tools/testing/run-integration.mjs), [CI](../.github/workflows/ci.yml) |
+| Ticket CRUD/events/status | [controllers.ts](../../apps/api/src/controllers.ts): các endpoint hiện hữu; status update khóa dòng, validation và audit cùng giao dịch |
+| JWT người dùng | [auth.ts](../../apps/api/src/auth.ts): chỉ nhận Employee/Agent/Manager; **chưa phải guard service account** |
+| Quyền dữ liệu | [database.ts](../../apps/api/src/database.ts), [policies](../../db/policies/): transaction claims/RLS, không dùng superuser làm API |
+| Team routing tham chiếu | [schema](../../db/migrations/001_schema.sql), [seed](../../db/migrations/002_reference_data.sql): routing_rules có tên team; chưa có cơ chế gán thực |
+| Máy trạng thái và SLA | [state-machine.ts](../../apps/api/src/state-machine.ts), [rules.ts](../../apps/api/src/rules.ts), [ticketWorkflow.ts](../../apps/web/src/lib/ticketWorkflow.ts), migration 003/005: bảo toàn parity |
+| Web | [API client](../../apps/web/src/services/api.ts), [list](../../apps/web/src/pages/TicketListPage.tsx), [detail](../../apps/web/src/pages/TicketDetailPage.tsx): filter hiện chỉ trong trang; không phải queue server-side |
+| Automation | [hello.json](../../infra/n8n/workflows/hello.json), [ADR 0006](../adr/0006-n8n-import.md): mẫu import/restart, chưa là workflow nghiệp vụ W4 |
+| Tests/runtime | [stack-test](../../scripts/stack-test.mjs), [stack-browser](../../tools/testing/stack-browser.mjs), [integration](../../tools/testing/run-integration.mjs), [CI](../../.github/workflows/ci.yml) |
 | Phiên bản | Local `72f72d7`; remote main `7e27ec3` ngày 02/11. Phần hơn là workflow convention/CI/docs; cần đồng bộ được review trước khi mở nhánh thực thi |
 
-**Đọc thêm:** [contract/OpenAPI](api/contract.md), [hoàn thiện tuần 3](hoan-thien-tuan-3.md), [ADR 0005](adr/0005-tn05-tai-nguyen.md), [ADR 0008](adr/0008-sso-keycloak-cho-ung-dung-co-san.md), [CONTRIBUTING](../CONTRIBUTING.md), toàn bộ DOCX mục 5.3 và 6. Nguyên=TV1, Quyền=TV2, Séc=TV3.
+**Đọc thêm:** [contract/OpenAPI](../api/contract.md), [hoàn thiện tuần 3](hoan-thien-tuan-3.md), [ADR 0005](../adr/0005-tn05-tai-nguyen.md), [ADR 0008](../adr/0008-sso-keycloak-cho-ung-dung-co-san.md), [CONTRIBUTING](../../CONTRIBUTING.md), toàn bộ DOCX mục 5.3 và 6. Nguyên=TV1, Quyền=TV2, Séc=TV3.
 
 ### B.2. Cách nhận ticket và tính hoàn thành
 
@@ -822,16 +822,16 @@ Không ép SAML/OIDC bản trả phí để tick SSO. Nếu TE không đáp ứn
 
 Những điểm này đọc trực tiếp từ snapshot `72f72d7` ngày 02/11/2026. **Tất cả endpoint/cột ở giai đoạn B đều chưa tồn tại**; nếu agent bắt tay code mà không chốt 6 câu này sẽ phải làm lại từ đầu hoặc vô tình nới bảo mật. Hồ sơ phương án chi tiết: [w4-quyet-dinh-00.md](w4-quyet-dinh-00.md).
 
-1. **Automation không có role hợp lệ để tự route — có tới 4 lớp khóa.** Cạnh `new→triaged`, `triaged→assigned` chỉ nhận `Agent`/`Manager` [db/migrations/003_ticket_workflow.sql:98-101](../db/migrations/003_ticket_workflow.sql#L98-L101); trigger kiểm `realm_access.roles` từ claims; RLS `tickets_update` USING chặn sớm hơn [db/migrations/003_ticket_workflow.sql:231-232](../db/migrations/003_ticket_workflow.sql#L231-L232); pre-request của PostgREST cũng bắt `roles ?| ARRAY['Employee','Agent','Manager']` [db/policies/002_postgrest_claims.sql:37](../db/policies/002_postgrest_claims.sql#L37); API whitelist 3 role [apps/api/src/auth.ts:21](../apps/api/src/auth.ts#L21). Trong khi W4-02A cấm cấp role người dùng giả cho bot và B.9 cấm gán Manager cho bot. → Chọn một: cho service account `Agent` thật (kèm `actor_type=system` để audit vẫn phân biệt), hoặc RPC `SECURITY DEFINER` + guard service riêng và migration thêm role `Automation` vào `allowed_roles` + cập nhật test parity [apps/api/test/workflow.test.mjs:70-72](../apps/api/test/workflow.test.mjs#L70-L72).
+1. **Automation không có role hợp lệ để tự route — có tới 4 lớp khóa.** Cạnh `new→triaged`, `triaged→assigned` chỉ nhận `Agent`/`Manager` [db/migrations/003_ticket_workflow.sql:98-101](../../db/migrations/003_ticket_workflow.sql#L98-L101); trigger kiểm `realm_access.roles` từ claims; RLS `tickets_update` USING chặn sớm hơn [db/migrations/003_ticket_workflow.sql:231-232](../../db/migrations/003_ticket_workflow.sql#L231-L232); pre-request của PostgREST cũng bắt `roles ?| ARRAY['Employee','Agent','Manager']` [db/policies/002_postgrest_claims.sql:37](../../db/policies/002_postgrest_claims.sql#L37); API whitelist 3 role [apps/api/src/auth.ts:21](../../apps/api/src/auth.ts#L21). Trong khi W4-02A cấm cấp role người dùng giả cho bot và B.9 cấm gán Manager cho bot. → Chọn một: cho service account `Agent` thật (kèm `actor_type=system` để audit vẫn phân biệt), hoặc RPC `SECURITY DEFINER` + guard service riêng và migration thêm role `Automation` vào `allowed_roles` + cập nhật test parity [apps/api/test/workflow.test.mjs:70-72](../../apps/api/test/workflow.test.mjs#L70-L72).
 2. **`assigned_to` không có grant nào.** `db/migrations/003_ticket_workflow.sql:242` cấp UPDATE dạng **column-level** cho 5 cột, rồi `005_ticket_integrity.sql:68` thu hồi 3 cột → quyền ghi hiệu lực của `authenticated` hôm nay chỉ còn `(status, resolution_note)`. `assigned_to` không có grant INSERT lẫn UPDATE ở bất kỳ file nào → `POST /tickets/:id/claim` (W4-02C) **bắt buộc** đi qua RPC `SECURITY DEFINER` (khuôn mẫu `004:21-55`) hoặc grant mới có điều kiện.
-3. **Audit đang gán hành động hệ thống cho người tạo.** `private.audit_ticket_status_change()` dùng `coalesce(private.user_id(), NEW.requester_id)` [db/migrations/005_ticket_integrity.sql:128](../db/migrations/005_ticket_integrity.sql#L128) → system actor vô hình, phá trực tiếp yêu cầu M3 "audit phân biệt tác nhân hệ thống". 005 đã checksum-lock → sửa bằng `CREATE OR REPLACE` trong migration mới, không sửa file 005.
-4. **`event_type` bị CHECK khóa 2 giá trị.** [db/migrations/001_schema.sql:66](../db/migrations/001_schema.sql#L66) chỉ nhận `('created','status_changed')` → mọi event assignment/notice phải nới constraint bằng migration forward-only, không nhét giá trị mới vào INSERT cũ.
+3. **Audit đang gán hành động hệ thống cho người tạo.** `private.audit_ticket_status_change()` dùng `coalesce(private.user_id(), NEW.requester_id)` [db/migrations/005_ticket_integrity.sql:128](../../db/migrations/005_ticket_integrity.sql#L128) → system actor vô hình, phá trực tiếp yêu cầu M3 "audit phân biệt tác nhân hệ thống". 005 đã checksum-lock → sửa bằng `CREATE OR REPLACE` trong migration mới, không sửa file 005.
+4. **`event_type` bị CHECK khóa 2 giá trị.** [db/migrations/001_schema.sql:66](../../db/migrations/001_schema.sql#L66) chỉ nhận `('created','status_changed')` → mọi event assignment/notice phải nới constraint bằng migration forward-only, không nhét giá trị mới vào INSERT cũ.
 5. **Hai rủi ro thật của migration mới (đây là mục ĐÃ SỬA sau review chéo 02/11).** Bản cũ của kế hoạch nói "thêm cột SLA mà quên REVOKE thì client ghi được" là **SAI**: grant UPDATE ở `003:242` là column-level, không có grant mức bảng, nên cột mới **mặc định không ghi được** từ `authenticated`. Rủi ro thật đã kiểm chứng là:
-   - `SELECT *` trong API [apps/api/src/controllers.ts:83](../apps/api/src/controllers.ts#L83) và `:102-104` → mọi cột mới (`assigned_team_id`, `sla_breached`, `ticket_version`, `actor_type`) **tự động lọt vào payload công khai** của `GET /api/tickets` và `/events` mà không ai sửa DTO/OpenAPI. Hợp đồng sẽ drift bởi migration, không bởi code.
-   - `PGRST_DB_SCHEMAS=public` [.env.example:33](../.env.example#L33) → **bảng mới tạo trong `public` tự được PostgREST expose qua `/rest/*`**; nếu migration không đặt bảng ở `private` hoặc không khai RLS + revoke ngay trong cùng migration thì dữ liệu mới lộ. Runner áp `db/policies/*` **sau** toàn bộ `db/migrations/*` [infra/postgres/init/02-migrations.sh:22-48](../infra/postgres/init/02-migrations.sh#L22-L48), nên không được giả định policies chạy trước.
+   - `SELECT *` trong API [apps/api/src/controllers.ts:83](../../apps/api/src/controllers.ts#L83) và `:102-104` → mọi cột mới (`assigned_team_id`, `sla_breached`, `ticket_version`, `actor_type`) **tự động lọt vào payload công khai** của `GET /api/tickets` và `/events` mà không ai sửa DTO/OpenAPI. Hợp đồng sẽ drift bởi migration, không bởi code.
+   - `PGRST_DB_SCHEMAS=public` [.env.example:33](../../.env.example#L33) → **bảng mới tạo trong `public` tự được PostgREST expose qua `/rest/*`**; nếu migration không đặt bảng ở `private` hoặc không khai RLS + revoke ngay trong cùng migration thì dữ liệu mới lộ. Runner áp `db/policies/*` **sau** toàn bộ `db/migrations/*` [infra/postgres/init/02-migrations.sh:22-48](../../infra/postgres/init/02-migrations.sh#L22-L48), nên không được giả định policies chạy trước.
 6. **Không có bảng `public.users`** (không tìm thấy trong mọi migration), `assigned_to`/`requester_id` không có FK → team/roster là bảng mới, nguồn hiển thị tên người hôm nay chỉ đến từ claims; UI đang in UUID thô ở `TicketListPage.tsx:434-444` và `TicketDetailPage.tsx:402`. ADR 0002 chỉ cấm bảng user **chứa mật khẩu**, không cấm roster — cần nói rõ để đội không hiểu nhầm.
 
-Kèm theo: `GET /api/tickets` hiện chỉ nhận `limit`/`offset` [apps/api/src/controllers.ts:84-86](../apps/api/src/controllers.ts#L84-L86) (chưa có filter server-side); `infra/apisix/apisix.yaml` là **template** còn `infra/apisix/runtime.yaml` là file sinh ra và bị gitignore [.gitignore:8](../.gitignore#L8) — đổi route service phải sửa template rồi để runner render và restart cổng.
+Kèm theo: `GET /api/tickets` hiện chỉ nhận `limit`/`offset` [apps/api/src/controllers.ts:84-86](../../apps/api/src/controllers.ts#L84-L86) (chưa có filter server-side); `infra/apisix/apisix.yaml` là **template** còn `infra/apisix/runtime.yaml` là file sinh ra và bị gitignore [.gitignore:8](../../.gitignore#L8) — đổi route service phải sửa template rồi để runner render và restart cổng.
 
 **Chỉ là điểm xuất phát cho W4-00; các API/cột mới dưới đây chưa tồn tại trong repo.** Chốt contract trước khi triển khai, sau khi giai đoạn A đã đóng.
 

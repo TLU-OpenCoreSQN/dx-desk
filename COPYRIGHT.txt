@@ -1,0 +1,131 @@
+All DX-Desk code is Copyright by TLU-OpenCoreSQN
+(https://github.com/TLU-OpenCoreSQN/dx-desk), unless a file states otherwise.
+
+This program is free software; you can redistribute it and/or modify it under
+the terms of the Apache License, Version 2.0 (the "License").
+http://www.apache.org/licenses/LICENSE-2.0
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE.
+
+================================================================================
+THIRD-PARTY COMPONENTS (WITH SOURCE/BINARY CLASSIFICATION)
+================================================================================
+
+DX-Desk uses works under other copyright notices, distributed under their
+respective licenses. None of their source code is copied into this repository.
+
+--------------------------------------------------------------------------------
+1. SERVICES (official Docker images, pulled at run time, not modified)
+--------------------------------------------------------------------------------
+Name                    Version   License        Classification    Description
+--------------------------------------------------------------------------------
+Keycloak                26.8.1    Apache-2.0     Binary (image)    Identity, SSO, OTP
+Apache APISIX           3.19.0    Apache-2.0     Binary (image)    API gateway
+PostgreSQL              17.11     PostgreSQL     Binary (image)    Structured data
+PostgREST               16.4      MIT            Binary (image)    REST API from DB
+SeaweedFS               3.99      Apache-2.0     Binary (image)    S3 object storage
+ClamAV                  1.5.4     GPL-2.0        Binary (image)    Upload malware scan
+n8n                     2.44.4    SUL (*)        Binary (image)    Workflow automation
+Mattermost Team Ed.     12.0.1    MIT (**)       Binary (image)    Team notifications
+Wiki.js                 2.5.315   AGPL-3.0       Binary (image)    Knowledge base
+Metabase OSS            v0.64.3   AGPL-3.0       Binary (image)    Manager dashboards
+Qdrant                  v1.20.1   Apache-2.0     Binary (image)    Vector index (AI)
+Node.js (Alpine)        22.22.0   MIT            Binary runtime    API, assistant, build
+nginx (Alpine)          1.28.0    BSD-2-Clause   Binary (image)    Static web server
+
+--------------------------------------------------------------------------------
+2. API (Node.js / NestJS)
+--------------------------------------------------------------------------------
+Name                    Version   License        Classification    Description
+--------------------------------------------------------------------------------
+@nestjs/common, core,   11.2.7    MIT            Source (npm)      API framework
+  platform-express
+Express                 5.2.1     MIT            Source (npm)      HTTP server
+class-validator         0.14.2    MIT            Source (npm)      Request validation
+class-transformer       0.5.1     MIT            Source (npm)      Request mapping
+reflect-metadata        0.2.2     Apache-2.0     Source (npm)      Decorator metadata
+RxJS                    7.8.2     Apache-2.0     Source (npm)      Reactive streams
+pg                      8.16.3    MIT            Source (npm)      PostgreSQL client
+jose                    6.1.0     MIT            Source (npm)      JWT / JWKS checks
+PDFKit                  0.20.2    MIT            Source (npm)      PDF handover records
+
+--------------------------------------------------------------------------------
+3. FRONTEND (React / Vite; web app and device request app)
+--------------------------------------------------------------------------------
+Name                    Version   License        Classification    Description
+--------------------------------------------------------------------------------
+React, React DOM        18.3.1    MIT            Source (npm)      UI library
+React-Router-Dom        7.18.7    MIT            Source (npm)      Routing system
+keycloak-js             26.2.4    Apache-2.0     Source (npm)      Browser sign-in
+lucide-react            0.453.0   ISC            Source (npm)      Icon components
+react-markdown          10.1.0    MIT            Source (npm)      Markdown rendering
+remark-gfm              4.0.1     MIT            Source (npm)      GitHub Markdown
+Be Vietnam Pro font     5.3.0     OFL-1.1        Source (npm)      Self-hosted font
+JetBrains Mono font     5.3.0     OFL-1.1        Source (npm)      Self-hosted font
+
+--------------------------------------------------------------------------------
+4. BUILD AND TEST TOOLS (not shipped in runtime images)
+--------------------------------------------------------------------------------
+Name                    License        Classification    Description
+--------------------------------------------------------------------------------
+TypeScript              Apache-2.0     Source (npm)      Compiler
+Vite, Vitest            MIT            Source (npm)      Build and unit tests
+Tailwind CSS, PostCSS   MIT            Source (npm)      CSS build
+jsdom, Testing Library  MIT            Source (npm)      UI tests
+Lightning CSS           MPL-2.0        Source (npm)      CSS minifier
+Playwright              Apache-2.0     Source (npm)      Browser tests
+embedded-postgres       MIT            Source (npm)      Integration tests
+Ajv                     MIT            Source (npm)      JSON Schema checks
+yaml                    ISC            Source (npm)      YAML parsing
+jsonld                  BSD-3-Clause   Source (npm)      JSON-LD processing
+
+--------------------------------------------------------------------------------
+5. EXTERNAL SERVICE (optional, not open source)
+--------------------------------------------------------------------------------
+Name                    License        Classification    Description
+--------------------------------------------------------------------------------
+Google Gemini API       Proprietary    Cloud service     AI assistant ("full")
+
+================================================================================
+FILES IN THIS REPOSITORY UNDER OTHER LICENSES
+================================================================================
+Files                                   License       Copyright holder
+--------------------------------------------------------------------------------
+apps/api/assets/fonts/* (Noto Sans,     OFL-1.1       2022 The Noto Project
+  Regular/Bold, unmodified)                           Authors
+docs/wiki/*.md (knowledge articles)     CC-BY-4.0     2026 TLU-OpenCoreSQN
+apps/web/public/data/synthetic/*.json   CC0-1.0       2026 TLU-OpenCoreSQN
+config/doanh-nghiep/*.csv               CC0-1.0       2026 TLU-OpenCoreSQN
+
+The license texts are in the LICENSES/ directory. All data in this repository
+is synthetic; it contains no real personal data, tickets or employee records.
+
+================================================================================
+NOTES
+================================================================================
+- "Source" = distributed with viewable/alterable source code (npm packages,
+  installed from the pinned apps/*/package-lock.json at build time).
+- "Binary" = used in compiled form (official Docker images, runtimes).
+- All components retain their original licenses. Licenses are given as SPDX
+  identifiers (https://spdx.org/licenses/).
+- (*) n8n uses the Sustainable Use License ("fair-code"), which is NOT
+  OSI-approved. It runs as a separate service outside this repository; the
+  workflow JSON files written by the team are Apache-2.0.
+- (**) Mattermost Team Edition: MIT for the compiled binary; its source code is
+  under AGPL-3.0 and Apache-2.0.
+- The Gemini endpoint can be replaced by any OpenAI-compatible open source model
+  server (for example vLLM or Ollama) through the AI_API_BASE_URL setting.
+- Product names (Keycloak, Apache APISIX, PostgreSQL, n8n, Mattermost, Wiki.js,
+  Metabase, Qdrant, Google Gemini, ...) are trademarks of their respective
+  owners, used only to identify the components DX-Desk works with. Use of the
+  Mattermost mark is subject to the trademark policy of Mattermost, Inc.
+- Full license text: LICENSE and LICENSES/Apache-2.0.txt. Per-file copyright
+  and license: the SPDX header of each file, or REUSE.toml. Details on
+  third-party licenses: THIRD-PARTY-NOTICES.md and docs/ra-soat-giay-phep.md.
+  The web build writes the licenses of all bundled runtime dependencies to
+  dist/THIRD-PARTY-LICENSES.txt.
+
+For licensing questions, open an issue at:
+https://github.com/TLU-OpenCoreSQN/dx-desk/issues

@@ -1,22 +1,22 @@
-## Việc liên quan
+## Related work
 
 Closes #
 
-Mã việc: W?-??
+Task code: W?-??
 
-## Thay đổi gì và vì sao
+## What changed and why
 
-## Bằng chứng kiểm thử
+## Test evidence
 
-- SHA đã chạy:
-- Lệnh đã chạy và kết quả (theo bảng lệnh ở mục "Kiểm thử trước khi mở pull request" trong CONTRIBUTING.md):
-- Báo cáo hoặc artifact CI (nếu có):
+- SHA tested:
+- Commands run and results (see the command table in "Tests before opening a pull request" in CONTRIBUTING.md):
+- Reports or CI artifacts (if any):
 
-## Danh sách kiểm tra
+## Checklist
 
-- [ ] CI xanh
-- [ ] Tệp mới có header SPDX hoặc nằm trong `REUSE.toml`
-- [ ] Chạy được từ máy sạch bằng `cp .env.example .env && make up`
-- [ ] Quy tắc nghiệp vụ mới có kiểm thử tự động
-- [ ] Không sửa migration đã áp dụng; máy trạng thái ở API và CSDL vẫn khớp (nếu có đụng tới)
-- [ ] Đã cập nhật README, `docs/`, `docs/api/contract.md` + `openapi.yaml`, CHANGELOG nếu cần
+- [ ] CI green
+- [ ] New files carry the license header or are listed in `REUSE.toml`
+- [ ] Runs on a clean machine with `cp .env.example .env && make up`
+- [ ] New business rules have automated tests
+- [ ] No applied migration edited; API and database state machines still match (if touched)
+- [ ] README, `docs/`, `docs/api/contract.md` + `openapi.yaml`, CHANGELOG updated if needed

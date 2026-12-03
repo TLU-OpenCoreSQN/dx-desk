@@ -1,149 +1,159 @@
-# Vận hành DX-Desk
+# Operating DX-Desk
 
-Dành cho người có quyền truy cập máy chạy Docker. Chạy lệnh từ gốc kho; cần Node.js >=22.12,
-Docker Engine và Compose v2. Trên Windows các lệnh Node dùng được trong PowerShell.
-Chi tiết cài ban đầu, OTP và biến môi trường: [cai-dat.md](cai-dat.md).
+For people with access to the machine running Docker. Run commands from the repository root; you need Node.js
+>=22.12, Docker Engine and Compose v2. On Windows the Node commands work in PowerShell.
+Initial installation, OTP and environment variables: [cai-dat.md](cai-dat.md).
 
-## Khởi động, kiểm tra và dừng
+## Table of contents
+
+1. [Start, check and stop](#1-start-check-and-stop)
+2. [Secret preflight (#90)](#2-secret-preflight-90)
+3. [Hardening before v1.0.0 (#90)](#3-hardening-before-v100-90)
+4. [Pre-release regression (#92)](#4-pre-release-regression-92)
+5. [Enterprise configuration and workflows](#5-enterprise-configuration-and-workflows)
+6. [Keycloak: realm, users, OTP](#6-keycloak-realm-users-otp)
+7. [Logs and troubleshooting](#7-logs-and-troubleshooting)
+8. [Backup and restore](#8-backup-and-restore)
+9. [Accepting a source version](#9-accepting-a-source-version)
+
+## 1. Start, check and stop
 
 ```sh
-# Lần đầu: sao chép .env.example thành .env, cấu hình bí mật local.
+# First time: copy .env.example to .env and configure local secrets.
 node scripts/dxdesk.mjs up
 node scripts/dxdesk.mjs ps
 node scripts/dxdesk.mjs verify
 ```
 
-`up` dựng CSDL/Keycloak, áp dụng migration có checksum, đồng bộ client/đơn vị/JWKS,
-build ứng dụng, chuẩn bị Wiki/Metabase và workflow theo hồ sơ. Dùng lại volume hiện có.
-Nó khởi động lại gateway và các tiến trình bind source cần nạp mã mới; dự trù một khoảng gián đoạn.
-Chỉ báo sẵn sàng khi lệnh thành công và `verify` đạt; một container Running chưa đủ.
+`up` builds the databases/Keycloak, applies checksummed migrations, syncs clients/departments/JWKS,
+builds the applications and prepares Wiki/Metabase and workflows for the profile. Existing volumes are reused.
+It restarts the gateway and the source-bound processes that must load new code; expect a short interruption.
+Report the stack as ready only when the command succeeds and `verify` passes; a Running container is not enough.
 
-Hồ sơ mặc định `.env.example` là `full`: có Wiki, Metabase, Qdrant và Trợ lý AI.
-`COMPOSE_PROFILES=demo-light` giữ Wiki nhưng không bật AI/Qdrant/Metabase; nghiệm thu theo dịch vụ của hồ sơ.
-Đổi hồ sơ trên môi trường thử riêng; service của hồ sơ trước có thể vẫn còn chạy nếu chưa dừng.
-Đổi cổng/URL phải đồng bộ `.env`, client Keycloak và nguồn cấu hình; chạy lại `up`, kiểm tra SSO.
-Địa chỉ local phụ thuộc `.env`, không chép cứng địa chỉ của máy người khác.
+The default profile in `.env.example` is `full`: Wiki, Metabase, Qdrant and the AI assistant.
+`COMPOSE_PROFILES=demo-light` keeps the Wiki but does not start AI/Qdrant/Metabase; accept against the services of
+the profile in use. Change profiles on a separate test environment; services of the previous profile may keep running
+until stopped. Changing ports/URLs requires syncing `.env`, the Keycloak clients and the configuration sources; run
+`up` again and check SSO. Local addresses depend on `.env`; never hard-code another person's machine address.
 
 ```sh
 node scripts/dxdesk.mjs down
 ```
 
-`down` giữ volume. **Đặt lại dữ liệu** bằng `make reset` là thao tác xóa toàn bộ volume dự án,
-chỉ dùng môi trường bỏ được sau khi đã sao lưu và xác định đúng project.
-Không dùng reset để cập nhật source, sửa schema hoặc sửa một mật khẩu. Không xóa volume Docker hàng loạt.
+`down` keeps the volumes. **Resetting data** with `make reset` deletes every volume of the project;
+use it only on a disposable environment, after a backup and after confirming the project name.
+Never use reset to update source, fix the schema or fix a password. Never delete Docker volumes in bulk.
 
-Trước pull/build: xác định nhánh và cây làm việc sạch, review thay đổi, sao lưu khi có migration.
-Sau pull chạy `up` rồi `verify`; không sửa migration đã áp dụng. Checksum lệch thì dừng và đối chiếu Git,
-không xóa ledger hoặc sửa checksum bằng tay để bỏ qua kiểm tra.
+Before pull/build: confirm the branch and a clean working tree, review the changes, back up when there are
+migrations. After pulling run `up`, then `verify`; never edit an applied migration. On a checksum mismatch stop and
+compare with Git; never delete the ledger or edit checksums by hand to skip the check.
 
-## Secret preflight (#90)
+## 2. Secret preflight (#90)
 
-`make up` và `node scripts/dxdesk.mjs up` kiểm trước mọi ghi chuẩn bị và lệnh Docker.
-`DXDESK_DEPLOYMENT` chỉ nhận `local|public`, thiếu biến thì dùng `local`. URL trình duyệt
-`KEYCLOAK_PUBLIC_URL`, `WEB_KEYCLOAK_URL` luôn được kiểm; `WIKI_PUBLIC_URL` khi bật
-`demo-light`/`full`, `METABASE_PUBLIC_URL` khi bật `full`. Local yêu cầu loopback;
-public yêu cầu HTTPS cho host ngoài loopback. URL sai định dạng hoặc có userinfo bị từ chối.
+`make up` and `node scripts/dxdesk.mjs up` check before any preparation write and any Docker command.
+`DXDESK_DEPLOYMENT` accepts only `local|public`; when missing, `local` is used. The browser URLs
+`KEYCLOAK_PUBLIC_URL` and `WEB_KEYCLOAK_URL` are always checked; `WIKI_PUBLIC_URL` when `demo-light`/`full` is on,
+`METABASE_PUBLIC_URL` when `full` is on. Local requires loopback; public requires HTTPS for non-loopback hosts.
+Malformed URLs or URLs with userinfo are rejected.
 
-Public chặn secret không rỗng trùng mẫu (không phân biệt hoa thường), chứa `_dev_`,
-`change_me`, `change_before_deploy`. Nhận diện theo đoạn tên `PASSWORD`, `SECRET`, `KEY`,
-`TOKEN`, không coi `KEYCLOAK_VERSION` hay `GATEWAY_SIGNING_KID` là secret.
-Bắt buộc có `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `N8N_DB_PASSWORD`,
-`AUTHENTICATOR_PASSWORD`, `API_DB_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`, `S3_ACCESS_KEY`,
-`S3_SECRET_KEY`, `N8N_ENCRYPTION_KEY`, `ATTACHMENT_SIGNING_KEY`.
-Thông báo lỗi chỉ nêu tên biến/quy tắc, không in giá trị.
+Public blocks non-empty secrets equal to the sample (case-insensitive) or containing `_dev_`, `change_me`,
+`change_before_deploy`. Secrets are recognised by name segments `PASSWORD`, `SECRET`, `KEY`, `TOKEN`;
+`KEYCLOAK_VERSION` and `GATEWAY_SIGNING_KID` are not treated as secrets.
+Required: `POSTGRES_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `N8N_DB_PASSWORD`, `AUTHENTICATOR_PASSWORD`,
+`API_DB_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `N8N_ENCRYPTION_KEY`,
+`ATTACHMENT_SIGNING_KEY`. Error messages name only the variable/rule and never print values.
 
-Ranh giới: secret automation/Mattermost, Wiki và Metabase cùng token dịch vụ được phép
-trống trước bootstrap vì runner sinh chúng; giá trị không rỗng vẫn bị kiểm mẫu.
-`AI_API_KEY` là tùy chọn, không được runner sinh; bỏ trống không chứng minh AI hoạt động.
-Biến shell (kể cả chuỗi rỗng) ghi đè `.env`, giống ưu tiên Compose. Preflight từ chối
-shell override rỗng/chỉ khoảng trắng của các secret do bước prepare sinh:
-`AUTOMATION_CLIENT_SECRET`, `AUTOMATION_WEBHOOK_KEY`, `MATTERMOST_ADMIN_PASSWORD`,
+Boundary: automation/Mattermost, Wiki and Metabase secrets and service tokens may be empty before bootstrap because
+the runner generates them; non-empty values are still checked against the samples. `AI_API_KEY` is optional and not
+generated by the runner; leaving it empty does not prove that AI works. Shell variables (even empty strings) override
+`.env`, as in Compose. The preflight rejects empty/whitespace-only shell overrides of the secrets generated by the
+prepare step: `AUTOMATION_CLIENT_SECRET`, `AUTOMATION_WEBHOOK_KEY`, `MATTERMOST_ADMIN_PASSWORD`,
 `MATTERMOST_DEMO_PASSWORD`, `WIKI_DB_PASSWORD`, `WIKI_ADMIN_PASSWORD`, `WIKI_CLIENT_SECRET`,
-`ASSISTANT_ACTION_KEY`, `METABASE_DB_PASSWORD`, `METABASE_REPORTING_PASSWORD`,
-`METABASE_ADMIN_PASSWORD`, `METABASE_EMBED_SECRET`. Hãy bỏ export các biến này để runner
-sinh vào `.env`, hoặc đặt giá trị shell hợp lệ; mặc định rỗng trong `.env` vẫn được phép.
-`COMPOSE_PROFILES` chứa phần tử `*` bị từ chối trước mọi ghi/Docker vì bootstrap chỉ nhận
-profile theo tên; dùng `full`, `demo-light` hoặc lựa chọn standard không có wildcard.
-Không dùng nội suy `$VAR`, `${VAR}` hay `$$` trong secret: preflight từ chối thay vì đoán
-kết quả khác nhau giữa Node và Compose. Profile/URL có nội suy cũng bị từ chối.
+`ASSISTANT_ACTION_KEY`, `METABASE_DB_PASSWORD`, `METABASE_REPORTING_PASSWORD`, `METABASE_ADMIN_PASSWORD`,
+`METABASE_EMBED_SECRET`. Unset these exports so the runner writes them into `.env`, or set valid shell values; empty
+defaults in `.env` are still allowed. A `COMPOSE_PROFILES` containing a `*` element is rejected before any write/Docker
+call, because the bootstrap only accepts profiles by name; use `full`, `demo-light` or the standard selection without
+wildcards. Never use `$VAR`, `${VAR}` or `$$` interpolation in secrets: the preflight rejects them instead of guessing
+results that differ between Node and Compose. Profiles/URLs with interpolation are rejected too.
 
-**Public vẫn bị chặn trước mọi tác dụng phụ dù secret hợp lệ.** Đây chỉ là preflight,
-không phải chứng nhận triển khai Internet, không kiểm các lệnh Docker chạy trực tiếp.
-Còn chờ nhóm quyết định bootstrap thay `localDemo`, loại tài khoản demo, realm/SSO public
-(password policy, SSL, brute-force, password grant, redirect/origin và phiên/token),
-HTTPS/reverse proxy, tường lửa và trusted proxy. Phần đã chuẩn bị nằm ở mục dưới.
+**Public is still blocked before any side effect, even with valid secrets.** This is only a preflight, not a
+certification for Internet deployment, and it does not check Docker commands run directly. Still awaiting team
+decisions: a bootstrap replacing `localDemo`, removal of demo accounts, the public realm/SSO (password policy, SSL,
+brute-force protection, password grant, redirects/origins and session/token lifetimes), HTTPS/reverse proxy,
+firewall and trusted proxies. What has been prepared is described in the next section.
 
-**Volume cũ:** sửa mật khẩu trong `.env` không tự thay mật khẩu đã lưu của PostgreSQL,
-Keycloak hoặc dịch vụ khác. Cài mới trên môi trường riêng, hoặc sao lưu rồi xoay từng dịch vụ
-bằng cơ chế quản trị của dịch vụ, cập nhật các bên dùng secret và kiểm đăng nhập/kết nối.
-Không xóa volume để sửa mật khẩu; khóa mã hóa n8n phải có kế hoạch chuyển credentials,
-không thay tùy tiện làm mất khả năng giải mã. Preflight không thực hiện xoay khóa.
+**Existing volumes:** changing a password in `.env` does not change the password already stored by PostgreSQL,
+Keycloak or another service. Install fresh on a separate environment, or back up and rotate each service with its own
+admin mechanism, update every consumer of the secret and check sign-in/connections. Never delete volumes to fix a
+password; the n8n encryption key needs a credential migration plan and must not be changed casually, or decryption
+is lost. The preflight does not rotate keys.
 
-Kiểm thử: `node --test tests/check-secrets.test.mjs` (guard thuần và runner trong thư mục
-thử tạm, Docker giả; không đọc/ghi `.env` thật). CI chạy kiểm thử này và
-`tests/public-realm.test.mjs` trong job `rls-integration`.
+Tests: `node --test tests/check-secrets.test.mjs` (pure guard and a runner in a temporary directory with fake Docker;
+never reads/writes the real `.env`). CI runs it together with `tests/public-realm.test.mjs` in the `rls-integration`
+job.
 
-## Hardening trước v1.0.0 (#90)
+## 3. Hardening before v1.0.0 (#90)
 
-### Header ở gateway
+### 3.1 Gateway headers
 
-`infra/apisix/apisix.yaml` đặt cho mọi phản hồi qua APISIX: `X-Content-Type-Options`, `Referrer-Policy`,
-`X-Frame-Options: DENY`, `Permissions-Policy` (giữ `microphone=(self)` cho nhập giọng nói) và
-`Content-Security-Policy-Report-Only`. Origin Keycloak lấy từ issuer, origin Metabase từ `METABASE_PUBLIC_URL`.
-CSP **mới ở chế độ báo cáo**, không chặn gì. Muốn chuyển sang chặn: đi hết đăng nhập, phiếu, tải tệp,
-trợ lý, `/bao-cao` và `/thiet-bi/` với console mở, sửa hết vi phạm rồi mới đổi tên header.
-HSTS không đặt ở cổng HTTP này mà đặt ở reverse proxy HTTPS.
+`infra/apisix/apisix.yaml` sets on every response through APISIX: `X-Content-Type-Options`, `Referrer-Policy`,
+`X-Frame-Options: DENY`, `Permissions-Policy` (keeping `microphone=(self)` for voice input) and
+`Content-Security-Policy-Report-Only`. The Keycloak origin comes from the issuer, the Metabase origin from
+`METABASE_PUBLIC_URL`. The CSP is **report-only for now** and blocks nothing. To switch to enforcing: go through
+sign-in, tickets, file downloads, the assistant, `/bao-cao` and `/thiet-bi/` with the console open, fix every violation,
+then rename the header. HSTS is not set on this HTTP port but on the HTTPS reverse proxy.
 
-Cập nhật stack đang chạy: `node scripts/dxdesk.mjs up` render lại `runtime.yaml`.
+Updating a running stack: `node scripts/dxdesk.mjs up` renders `runtime.yaml` again.
 
-### Lỗi trả về client
+### 3.2 Errors returned to clients
 
-- `/api`: bộ lọc lỗi trả thông báo cố định, không kèm SQL, tên bảng hay stack.
-- `/rest`: `PGRST_CLIENT_ERROR_VERBOSITY=minimal` bỏ `details` và `hint`, là hai trường có thể chứa
-  nguyên dữ liệu của dòng bị lỗi. **Rủi ro còn lại:** `code` và `message` vẫn giữ; thông báo gốc của
-  PostgreSQL/PostgREST (sai kiểu, cột không tồn tại, vi phạm ràng buộc) vẫn nêu tên cột, bảng hoặc
-  ràng buộc. Đề xuất chấp nhận vì schema nằm trong kho mã nguồn mở và RLS không đổi; nhóm cần xác nhận.
+- `/api`: the error filter returns fixed messages without SQL, table names or stack traces.
+- `/rest`: `PGRST_CLIENT_ERROR_VERBOSITY=minimal` removes `details` and `hint`, the two fields that may contain the raw
+  data of the failing row. **Remaining risk:** `code` and `message` stay; raw PostgreSQL/PostgREST messages (wrong type,
+  unknown column, constraint violation) still name columns, tables or constraints. Proposed for acceptance because
+  the schema is in the open source repository and RLS is unchanged; the team must confirm.
 
-### Kiểm tra tự động
+### 3.3 Automated checks
 
-`npm run check --prefix tools/testing` kiểm: mọi cổng Compose công bố chỉ gắn `127.0.0.1`, không dùng
-host network, ảnh Docker và `FROM` đều ghim phiên bản, header gateway, chế độ lỗi tối thiểu.
-`node tools/testing/gateway-test.mjs` (cần Docker, CI chạy) kiểm header trên APISIX thật và giới hạn tần suất.
+`npm run check --prefix tools/testing` checks that every published Compose port binds only to `127.0.0.1`, no host
+network is used, Docker images and `FROM` lines are pinned, the gateway headers and the minimal error mode.
+`node tools/testing/gateway-test.mjs` (needs Docker, run in CI) checks the headers on a real APISIX and rate limiting.
 
-### Realm Keycloak cho bản công khai
+### 3.4 Keycloak realm for the public version
 
-Realm demo giữ nguyên để nghiệm thu cục bộ. Tạo bản công khai (không ghi đè tệp có sẵn):
+The demo realm stays as it is for local acceptance. Create the public version (existing files are not overwritten):
 
 ```sh
 node scripts/render-public-realm.mjs https://desk.example.org https://wiki.example.org .local/realm-public.json
 ```
 
-Bản này không có tài khoản demo; tắt password grant; `sslRequired=external`; chính sách mật khẩu tối
-thiểu 12 ký tự; bật chống dò mật khẩu; redirect chỉ về domain thật; đặt thời hạn phiên SSO (nhàn rỗi
-30 phút, tối đa 10 giờ). Realm đã có trong volume không tự nhập lại: dùng trên cài đặt mới hoặc cập
-nhật qua Admin API. Admin phải tạo tài khoản thật và gán vai trò, đơn vị. **Chưa nhập thử vào Keycloak
-thật.**
+It has no demo accounts; password grant is disabled; `sslRequired=external`; minimum password length 12; brute-force
+detection on; redirects only to the real domain; SSO session limits (30 minutes idle, 10 hours maximum). A realm that
+already exists in a volume is not re-imported: use it on a fresh install or update it through the Admin API. Admins
+must create real accounts and assign roles and departments. **Not yet imported into a real Keycloak.**
 
-### Reverse proxy, cổng và tường lửa
+### 3.5 Reverse proxy, ports and firewall
 
-Mẫu `infra/proxy/nginx-public.conf.example`: HTTPS + HSTS, chỉ công bố realm `dxdesk`, không công bố
-`/admin` và realm `master`. Trên máy chủ: tường lửa chỉ mở 80/443, rồi quét từ **máy ngoài** để xác nhận.
-Khi đứng sau proxy, `limit-req` theo `remote_addr` gộp mọi người dùng thành một địa chỉ: cấu hình
-plugin `real-ip` của APISIX, chỉ tin đúng địa chỉ proxy của mình, và kiểm bằng hai client khác nhau.
+Template `infra/proxy/nginx-public.conf.example`: HTTPS + HSTS, publishes only the `dxdesk` realm, not `/admin` or the
+`master` realm. On the server: the firewall opens only 80/443; confirm by scanning from **an outside machine**.
+Behind a proxy, `limit-req` keyed on `remote_addr` merges every user into one address: configure the APISIX `real-ip`
+plugin, trust only your own proxy address, and test with two different clients.
 
-### Thời hạn token
+### 3.6 Token lifetime
 
-Giữ `accessTokenLifespan=900` giây. Đề xuất ghi nhận rủi ro: khóa tài khoản hoặc gỡ vai trò thì token
-đã cấp vẫn có thể dùng tới khi hết hạn (tối đa 15 phút), vì gateway và PostgREST kiểm chữ ký cục bộ.
-Không giảm khi lượt trợ lý (tối đa 240 giây) chưa làm mới token giữa lượt. Nhóm quyết định cuối cùng.
+Keep `accessTokenLifespan=900` seconds. Proposed accepted risk: when an account is locked or a role removed, tokens
+already issued remain usable until they expire (at most 15 minutes), because the gateway and PostgREST check signatures
+locally. Do not shorten it while assistant turns (up to 240 seconds) do not refresh the token mid-turn. The team makes
+the final decision.
 
-## Hồi quy trước phát hành (#92)
+## 4. Pre-release regression (#92)
 
-`node tools/testing/regression.mjs --allow-demo-writes` chạy tuần tự trên stack demo, yêu cầu cây Git sạch.
-Bài `e2e` (#79, #84, #85) cần hồ sơ `full` và biến môi trường `DEMO_USER_PASSWORD`; chạy riêng bằng
-`--only=e2e`. #82 được kiểm ở tầng integration. Chỉ chạy trên stack demo vì các bài ghi dữ liệu.
+`node tools/testing/regression.mjs --allow-demo-writes` runs sequentially on a demo stack and needs a clean Git tree.
+The `e2e` test (#79, #84, #85) needs the `full` profile and the `DEMO_USER_PASSWORD` environment variable; run it
+separately with `--only=e2e`. #82 is checked at the integration level. Run only on a demo stack, because the tests
+write data.
 
-## Cấu hình doanh nghiệp và workflow
+## 5. Enterprise configuration and workflows
 
 ```sh
 node scripts/dxdesk.mjs config validate
@@ -152,29 +162,31 @@ node infra/n8n/validate-workflows.mjs
 node scripts/dxdesk.mjs n8n-reload
 ```
 
-Nguồn danh mục/nhóm/SLA/module là `config/doanh-nghiep/cau-hinh.json`.
-Validate trước apply; xem diff và thử ở demo trước. Thay SLA áp dụng cho phiếu mới,
-không làm mới hạn của phiếu cũ. Không tự sửa `config/doanh-nghiep/modules.json` được sinh ra.
-Workflow nguồn ở `config/doanh-nghiep/workflows/`, giữ ID ổn định. `up` dừng n8n trước khi import/publish
-để tiến trình không đọc trạng thái chuyển tiếp; sau publish mới khởi động n8n. `n8n-reload` kiểm cấu trúc trước
-khi dừng/nạp/bật workflow. Workflow vắng trong thư mục không mặc định bị xóa trên server.
-Sau reload kiểm routing VPN, outbox và thông báo; `node scripts/stack-test.mjs --restart-n8n`
-thử phục hồi sau restart. Không chạy cùng các bài SLA/stack khác trên cùng project.
+The source of categories/teams/SLA/modules is `config/doanh-nghiep/cau-hinh.json`.
+Validate before applying; review the diff and try on a demo first. SLA changes apply to new tickets and do not
+refresh the deadlines of existing tickets. Never edit the generated `config/doanh-nghiep/modules.json` by hand.
+Source workflows are in `config/doanh-nghiep/workflows/` and keep stable IDs. `up` stops n8n before import/publish
+so the process never reads a transitional state, and starts n8n only after publishing. `n8n-reload` checks the
+structure before stopping/loading/activating workflows. A workflow missing from the directory is not deleted from the
+server by default. After a reload, check VPN routing, the outbox and notifications;
+`node scripts/stack-test.mjs --restart-n8n` tests recovery after a restart. Never run it together with other SLA/stack
+tests on the same project.
 
-## Keycloak: realm, người dùng, OTP
+## 6. Keycloak: realm, users, OTP
 
-Realm JSON được import **khi realm chưa tồn tại**. Restart container không ghi đè realm đã có.
-`up` đồng bộ các client/mapper/đơn vị do mã setup quản lý, không thay toàn bộ realm và người dùng.
-Thay đổi lớn: sao lưu CSDL Keycloak, thử trên project tách biệt, review diff rồi cập nhật có kiểm soát
-bằng Admin Console/Admin API. Không xóa realm đang dùng để “nạp lại”: tài khoản, ID và MFA sẽ bị mất.
-Sau thay đổi issuer/khóa, chạy `up` để đồng bộ JWKS và kiểm login Employee/Agent/Manager.
-Hồ sơ OTP có hướng dẫn riêng trong [cài đặt](cai-dat.md); không tắt OTP của người khác để test.
+The realm JSON is imported **only when the realm does not exist yet**. Restarting the container does not overwrite an
+existing realm. `up` syncs the clients/mappers/departments managed by the setup code and does not replace the whole
+realm or the users. For large changes: back up the Keycloak database, test on a separate project, review the diff and
+apply in a controlled way through the Admin Console/Admin API. Never delete a realm in use to "reload" it: accounts,
+IDs and MFA would be lost. After changing the issuer/keys, run `up` to sync JWKS and check Employee/Agent/Manager
+sign-in. The OTP profile has its own instructions in [installation](cai-dat.md); never disable someone else's OTP to
+test.
 
-Nhập nhân viên CSV: chạy `node scripts/dxdesk.mjs import-nhan-vien --help`, dùng chế độ offline/chạy thử
-trước `--thuc-hien`. Tệp mật khẩu xuất ra để ngoài kho, chuyển riêng và yêu cầu đổi lần đầu;
-không đưa vào ảnh, commit, issue hoặc log nghiệm thu.
+CSV employee import: run `node scripts/dxdesk.mjs import-nhan-vien --help` and use the offline/dry-run modes before
+`--thuc-hien`. The exported password file stays outside the repository, is handed over separately and requires a
+change on first sign-in; never put it in screenshots, commits, issues or acceptance logs.
 
-## Xem log và xử lý lỗi
+## 7. Logs and troubleshooting
 
 ```sh
 docker compose --env-file .env -f infra/compose/docker-compose.yml ps
@@ -183,73 +195,77 @@ docker compose --env-file .env -f infra/compose/docker-compose.yml logs --tail 1
 docker compose --env-file .env -f infra/compose/docker-compose.yml logs --tail 100 assistant wiki-index
 ```
 
-`n8n-publish` là tiến trình nạp/kích hoạt workflow; publisher outbox chạy cùng API.
-Không công bố `.env`, `docker inspect`, token trong request hoặc log thô chưa kiểm/che bí mật.
+`n8n-publish` is the process that loads/activates workflows; the outbox publisher runs inside the API.
+Never publish `.env`, `docker inspect` output, tokens in requests or raw logs that have not been checked/masked for
+secrets.
 
-| Hiện tượng | Kiểm tra / hành động |
+| Symptom | Check / action |
 |---|---|
-| 401/403 sau SSO | Issuer/audience, thời gian hệ thống, mapper client, JWKS; đăng nhập lại sau `up`, không in JWT |
-| 502 sau build API/web | Chạy `up` để gateway nạp lại upstream, kiểm health API, không sửa runtime YAML được sinh |
-| Phiếu chưa tự định tuyến | Automation bật chưa, workflow active, n8n/publisher và outbox; thử fixture VPN, không phát lại hàng loạt |
-| Thông báo trùng/thiếu | Đối chiếu event ID và idempotency; thông báo chỉ loại sự kiện + ID, không đưa nội dung phiếu vào chat |
-| Tệp bị chặn/chưa tải được | ClamAV, kết quả quét, quyền phiếu; URL ký hết hạn thì xin lại, không mở Seaweed ra Internet |
-| AI chưa sẵn sàng | `AI_API_KEY` local, model/provider, log assistant/wiki-index, chỉ mục Qdrant; restart assistant sau đổi config |
-| Micro không hoạt động | API của trình duyệt, quyền micro, HTTPS/localhost; tiếp tục nhập chữ, không cần thêm khóa AI |
-| Migration checksum mismatch | Dừng cập nhật, đối chiếu file với Git và người đã triển khai; thêm migration sửa thay vì sửa file cũ |
+| 401/403 after SSO | Issuer/audience, system clock, client mappers, JWKS; sign in again after `up`; never print JWTs |
+| 502 after building API/web | Run `up` so the gateway reloads upstreams, check API health; never edit the generated runtime YAML |
+| Ticket not routed automatically | Automation enabled, workflow active, n8n/publisher and outbox; try the VPN fixture; never replay in bulk |
+| Duplicate/missing notifications | Compare event IDs and idempotency; notifications carry only event kind + ID, never ticket content in chat |
+| File blocked/not downloadable | ClamAV, scan result, ticket permissions; request a new signed URL when expired; never expose SeaweedFS to the Internet |
+| AI not ready | Local `AI_API_KEY`, model/provider, assistant/wiki-index logs, Qdrant index; restart the assistant after config changes |
+| Microphone not working | Browser API, microphone permission, HTTPS/localhost; keep typing; no extra AI key needed |
+| Migration checksum mismatch | Stop the update, compare the file with Git and whoever deployed; add a fixing migration instead of editing the old file |
 
-APISIX dùng `infra/apisix/apisix.yaml`; `runtime.yaml` sinh từ nguồn và JWKS.
-Không sửa tay tệp sinh. AI topic ở `config/doanh-nghiep/assistant.json`; chạy unit/evaluation
-rồi restart assistant. Đổi khóa AI trong `.env`, chạy lại `up` để môi trường container được cập nhật.
+APISIX uses `infra/apisix/apisix.yaml`; `runtime.yaml` is generated from the source and JWKS.
+Never edit generated files by hand. AI topics are in `config/doanh-nghiep/assistant.json`; run the unit/evaluation
+tests, then restart the assistant. Change the AI key in `.env` and run `up` again so the container environment is
+updated.
 
-## Sao lưu và khôi phục
+## 8. Backup and restore
 
 ```sh
 node scripts/dxdesk.mjs backup
 ```
 
-Xếp lịch **một phiên bảo trì**: backup tạm dừng các dịch vụ ghi đang chạy để DB và tệp cùng trạng thái,
-rồi bật lại trong `finally`. Nếu gateway vốn chạy, APISIX được restart sau writers để bỏ IP upstream cũ.
-Chỉ báo hoàn tất khi phục hồi dịch vụ xong. Nếu báo lỗi phục hồi, archive hoàn chỉnh được giữ;
-kiểm dịch vụ/gateway và `verify` trước khi mở lại cho người dùng. Gateway vốn tắt không tự bật.
-Sao lưu gồm roles, các CSDL của hồ sơ, SeaweedFS và manifest SHA-256; `.env` **không nằm trong bản sao**.
-Giữ `.env`, khóa mã hóa n8n và bí mật liên quan riêng trong nơi bảo mật. Thiếu khóa cũ có thể khiến
-credentials không giải mã được dù dữ liệu DB đã phục hồi. Qdrant có thể dựng lại từ Wiki nguồn.
+Schedule it in **a maintenance window**: backup pauses the running writer services so databases and files are in the
+same state, then restarts them in `finally`. If the gateway was running, APISIX is restarted after the writers to drop
+old upstream IPs. Completion is reported only after the services have resumed. If a resume error is reported, the
+complete archive is kept; check the services/gateway and `verify` before reopening to users. A gateway that was stopped
+is not started. The backup contains roles, the databases of the profile, SeaweedFS and a SHA-256 manifest; `.env` is
+**not in the backup**. Keep `.env`, the n8n encryption key and related secrets separately in a secure place. Without
+the old key, credentials may not decrypt even though the database was restored. Qdrant can be rebuilt from the Wiki
+sources.
 
-Lưu mặc định trong `.local/backups`, cấu hình `BACKUP_DIR`/`BACKUP_KEEP` xem [cài đặt](cai-dat.md).
-Kiểm manifest, copy ra thiết bị/kho tách máy, giới hạn người đọc và diễn tập phục hồi định kỳ.
-Khóa thao tác trong `.local/backup-locks` ngăn hai lần backup/restore trên cùng project.
-Nếu tiến trình bị kill để lại khóa, xác nhận không còn tác vụ chạy và đúng project trước khi xử lý khóa;
-không xóa khóa để chạy chồng tác vụ.
+Backups are stored in `.local/backups` by default; `BACKUP_DIR`/`BACKUP_KEEP` are described in
+[installation](cai-dat.md). Check the manifest, copy to a separate device/storage, limit who can read it and rehearse
+restores regularly. The lock in `.local/backup-locks` prevents two backups/restores on the same project.
+If a killed process leaves a lock, confirm that no task is still running and that it is the right project before
+dealing with the lock; never delete the lock to run tasks on top of each other.
 
 ```sh
-# Chỉ chạy trên project đích đã xác định và được phép thay toàn bộ dữ liệu:
-node scripts/dxdesk.mjs restore <thu-muc-ban-sao> --xac-nhan
+# Run only on a target project that is identified and allowed to have all its data replaced:
+node scripts/dxdesk.mjs restore <backup-directory> --xac-nhan
 node scripts/dxdesk.mjs up
 node scripts/dxdesk.mjs verify
 ```
 
-**Restore xóa/thay CSDL và nội dung SeaweedFS của project đích.** Kiểm đường dẫn, manifest,
-profile, phiên bản chính PostgreSQL và project trước khi xác nhận. Script kiểm checksum/cấu trúc
-archive trước khi dừng/xóa; lỗi khi đã phục hồi một phần vẫn cần người vận hành xử lý,
-không có cam kết tự rollback toàn stack. Không tiếp tục phục vụ từ trạng thái phục hồi dở.
-Diễn tập vào project/volume riêng, không dùng bản đang phục vụ làm nơi thử. Đối chiếu số dòng,
-vai trò RLS, tệp tải SHA-256, đăng nhập và `verify`, rồi mới công nhận phục hồi thành công.
-VPS/lịch sao lưu tự động chỉ coi là đã bật khi có log lần chạy và người chịu trách nhiệm xác nhận.
+**Restore deletes/replaces the databases and SeaweedFS content of the target project.** Check the path, manifest,
+profile, PostgreSQL major version and project before confirming. The script checks the archive checksums/structure
+before stopping/deleting anything; an error after a partial restore still needs an operator, and there is no promise
+of an automatic rollback of the whole stack. Never keep serving from a half-restored state. Rehearse on a separate
+project/volume, never on the instance in service. Compare row counts, RLS roles, SHA-256 of downloaded files, sign-in
+and `verify` before declaring the restore successful. A VPS or automatic backup schedule counts as enabled only when
+there are run logs and a responsible person has confirmed it.
 
-## Nghiệm thu một phiên bản source
+## 9. Accepting a source version
 
 ```sh
-# Cây Git sạch, chỉ chạy ở demo: tạo dữ liệu giả lập, restart n8n và thử SLA thật.
+# Clean Git tree, demo only: creates synthetic data, restarts n8n and tests a real SLA.
 node tools/testing/regression.mjs --allow-demo-writes
-# Chạy riêng một nhóm, vẫn tuần tự:
+# Run one group only, still sequentially:
 node tools/testing/regression.mjs --allow-demo-writes --only=verify,requester-reopen
 ```
 
-Runner ghi SHA/tree, OS/Node/Docker, profile, thời gian và cả bài fail vào
-`.local/reports/regression-<thoi-gian>/report.json`; log lọc các bí mật đã biết trong `.env`.
-Kiểm `cleaned_up` của bài OTP/CSV: hoàn thành các bước nghiệp vụ nhưng chưa dọn fixture vẫn là bài fail.
-Kiểm restart n8n chỉ bật lại service đã dừng bằng `--no-deps`; nạp workflow dùng lệnh riêng ở trên.
-Vẫn review artifact trước khi chia sẻ. Chạy `npm ci --prefix tools/testing` và cài Playwright Chromium trước.
-Các unit/integration/migration chạy riêng theo [CONTRIBUTING](../CONTRIBUTING.md).
-Một host dev đã có volume không được gọi là máy sạch. Kiểm clone/cài mới ở VM/runner mới
-và người khác làm theo hướng dẫn là gate riêng. Đợt #92 hiện nghiệm thu source/PR, **chưa gắn v1.0.0**.
+The runner records the SHA/tree, OS/Node/Docker, profile, timing and failed tests in
+`.local/reports/regression-<time>/report.json`; logs filter the known secrets from `.env`.
+Check `cleaned_up` for the OTP/CSV tests: completing the business steps without cleaning up the fixtures is still a
+failure. The n8n restart check restarts only the stopped service with `--no-deps`; workflows are loaded with the
+separate command above. Still review artifacts before sharing them. Run `npm ci --prefix tools/testing` and install
+Playwright Chromium first. Unit/integration/migration tests run separately as described in
+[CONTRIBUTING](../CONTRIBUTING.md). A development host that already has volumes is not a clean machine. A fresh
+clone/install on a new VM/runner, followed by someone else using the guide, is a separate gate. The #92 round currently
+accepts source/PRs; **v1.0.0 is not tagged yet**.

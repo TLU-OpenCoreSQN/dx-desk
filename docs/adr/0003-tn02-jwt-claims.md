@@ -1,19 +1,19 @@
-# 0003. TN-02 — JWT claims trong giao dịch NestJS
+# 0003. TN-02 — JWT claims inside NestJS transactions
 
-- Trạng thái: TN-02 portable đạt 8/8 integration tests ngày 21/10/2026; chờ nghiệm thu toàn stack.
-- Ngày: 21/10/2026.
-- Người phụ trách: Quyền (TV2), Séc hỗ trợ.
-- Mã: W2-07, TN-02.
+- Status: portable TN-02 passed 8/8 integration tests on 21/10/2026; awaiting full-stack acceptance.
+- Date: 21/10/2026.
+- Owner: Quyền (TV2), with support from Séc.
+- Code: W2-07, TN-02.
 
-## Câu hỏi
+## Question
 
-API NestJS có thể dùng cùng RLS với PostgREST khi ghi PostgreSQL không?
+Can the NestJS API use the same RLS as PostgREST when writing to PostgreSQL?
 
-## Cách triển khai
+## Implementation
 
-API kiểm chữ ký RS256 bằng JWKS, issuer, audience `dxdesk-api`, thời hạn,
-UUID `sub`, role database `authenticated` và vai trò nghiệp vụ.
-Một connection được mượn từ pool cho toàn bộ giao dịch:
+The API verifies the RS256 signature with JWKS, the issuer, audience `dxdesk-api`, expiry,
+a UUID `sub`, the database role `authenticated` and the business roles.
+One connection is borrowed from the pool for the whole transaction:
 
 ```sql
 BEGIN;
@@ -23,17 +23,17 @@ SELECT set_config('request.jwt.claims', $1, true);
 COMMIT;
 ```
 
-`set_config(..., true)` tương đương SET LOCAL nhưng cho phép tham số hóa JSON.
-Lỗi bất kỳ gây ROLLBACK. Nếu rollback lỗi, connection bị loại khỏi pool.
-Không sử dụng SET ở cấp session. Không chạy query nghiệp vụ ngoài transaction.
+`set_config(..., true)` is equivalent to SET LOCAL but allows the JSON to be parameterised.
+Any error causes a ROLLBACK. If the rollback fails, the connection is removed from the pool.
+Session-level SET is never used. No business query runs outside a transaction.
 
-PostgREST kiểm chữ ký và audience, sau đó chạy `private.check_request` kiểm issuer,
-định danh và thời hạn bắt buộc. Kiểm tra exp bổ sung giúp API và PostgREST từ chối
-token hết hạn nhất quán, kể cả khi thư viện PostgREST có độ lệch thời gian cho phép.
-`nbf` nếu có phải là số và đã tới thời điểm hiệu lực; roles phải là mảng chuỗi
-trên cả hai đường truy cập. Không chấp nhận object có khóa Manager thay cho mảng role.
+PostgREST verifies the signature and audience, then runs `private.check_request` to check the issuer,
+identity and required expiry. The extra exp check makes the API and PostgREST reject expired tokens
+consistently, even if the PostgREST library allows some clock skew.
+`nbf`, if present, must be a number and already in effect; roles must be an array of strings
+on both access paths. An object with a Manager key is not accepted in place of the roles array.
 
-## Thử nghiệm tái lập
+## Reproducible trial
 
 ```sh
 npm ci --prefix apps/api
@@ -42,34 +42,32 @@ npm ci --prefix tools/testing
 npm run integration --prefix tools/testing
 ```
 
-Harness tạo PostgreSQL 17.10 portable độc lập, PostgREST 16.4 chính thức (SHA-256
-kiểm chứng), JWKS RSA thử nghiệm và ứng dụng NestJS thật qua HTTP.
-Không dùng mock database, mock PostgREST hay bỏ qua xác thực.
-JWT được ký bằng khóa fixture, không phải token từ Keycloak thực.
+The harness creates an independent portable PostgreSQL 17.10, the official PostgREST 16.4 (SHA-256
+verified), a test RSA JWKS and the real NestJS application over HTTP.
+No mock database, mock PostgREST or skipped authentication is used.
+JWTs are signed with a fixture key, not tokens from a real Keycloak.
 
-Các trường hợp: hai Employee chỉ thấy dữ liệu của mình trên cả hai đường; staff
-đọc được; Critical chỉ Manager; cấm giả chủ sở hữu/trạng thái; audit tự sinh;
-rollback không giữ bản ghi; 24 request xen kẽ qua pool 2 connection không lẫn claims;
-token sai chữ ký/issuer/audience/hết hạn bị từ chối.
+Cases: two Employees see only their own data on both paths; staff can read; Critical is Manager-only; forged
+owner/status are blocked; audit is generated automatically; rollback keeps no record; 24 interleaved requests
+through a 2-connection pool never mix claims; tokens with a wrong signature/issuer/audience or expired are rejected.
 
-## Giới hạn và nghiệm thu tiếp theo
+## Limits and further acceptance
 
-Kết quả thực tế: 8/8 bài kiểm thử đạt, gồm RLS trên cả hai đường truy cập,
-token không hợp lệ, chống giả chủ sở hữu, audit, rollback và pool đồng thời.
-Giữ phương án dùng chung RLS. Lượt TN-02 này dùng JWT fixture, không xác nhận
-đăng nhập Keycloak thực. Kiểm thử bổ sung `tools/testing/native-sso.mjs` đã đạt
-10/10 ngày 21/10/2026 với Keycloak 26.8.1 thật: trình duyệt đăng nhập PKCE,
-tạo ticket/thiết bị, cùng token kiểm RLS API/PostgREST, refresh và logout.
-Hai bộ kiểm thử bổ sung cho nhau, không thay thế phạm vi của nhau.
+Actual result: 8/8 tests passed, covering RLS on both access paths, invalid tokens, forged owner prevention,
+audit, rollback and the concurrent pool.
+The shared RLS approach is kept. This TN-02 run used fixture JWTs and does not confirm a real Keycloak sign-in.
+The additional test `tools/testing/native-sso.mjs` passed 10/10 on 21/10/2026 with a real Keycloak 26.8.1:
+browser PKCE sign-in, creating tickets/devices, the same token checking RLS on API/PostgREST, refresh and logout.
+The two test suites complement each other and do not replace each other's scope.
 
-Compose ghim PostgreSQL 17.11; bản portable kiểm thử là 17.10.
-Máy hiện chưa có Docker nên chưa kiểm chứng đường đi Keycloak/APISIX xuyên suốt.
-Harness native dùng Vite proxy thẳng NestJS và không khởi chạy APISIX/n8n.
-Chạy `node scripts/stack-test.mjs --restart-n8n` sau `make up` để đóng tiêu chí này.
-CI có job riêng cho stack, kết quả chỉ được coi là đạt sau khi GitHub chạy thật.
+Compose pins PostgreSQL 17.11; the portable test build is 17.10.
+The machine has no Docker yet, so the end-to-end Keycloak/APISIX path is not verified.
+The native harness uses a Vite proxy straight to NestJS and does not start APISIX/n8n.
+Run `node scripts/stack-test.mjs --restart-n8n` after `make up` to close this criterion.
+CI has a separate stack job; its result counts as a pass only after GitHub actually runs it.
 
-Nếu TN-02 thất bại trong môi trường mục tiêu và không sửa được trong thời hạn,
-phương án dự phòng theo slide là kiểm quyền trong API, giữ RLS cho PostgREST và ghi
-rõ nguyên nhân. Chưa bật phương án dự phòng vì cần giữ một nguồn quy tắc quyền.
+If TN-02 fails in the target environment and cannot be fixed in time, the fallback from the slides is to check
+permissions in the API, keep RLS for PostgREST and document the cause. The fallback is not enabled because a
+single source of permission rules must be kept.
 
-Tham khảo: [PostgREST transactions](https://postgrest.org/en/stable/references/transactions.html).
+Reference: [PostgREST transactions](https://postgrest.org/en/stable/references/transactions.html).

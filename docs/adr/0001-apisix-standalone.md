@@ -1,68 +1,68 @@
-# 0001. APISIX chạy chế độ standalone
+# 0001. APISIX in standalone mode
 
-- Trạng thái: Đã chốt
-- Ngày: 19/10/2026
-- Người ghi: TV1 (Nền tảng và DevOps)
+- Status: Decided
+- Date: 19/10/2026
+- Recorded by: TV1 (Platform and DevOps)
 
-## Bối cảnh
+## Context
 
-Apache APISIX là cổng API, điểm vào duy nhất của Tầng 1 (`http://localhost:9080`). Mọi lời gọi tới PostgREST (`/rest/`) và webhook n8n (`/webhook/`) đều đi qua đây.
+Apache APISIX is the API gateway and the single entry point of Tier 1 (`http://localhost:9080`). Every call to PostgREST (`/rest/`) and to n8n webhooks (`/webhook/`) goes through it.
 
-APISIX có hai cách lưu cấu hình route và plugin:
+APISIX can store route and plugin configuration in two ways:
 
-- **Chế độ truyền thống**: cấu hình nằm trong etcd, thay đổi qua Admin API hoặc APISIX Dashboard.
-- **Chế độ standalone**: cấu hình đọc từ tệp YAML, không cần etcd.
+- **Traditional mode**: configuration lives in etcd and is changed through the Admin API or the APISIX Dashboard.
+- **Standalone mode**: configuration is read from a YAML file, without etcd.
 
-Ràng buộc của dự án:
+Project constraints:
 
-- Kế hoạch triển khai yêu cầu route và plugin APISIX được xuất ra tệp và lưu trong kho (tiêu chí PoF: cấu hình dạng mã).
-- Người ngoài đội phải dựng được hệ thống từ máy sạch bằng `cp .env.example .env && make up`, không sửa tay tệp nào khác.
-- Tầng 1 đã có 7 dịch vụ; đội chỉ có 3 người và hạn chót nộp bài là 06/12/2026.
+- The implementation plan requires APISIX routes and plugins to be exported to files and kept in the repository (PoF criterion: configuration as code).
+- Someone outside the team must be able to build the system on a clean machine with `cp .env.example .env && make up`, without editing any other file by hand.
+- Tier 1 already has 7 services; the team has only 3 people and the submission deadline is 06/12/2026.
 
-## Quyết định
+## Decision
 
-Chạy APISIX ở chế độ standalone với `config_provider: yaml`.
+Run APISIX in standalone mode with `config_provider: yaml`.
 
 - `infra/apisix/config.yaml`: `deployment.role: data_plane`, `config_provider: yaml`.
-- `infra/apisix/apisix.yaml`: toàn bộ route và plugin. Tệp phải kết thúc bằng dòng `#END`.
-- Hai tệp được bind-mount chỉ đọc vào container `apisix` (`infra/compose/docker-compose.yml`). Image ghim phiên bản qua `APISIX_VERSION` (hiện là `3.19.0-debian`).
-- Không chạy etcd, không mở Admin API.
+- `infra/apisix/apisix.yaml`: all routes and plugins. The file must end with the line `#END`.
+- Both files are bind-mounted read-only into the `apisix` container (`infra/compose/docker-compose.yml`). The image version is pinned through `APISIX_VERSION` (currently `3.19.0-debian`).
+- No etcd, no Admin API.
 
-## Phương án đã xem xét
+## Options considered
 
-| Phương án | Ưu điểm | Nhược điểm | Kết luận |
+| Option | Pros | Cons | Conclusion |
 |---|---|---|---|
-| Truyền thống (etcd + Admin API) | Sửa route khi đang chạy, có Dashboard | Thêm dịch vụ etcd; cấu hình nằm trong CSDL chứ không nằm trong kho; phải có bước nạp route sau `make up` | Loại |
-| Standalone (YAML) | Không thêm dịch vụ; route là tệp được review qua pull request; `make reset` về đúng trạng thái trong kho | Không có Admin API và Dashboard; sửa route phải sửa tệp | Chọn |
+| Traditional (etcd + Admin API) | Routes can be edited at runtime; Dashboard available | Extra etcd service; configuration lives in a database rather than the repository; a route-loading step is needed after `make up` | Rejected |
+| Standalone (YAML) | No extra service; routes are a file reviewed through pull requests; `make reset` returns exactly to the repository state | No Admin API or Dashboard; changing routes means editing the file | Chosen |
 
-## Kết quả
+## Result
 
-- Tầng 1 chạy với 7 dịch vụ ở trạng thái healthy (commit `9b1f401`), trong đó có `apisix`.
-- Ba route hiện có: `healthz` (plugin `mocking`, dùng cho healthcheck), `rest` (rewrite `/rest/*` sang `postgrest:3000`), `n8n-webhook` (`/webhook/*` sang `n8n:5678`).
-- Healthcheck của container gọi `/healthz` qua `/dev/tcp` của bash, vì image APISIX không có `curl`.
+- Tier 1 runs with 7 healthy services (commit `9b1f401`), including `apisix`.
+- Three routes exist: `healthz` (plugin `mocking`, used for the healthcheck), `rest` (rewrites `/rest/*` to `postgrest:3000`), `n8n-webhook` (`/webhook/*` to `n8n:5678`).
+- The container healthcheck calls `/healthz` through bash's `/dev/tcp`, because the APISIX image has no `curl`.
 
-## Hệ quả
+## Consequences
 
-- **Thay đổi route đi theo quy trình thông thường**: sửa `infra/apisix/apisix.yaml`, mở pull request, CI kiểm tra. Không ai sửa route trực tiếp trên môi trường chạy được.
-- **Công việc W3-07** (openid-connect, giới hạn tần suất, nhật ký) cũng là sửa `apisix.yaml`, không cần Admin API.
-- **Mất Dashboard**: đội không có giao diện để xem hay sửa route. Phải xem trực tiếp tệp YAML.
-- **Cú pháp YAML sai làm hỏng cả cổng** thay vì chỉ một route; cần kiểm tra tệp trước khi gộp (mục việc cần làm bên dưới).
-- **Không chia sẻ cấu hình giữa nhiều nút APISIX**: chấp nhận được vì sản phẩm dự thi chỉ chạy một nút. Nếu sau này cần mở rộng ngang, phải xem lại quyết định này bằng ADR mới.
-- **Kiểm tra token chưa nằm ở APISIX**: hiện APISIX chỉ định tuyến và chuyển token nguyên vẹn, PostgREST tự kiểm tra chữ ký (xem `scripts/sync-jwks.sh`). Việc chuyển phần này sang APISIX thuộc W3-07, không thuộc quyết định này.
+- **Route changes follow the normal process**: edit `infra/apisix/apisix.yaml`, open a pull request, CI checks it. Nobody can edit routes directly in a running environment.
+- **Work item W3-07** (openid-connect, rate limiting, logging) is also an edit to `apisix.yaml` and needs no Admin API.
+- **No Dashboard**: the team has no UI to view or edit routes and must read the YAML file directly.
+- **Invalid YAML breaks the whole gateway** rather than a single route; the file must be checked before merging (see the follow-up below).
+- **No shared configuration across several APISIX nodes**: acceptable because the competition product runs a single node. Scaling out later requires revisiting this decision in a new ADR.
+- **Token verification is not at APISIX yet**: APISIX currently only routes and passes the token through unchanged; PostgREST verifies the signature itself (see `scripts/sync-jwks.sh`). Moving this into APISIX belongs to W3-07, not to this decision.
 
-## Việc cần làm / chưa kiểm chứng
+## Follow-up / not yet verified
 
-- ~~Thêm bước kiểm tra cú pháp `apisix.yaml` vào CI.~~ Đã làm: job `kiểm tra apisix.yaml` chạy `scripts/check-apisix.sh`, nạp tệp bằng đúng image APISIX trong `.env.example`. Thử trên máy với bốn tệp lỗi: thiếu `#END`, sai cú pháp YAML và plugin không tồn tại bị chặn; `upstream.type` sai giá trị thì APISIX vẫn nhận (chỉ báo lỗi khi có yêu cầu thật tới route), nên kiểm tra này không bắt được loại lỗi đó.
+- ~~Add an `apisix.yaml` syntax check to CI.~~ Done: the job `kiểm tra apisix.yaml` runs `scripts/check-apisix.sh`, loading the file with the exact APISIX image from `.env.example`. Tested locally with four broken files: a missing `#END`, invalid YAML syntax and a non-existent plugin are blocked; an invalid `upstream.type` value is still accepted by APISIX (it only errors when a real request hits the route), so this check does not catch that kind of error.
 
-## Biên bản thử nạp lại cấu hình (20/10/2026)
+## Configuration reload trial (20/10/2026)
 
-Môi trường: Docker Desktop trên Windows 11, APISIX 3.19.0, tệp `apisix.yaml` bind-mount chỉ đọc. Mỗi lần thử thêm hoặc bỏ một route tạm `/reload-test` (plugin `mocking`) rồi gọi `GET http://localhost:9080/reload-test`, không khởi động lại container.
+Environment: Docker Desktop on Windows 11, APISIX 3.19.0, `apisix.yaml` bind-mounted read-only. Each attempt added or removed a temporary route `/reload-test` (plugin `mocking`) and then called `GET http://localhost:9080/reload-test`, without restarting the container.
 
-| Cách sửa tệp | Kết quả | Thời gian có hiệu lực |
+| How the file was changed | Result | Time to take effect |
 |---|---|---|
-| Ghi đè nội dung tại chỗ (giữ nguyên inode) | Route xuất hiện; nhật ký có `config file ... apisix.yaml reloaded` | khoảng 0,5 giây |
-| Gỡ route bằng ghi đè tại chỗ | Trả về 404 trở lại | khoảng 0,6 giây |
-| Ghi tệp tạm rồi đổi tên thay tệp gốc (inode mới, giống nhiều trình soạn thảo) | Route xuất hiện | khoảng 1 giây |
-| Gỡ route bằng cách thay tệp như trên | Trả về 404 trở lại | khoảng 1 giây |
+| Overwrite in place (same inode) | Route appears; log shows `config file ... apisix.yaml reloaded` | about 0.5 seconds |
+| Remove the route by overwriting in place | Back to 404 | about 0.6 seconds |
+| Write a temporary file and rename it over the original (new inode, as many editors do) | Route appears | about 1 second |
+| Remove the route by replacing the file as above | Back to 404 | about 1 second |
 
-Kết luận: sửa `infra/apisix/apisix.yaml` có hiệu lực sau chừng một giây, không cần `docker compose restart apisix`, kể cả khi trình soạn thảo thay tệp bằng inode mới. Chỉ thử được một route tạm; chưa thử trên Linux hay macOS và chưa thử khi tệp có lỗi cú pháp. Sau thử nghiệm đã khôi phục `apisix.yaml` về đúng nội dung trong kho (`git diff` trống).
+Conclusion: edits to `infra/apisix/apisix.yaml` take effect after about one second without `docker compose restart apisix`, even when the editor replaces the file with a new inode. Only one temporary route was tested; Linux and macOS were not tested, nor was a file with syntax errors. After the trial, `apisix.yaml` was restored to the repository content (`git diff` empty).
