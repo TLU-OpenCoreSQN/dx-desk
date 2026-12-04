@@ -125,7 +125,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                 role="listitem"
                 aria-current={isCurrent ? 'step' : undefined}
                 aria-label={isCompleted ? `Bước ${index + 1}: ${step.label} đã hoàn thành` : undefined}
-                className="relative flex flex-1 flex-row items-center gap-3 sm:flex-col sm:items-center sm:gap-2 sm:text-center"
+                className="relative flex min-w-0 flex-1 flex-row items-center gap-3 sm:flex-col sm:items-center sm:gap-2 sm:text-center"
               >
                 {/* Connecting Line for desktop */}
                 {index > 0 && (
@@ -154,7 +154,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
                 </div>
 
                 {/* Step Text */}
-                <div className="flex flex-col sm:items-center">
+                <div className="flex min-w-0 max-w-full flex-col sm:items-center">
                   <span
                     className={`text-xs font-semibold ${
                       isCurrent

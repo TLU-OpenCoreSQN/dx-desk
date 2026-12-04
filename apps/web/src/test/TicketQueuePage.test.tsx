@@ -35,6 +35,7 @@ describe('server-side ticket queues', () => {
   beforeEach(() => {
     vi.restoreAllMocks(); authorize(['Agent']);
     vi.spyOn(api, 'getTickets').mockResolvedValue(response());
+    vi.spyOn(api, 'getCategories').mockResolvedValue({ data: [] });
     vi.spyOn(api, 'getTeams').mockResolvedValue({ data: [
       { id: 'team-network', name: 'Hạ tầng mạng', active: true, members: [{ user_id: 'agent-1', display_name: 'Kỹ thuật viên Một', active: true }] },
       { id: 'team-other', name: 'Nhóm khác', active: true, members: [] },
@@ -180,5 +181,39 @@ describe('server-side ticket queues', () => {
     await screen.findByText(/Phiếu vừa được người khác cập nhật/);
     expect(update).toHaveBeenCalledExactlyOnceWith(ticket.id, { to: 'assigned', expected_version: 7 });
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  });
+it('shows Vietnamese labels for form fields in approvals and quick view, falling back to the stored key', async () => {
+    authorize(['Manager']);
+    vi.mocked(api.getCategories).mockResolvedValue({ data: [{ id: 'vpn', code: 'access', name: 'Cấp quyền', requirement_fields: [
+      { key: 'system_name', label: 'Tên hệ thống', required: true }, { key: 'valid_until', label: 'Thời hạn sử dụng quyền', required: true }] }] });
+    vi.mocked(api.getTickets).mockResolvedValue(response([{ ...ticket, status: 'pending_approval',
+      request_fields: { system_name: 'Phần mềm kế toán', valid_until: '2026-12-31', legacy_key: 'dữ liệu cũ' } }]));
+    mount(true);
+    await screen.findByText('Phần mềm kế toán');
+    expect(screen.getByText('Tên hệ thống')).toBeInTheDocument();
+    expect(screen.getByText('Thời hạn sử dụng quyền')).toBeInTheDocument();
+    expect(screen.queryByText('system_name')).not.toBeInTheDocument();
+    expect(screen.queryByText('valid_until')).not.toBeInTheDocument();
+    expect(screen.getByText('legacy_key')).toBeInTheDocument();
+  });
+
+  it('keeps showing the stored keys when categories cannot be loaded', async () => {
+    authorize(['Manager']);
+    vi.mocked(api.getCategories).mockRejectedValue(new api.ApiClientError(500, 'lỗi'));
+    vi.mocked(api.getTickets).mockResolvedValue(response([{ ...ticket, status: 'pending_approval', request_fields: { system_name: 'Phần mềm kế toán' } }]));
+    mount(true);
+    await screen.findByText('Phần mềm kế toán');
+    expect(screen.getByText('system_name')).toBeInTheDocument();
+  });
+
+  it('uses the same labels in the work queue quick view', async () => {
+    vi.mocked(api.getCategories).mockResolvedValue({ data: [{ id: 'vpn', code: 'vpn', name: 'VPN', requirement_fields: [
+      { key: 'client_version', label: 'Phiên bản client VPN', required: true }] }] });
+    vi.mocked(api.getTickets).mockResolvedValue(response([{ ...ticket, request_fields: { client_version: 'OpenVPN 4.2' } }]));
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: ticket.title }));
+    const preview = await screen.findByRole('complementary');
+    expect(await within(preview).findByText('Phiên bản client VPN')).toBeInTheDocument();
+    expect(within(preview).queryByText('client_version')).not.toBeInTheDocument();
   });
 });

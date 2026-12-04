@@ -205,3 +205,21 @@ describe('handover document (W5-03)', () => {
     }
   });
 });
+
+describe('long unbroken text', () => {
+  it('lets reason and history wrap anywhere so a long string cannot widen the page', async () => {
+    const reason = 'a'.repeat(2000);
+    rest.listRequests.mockImplementation(async (_user: CurrentUser, queue: string) => queue === 'mine' ? [row({ reason })] : []);
+    rest.listEvents.mockResolvedValue([{ id: 'e1', request_id: 'r', actor_id: 'employee-a', actor_type: 'user', actor_name: 'employee.a',
+      from_status: null, to_status: 'pending', note: 'b'.repeat(500), created_at: '2026-11-12T02:00:00Z' }]);
+    render(<Workspace user={employee} />);
+    const text = await screen.findByText(reason);
+    // jsdom không dàn trang, nên kiểm lớp ngắt chữ; độ rộng thật đã đo bằng trình duyệt thật.
+    expect(text.className).toContain('[overflow-wrap:anywhere]');
+    expect(text.className).not.toContain('break-words');
+    await userEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
+    const history = await screen.findByRole('list', { name: 'Lịch sử xử lý' });
+    expect(within(history).getByText(/b{500}/).className).toContain('[overflow-wrap:anywhere]');
+    expect(screen.getByRole('article').className).toContain('min-w-0');
+  });
+});

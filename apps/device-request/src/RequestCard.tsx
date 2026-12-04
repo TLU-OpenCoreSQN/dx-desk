@@ -87,7 +87,7 @@ export function RequestCard({ request, user, onChanged }: { request: DeviceReque
   }
 
   return (
-    <article aria-label={`Đề nghị ${shortId(request.id)}`} className="dx-card dx-card-hover rounded-lg p-4 sm:p-5 relative">
+    <article aria-label={`Đề nghị ${shortId(request.id)}`} className="dx-card dx-card-hover min-w-0 rounded-lg p-4 sm:p-5 relative">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-content">{DEVICE_LABELS[request.device_type]} × {request.quantity}</h3>
@@ -100,7 +100,7 @@ export function RequestCard({ request, user, onChanged }: { request: DeviceReque
           {STATUS_LABELS[request.status]}
         </span>
       </div>
-      <p className="mt-2.5 whitespace-pre-wrap break-words text-sm text-content leading-relaxed">{request.reason}</p>
+      <p className="mt-2.5 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm text-content leading-relaxed">{request.reason}</p>
       <DeviceWorkflowStepper request={request} />
 
       {rejecting && (
@@ -141,7 +141,7 @@ export function RequestCard({ request, user, onChanged }: { request: DeviceReque
       {events && (
         <ul className="mt-3.5 grid gap-1.5 border-t border-edge pt-3 text-xs text-muted" aria-label="Lịch sử xử lý">
           {events.map(event => (
-            <li key={event.id} className="rounded-md border border-edge-subtle bg-surface-warm/40 px-3 py-1.5">
+            <li key={event.id} className="min-w-0 rounded-md border border-edge-subtle bg-surface-warm/40 px-3 py-1.5 [overflow-wrap:anywhere]">
               {formatTime(event.created_at)} - {event.from_status ? STATUS_LABELS[event.to_status] : 'Gửi đề nghị'} -{' '}
               {event.actor_type === 'user' ? event.actor_name || 'Người dùng' : 'Hệ thống'}
               {event.note ? ` - ${event.note}` : ''}

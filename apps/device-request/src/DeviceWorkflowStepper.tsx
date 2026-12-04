@@ -28,10 +28,10 @@ export function DeviceWorkflowStepper({
             <span>Yêu cầu đã bị từ chối</span>
           </div>
           {request.decision_note && (
-            <p className="mt-1.5 font-medium">Lý do từ chối: {request.decision_note}</p>
+            <p className="mt-1.5 font-medium [overflow-wrap:anywhere]">Lý do từ chối: {request.decision_note}</p>
           )}
           {request.decided_by && (
-            <p className="mt-1 text-[11px] opacity-80">Người quyết định: {request.decided_by}</p>
+            <p className="mt-1 text-[11px] opacity-80 [overflow-wrap:anywhere]">Người quyết định: {request.decided_by}</p>
           )}
         </div>
       ) : (

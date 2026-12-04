@@ -112,7 +112,7 @@ export function Workspace({ user }: { user: CurrentUser }) {
           )}
         </section>
 
-        <div className="grid content-start gap-6">
+        <div className="grid min-w-0 content-start gap-6">
           {(isManager || isAgent) && (
             <RequestSection id="waiting" title={isManager && !isAgent ? `Chờ bạn duyệt · đơn vị ${user.department ?? '-'}` : 'Chờ bạn xử lý'}
               empty="Không có đề nghị nào đang chờ bạn." revision={revision} user={user} onChanged={reload} />
@@ -175,7 +175,7 @@ function RequestSection(props: { id: RequestQueue; title: string; empty: string;
         : (
           <ul className="grid gap-3">
             {result.rows.map(row => (
-              <li key={row.id}><RequestCard request={row} user={props.user} onChanged={props.onChanged} /></li>
+              <li key={row.id} className="min-w-0"><RequestCard request={row} user={props.user} onChanged={props.onChanged} /></li>
             ))}
           </ul>
         )}

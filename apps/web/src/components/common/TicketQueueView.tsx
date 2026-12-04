@@ -5,8 +5,9 @@ import { FormEvent, KeyboardEvent, RefObject, useCallback, useEffect, useMemo, u
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ExternalLink, Kanban, LayoutList, RefreshCw, Search, SearchX, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { ApiClientError, claimTicket, getTeams, getTickets, updateTicketStatus } from '../../services/api';
-import { Team, Ticket, TicketQueue } from '../../types/api';
+import { ApiClientError, claimTicket, getCategories, getTeams, getTickets, updateTicketStatus } from '../../services/api';
+import { RequirementField, Team, Ticket, TicketQueue } from '../../types/api';
+import { requestFieldLabel } from '../../lib/requestFields';
 import { computeSlaSnapshot, slaRisk, SlaRisk, SlaSnapshot } from '../../lib/sla';
 import { ErrorMessage } from './ErrorMessage';
 import { LoadingSpinner } from './LoadingSpinner';
@@ -90,6 +91,8 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  // Nhãn trường biểu mẫu theo danh mục; lỗi tải chỉ làm hiện khóa thay cho nhãn, không chặn trang.
+  const [fieldSpecs, setFieldSpecs] = useState<Record<string, RequirementField[]>>({});
   const [total, setTotal] = useState<number | undefined>();
   const [counts, setCounts] = useState<Partial<Record<QueueKey, number>>>({});
   const [loading, setLoading] = useState(true);
@@ -157,6 +160,14 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
     return () => { countRevision.current += 1; };
   }, [loadCounts]);
   useEffect(() => { void loadTeams(); }, [loadTeams]);
+  useEffect(() => {
+    let current = true;
+    void getCategories().then(({ data }) => {
+      if (current) setFieldSpecs(Object.fromEntries(data.map((category) => [category.id, category.requirement_fields ?? []])));
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, []);
+  const fieldLabel = (ticket: Ticket, key: string) => requestFieldLabel(fieldSpecs[ticket.category_id], key);
   useEffect(() => { if (decision) decisionRef.current?.focus(); }, [decision]);
   useEffect(() => { if (notice) noticeRef.current?.focus(); }, [notice]);
 
@@ -285,7 +296,7 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
                     <div><dt className="inline">Phụ trách: </dt><dd className="inline font-semibold text-content">{ticket.assignee_name || ticket.assigned_to || 'Chưa có người nhận'}</dd></div>
                   </dl>
                   {ticket.request_fields && Object.keys(ticket.request_fields).length > 0 && <dl className="space-y-1 rounded-md border border-edge bg-surface-warm p-3 text-xs">
-                    {Object.entries(ticket.request_fields).map(([key, value]) => <div key={key} className="break-words"><dt className="font-semibold text-content">{key}</dt><dd className="text-content-muted">{typeof value === 'string' || typeof value === 'number' ? String(value) : 'Dữ liệu không phải văn bản'}</dd></div>)}
+                    {Object.entries(ticket.request_fields).map(([key, value]) => <div key={key} className="break-words"><dt className="font-semibold text-content">{fieldLabel(ticket, key)}</dt><dd className="text-content-muted">{typeof value === 'string' || typeof value === 'number' ? String(value) : 'Dữ liệu không phải văn bản'}</dd></div>)}
                   </dl>}
                   <TicketSlaInfo ticket={ticket} />
                   <div className="flex flex-wrap items-center gap-2">
@@ -435,7 +446,7 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
                 </ul>
               </div>
               {selected && <PreviewPanel row={selected} headingRef={panelHeadingRef} onClose={closePreview}
-                canClaim={canClaim(selected.ticket)} busy={busyId === selected.ticket.id} disabled={busyId !== null} onClaim={claim} />}
+                canClaim={canClaim(selected.ticket)} busy={busyId === selected.ticket.id} disabled={busyId !== null} onClaim={claim} fieldLabel={fieldLabel} />}
             </div>
           )}
           {pagination}
@@ -492,9 +503,10 @@ function QueueRow({ row, selected, canClaim, busy, disabled, onPreview, onClaim 
 interface PanelProps {
   row: Row; headingRef: RefObject<HTMLHeadingElement>; onClose: () => void;
   canClaim: boolean; busy: boolean; disabled: boolean; onClaim: (ticket: Ticket) => void;
+  fieldLabel: (ticket: Ticket, key: string) => string;
 }
 
-function PreviewPanel({ row, headingRef, onClose, canClaim, busy, disabled, onClaim }: PanelProps) {
+function PreviewPanel({ row, headingRef, onClose, canClaim, busy, disabled, onClaim, fieldLabel }: PanelProps) {
   const { ticket, sla, risk } = row;
   const fields = ticket.request_fields ? Object.entries(ticket.request_fields) : [];
   const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } };
@@ -536,7 +548,7 @@ function PreviewPanel({ row, headingRef, onClose, canClaim, busy, disabled, onCl
         </section>
         {fields.length > 0 && <dl className="space-y-1.5 border-t border-edge-subtle pt-4 text-sm">
           {fields.map(([key, value]) => <div key={key} className="break-words">
-            <dt className="text-xs font-semibold text-content-muted">{key}</dt>
+            <dt className="text-xs font-semibold text-content-muted">{fieldLabel(ticket, key)}</dt>
             <dd className="text-content">{typeof value === 'string' || typeof value === 'number' ? String(value) : 'Dữ liệu không phải văn bản'}</dd>
           </div>)}
         </dl>}
