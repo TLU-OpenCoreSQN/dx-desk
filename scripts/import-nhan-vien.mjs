@@ -29,6 +29,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, parseEnv } from 'node:util';
 import { adminApi, DEPARTMENT_ATTRIBUTE, DEPARTMENT_PATTERN, json } from './setup-directory.mjs';
+import { keycloakAdminUrl } from './accounts.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const COLUMNS = ['tai_khoan', 'ho_ten', 'email', 'vai_tro', 'nhom_xu_ly'];
@@ -288,7 +289,7 @@ export function keycloakDirectory(admin) {
 /** Token client_credentials của dxdesk-automation, dùng cho `/api/system/teams` và `/api/system/roster`. */
 export async function automationApi(env) {
   if (!env.AUTOMATION_CLIENT_SECRET) throw new Error('Thiếu AUTOMATION_CLIENT_SECRET trong .env: cần stack có AUTOMATION_ENABLED=true để tra nhóm xử lý.');
-  const issuer = env.KEYCLOAK_PUBLIC_URL.replace(/\/+$/, '') + '/realms/' + env.KEYCLOAK_REALM;
+  const issuer = keycloakAdminUrl(env) + '/realms/' + env.KEYCLOAK_REALM;
   const service = await json(issuer + '/protocol/openid-connect/token', { method: 'POST', body: new URLSearchParams({
     grant_type: 'client_credentials', client_id: env.AUTOMATION_CLIENT_ID || 'dxdesk-automation', client_secret: env.AUTOMATION_CLIENT_SECRET,
   }) });

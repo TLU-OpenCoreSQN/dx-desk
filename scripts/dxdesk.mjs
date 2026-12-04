@@ -17,15 +17,18 @@
 //
 // Cross-platform alternative to GNU Make (Node >=22.12 + Docker Compose).
 import { spawnSync } from 'node:child_process';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { access, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { isPublic, webPublicUrl } from './accounts.mjs';
 import { checkSecrets, effectiveEnvironment } from './check-secrets.mjs';
 import { renderGateway } from './render-gateway.mjs';
+import { renderPublicRealm } from './render-public-realm.mjs';
 import { demoSeedIdentities, prepareAutomation, setupIdentity, setupChannelsAndRoster } from './setup-automation.mjs';
 import { seedMain } from './seed-synthetic.mjs';
 import { setupDepartments, setupDeviceClient } from './setup-directory.mjs';
+import { setupPublicAccounts } from './setup-public-accounts.mjs';
 import { prepareWiki, setupWiki, setupWikiClient, wikiEnabled, wikiIndexEnabled } from './setup-wiki.mjs';
 import { configureMetabaseReader, metabaseEnabled, prepareMetabase, setupMetabase } from './setup-metabase.mjs';
 import { validateWorkflowDirectory } from '../infra/n8n/validate-workflows.mjs';
@@ -77,7 +80,13 @@ if (!allowed.includes(action)) throw new Error(help);
 let env;
 try { env = parseEnv(await readFile(resolve(root, '.env'), 'utf8')); }
 catch { throw new Error('Thiếu .env. Sao chép .env.example thành .env trước.'); }
-const base = ['compose', '--env-file', resolve(root, '.env'), '-f', resolve(root, 'infra/compose/docker-compose.yml')];
+// Shell wins over .env, as in Compose and the preflight. Kept in memory only: no bootstrap step
+// writes DXDESK_DEPLOYMENT back to .env.
+if (process.env.DXDESK_DEPLOYMENT !== undefined) env.DXDESK_DEPLOYMENT = process.env.DXDESK_DEPLOYMENT;
+// W6-06: the public overlay swaps Keycloak to production mode with the public realm. Every
+// command (up, down, ps, …) uses the same file set so Compose sees one consistent project.
+const base = ['compose', '--env-file', resolve(root, '.env'), '-f', resolve(root, 'infra/compose/docker-compose.yml'),
+  ...(isPublic(env) ? ['-f', resolve(root, 'infra/compose/compose-public.yml')] : [])];
 function compose(...args) {
   const result = spawnSync('docker', [...base, ...args], { cwd: root, stdio: 'inherit', windowsHide: true });
   if (result.error) throw new Error(`Docker chưa sẵn sàng: ${result.error.message}`);
@@ -97,6 +106,19 @@ async function initialize() {
   }, null, 2) + '\n');
   try { await readFile(resolve(root, 'infra/postgrest/jwks.json')); }
   catch { await writeFile(resolve(root, 'infra/postgrest/jwks.json'), '{"keys":[]}\n'); }
+}
+// W6-06: realm for the Internet version, rendered once from the demo realm (no users, no password
+// grant, redirects only to the real domains). An existing file is never overwritten; Keycloak only
+// imports it into an empty volume. After changing a domain, delete the file before a fresh install.
+const publicRealm = resolve(root, '.local/realm-public.json');
+async function preparePublicRealm() {
+  try { await access(publicRealm); return; } catch { /* render below */ }
+  const realm = JSON.parse(await readFile(resolve(root, 'infra/keycloak/realm-dxdesk.json'), 'utf8'));
+  const web = webPublicUrl(env);
+  const rendered = renderPublicRealm(realm, { webOrigin: web, wikiOrigin: wikiEnabled(env) ? env.WIKI_PUBLIC_URL : web });
+  await mkdir(dirname(publicRealm), { recursive: true });
+  await writeFile(publicRealm, JSON.stringify(rendered, null, 2) + '\n', { flag: 'wx' });
+  console.log('Realm public: .local/realm-public.json (không có tài khoản demo).');
 }
 async function syncKeys() {
   const response = await fetch(
@@ -119,10 +141,9 @@ if (action === 'up') {
     // Validate what Compose will actually resolve (shell overrides win), but keep `env` as the
     // .env file: bootstrap steps below write `env` back to .env and must not persist one-off
     // shell values such as COMPOSE_PROFILES or secrets passed from CI.
-    const result = checkSecrets(effectiveEnvironment(env, example, process.env), example);
-    if (result.deployment === 'public') {
-      throw new Error('Public deployment is blocked: localDemo bootstrap is not public-safe. Passing secret preflight is NOT deploy-ready; public identity/proxy hardening requires team decisions.');
-    }
+    // W6-06 (ADR 0010): public không còn bị chặn. Preflight chỉ kiểm tra bí mật/URL; phần còn lại
+    // (realm public, tài khoản thử, proxy HTTPS) do các bước bên dưới và docs/van-hanh.md lo.
+    checkSecrets(effectiveEnvironment(env, example, process.env), example);
   } catch (error) {
     console.error(error.message);
     process.exit(1);
@@ -132,11 +153,13 @@ if (action === 'up') {
   await prepareWiki(root, env);
   await prepareMetabase(root, env);
   await initialize();
+  if (isPublic(env)) await preparePublicRealm();
   compose('up', '-d', '--wait', 'postgres', 'keycloak');
   await setupIdentity(env);
   // W5-02: realm có sẵn volume không nhập lại JSON, nên gán thuộc tính đơn vị qua Admin API.
   await setupDeviceClient(env);
   await setupDepartments(env);
+  await setupPublicAccounts(root, env);
   await setupWikiClient(env);
   migrate();
   if (metabaseEnabled(env)) configureMetabaseReader(base, root);
@@ -180,13 +203,16 @@ if (action === 'up') {
     compose('restart', 'apisix');
     compose('up', '-d', '--wait', 'apisix');
   }
-  console.log(`DX-Desk: http://localhost:${env.APISIX_PORT}`);
+  console.log(`DX-Desk: ${webPublicUrl(env)}`);
   if (wikiEnabled(env)) console.log(`Wiki.js: ${env.WIKI_PUBLIC_URL}`);
   if (metabaseEnabled(env)) console.log(`Metabase: ${env.METABASE_PUBLIC_URL}`);
 } else if (action === 'migrate') {
   migrate();
 } else if (action === 'verify') {
-  const result = spawnSync(process.execPath, [resolve(root, 'scripts/stack-test.mjs')], {
+  // Bản public tắt password grant và không có tài khoản demo, nên stack-test (đăng nhập bằng tài khoản
+  // demo) không chạy được; public-smoke kiểm tra qua HTTPS những gì giám khảo thực sự chạm tới.
+  const script = isPublic(env) ? 'scripts/public-smoke.mjs' : 'scripts/stack-test.mjs';
+  const result = spawnSync(process.execPath, [resolve(root, script)], {
     cwd: root, stdio: 'inherit', windowsHide: true,
   });
   process.exitCode = result.status ?? 1;

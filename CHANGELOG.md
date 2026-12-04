@@ -61,6 +61,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   and `scripts/benchmark.mjs` (it only measured Ollama).
 
 ### Fixed
+- W6-06: the Keycloak healthcheck now requires HTTP 200 from `/health/ready`; it used to match the nested
+  "Graceful Shutdown" `UP` while Keycloak was still initialising, so `up --wait` continued too early (seen with
+  `start` mode as a 503 in the bootstrap). `backup`/`restore` use the public overlay, so restarting the services
+  after a backup no longer recreates Keycloak in `start-dev`.
 - #114: narrow requests to recall saved IT details use the current conversation without loading Wiki/tools.
   Stopping generation preserves the interrupted answer without a false provider error; the input waits until
   conversation creation/history loading finishes so a draft cannot be lost. Removed the idle Enter hint and
@@ -128,6 +132,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   background kept the default blue), and hover in dark mode gets darker instead of lighter.
 
 ### Added
+- W6-06 (ADR 0010): `DXDESK_DEPLOYMENT=public` is no longer blocked. `dxdesk.mjs up` adds the
+  `compose-public.yml` overlay (Keycloak `start` behind an HTTPS proxy, admin console on loopback only), imports the
+  public realm (no demo accounts, password grant off) and creates three test accounts, one per role, with random
+  passwords in `.local/tai-khoan-thu.csv`. Bootstrap scripts call the Keycloak Admin API through `127.0.0.1` in
+  public mode. New `DXDESK_PUBLIC_URL`, Caddy template `infra/proxy/Caddyfile.example`, APISIX `real-ip` for
+  per-client rate limiting behind the proxy, and `verify` runs `scripts/public-smoke.mjs` in public mode.
 - #90 (hardening, not yet accepted on APISIX/a real server): security headers at the gateway with a report-only CSP;
   minimal PostgREST errors (`details`/`hint` removed, so clients reading these two fields no longer receive them);
   automatic checks of loopback ports and pinned images; a tool to create a public realm and an HTTPS reverse proxy

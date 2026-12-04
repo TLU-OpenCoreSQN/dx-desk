@@ -15,10 +15,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
-// Idempotent LOCAL DEMO bootstrap; real Keycloak subjects and a channel-scoped bot.
+// Idempotent automation bootstrap; real Keycloak subjects and a channel-scoped bot. The roster is the
+// demo accounts locally and the public test accounts on the Internet version (scripts/accounts.mjs).
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { isPublic, keycloakAdminUrl, rosterAccounts } from './accounts.mjs';
 
 export async function prepareAutomation(root, env) {
   if (env.AUTOMATION_ENABLED === 'false') return;
@@ -42,11 +44,6 @@ export async function saveAutomationEnv(root, env) {
   }
   await writeFile(resolve(root,'.env'), text);
 }
-function localDemo(env) {
-  if (!['localhost','127.0.0.1','[::1]'].includes(new URL(env.KEYCLOAK_PUBLIC_URL).hostname)) {
-    throw new Error('Automatic demo bootstrap requires a local Keycloak. Configure shared deployments explicitly.');
-  }
-}
 async function json(url, options = {}) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw Object.assign(new Error(`Demo setup HTTP ${response.status}`), {status:response.status});
@@ -55,11 +52,10 @@ async function json(url, options = {}) {
 }
 
 export async function demoSeedIdentities(env) {
-  localDemo(env);
   if (env.AUTOMATION_ENABLED !== 'true' || !env.AUTOMATION_CLIENT_SECRET) {
     throw new Error('Chạy stack demo với automation trước, hoặc dùng --offline cho dry-run.');
   }
-  const base = env.KEYCLOAK_PUBLIC_URL.replace(/\/+$/, '');
+  const base = keycloakAdminUrl(env);
   const issuer = base + '/realms/' + env.KEYCLOAK_REALM;
   const tokenUrl = '/protocol/openid-connect/token';
   const [service, administrator] = await Promise.all([
@@ -76,7 +72,7 @@ export async function demoSeedIdentities(env) {
   const result = await json('http://localhost:' + env.APISIX_PORT + '/api/system/teams', {
     headers: { Authorization: 'Bearer ' + service.access_token },
   });
-  const expected = { 'employee.a': 'Employee', 'employee.b': 'Employee', 'agent.1': 'Agent', 'agent.2': 'Agent', 'manager.1': 'Manager' };
+  const expected = Object.fromEntries(Object.entries(rosterAccounts(env)).map(([username, account]) => [username, account.role]));
   const users = await Promise.all(Object.entries(expected).map(async ([username, role]) => {
     const [user] = await admin('/users?exact=true&username=' + encodeURIComponent(username));
     if (!user?.enabled) throw new Error(`Thiếu tài khoản demo hoạt động ${username}.`);
@@ -92,8 +88,7 @@ export async function demoSeedIdentities(env) {
 }
 export async function setupIdentity(env) {
   if (env.AUTOMATION_ENABLED !== 'true') return;
-  localDemo(env);
-  const base = env.KEYCLOAK_PUBLIC_URL;
+  const base = keycloakAdminUrl(env);
   const adminToken = await json(base+'/realms/master/protocol/openid-connect/token', {method:'POST',body:new URLSearchParams({
     client_id:'admin-cli',grant_type:'password',username:env.KEYCLOAK_ADMIN,password:env.KEYCLOAK_ADMIN_PASSWORD,
   })});
@@ -115,7 +110,9 @@ export async function setupIdentity(env) {
   const current=(await admin('/clients?clientId='+encodeURIComponent(env.AUTOMATION_CLIENT_ID)))[0];
   const service=await admin('/clients/'+current.id+'/service-account-user');
   await admin('/users/'+service.id+'/role-mappings/realm','POST',[role]);
-  // Extra Agent is a demo identity used to prove concurrent team claim semantics.
+  // Extra Agent is a demo identity used to prove concurrent team claim semantics. The public realm has
+  // no demo identities; its test accounts come from setup-public-accounts.mjs.
+  if(isPublic(env))return console.log('Automation client configured (no credentials printed).');
   let agents=await admin('/users?username=agent.2&exact=true');
   if(!agents.length){
     await admin('/users','POST',{username:'agent.2',firstName:'Kỹ thuật viên',lastName:'2',email:'agent.2@dxdesk.local',enabled:true,
@@ -127,22 +124,22 @@ export async function setupIdentity(env) {
 }
 export async function setupChannelsAndRoster(root,env) {
   if(env.AUTOMATION_ENABLED!=='true')return;
-  localDemo(env);
-  const issuer=env.KEYCLOAK_PUBLIC_URL+'/realms/'+env.KEYCLOAK_REALM;
+  const base=keycloakAdminUrl(env);
+  const issuer=base+'/realms/'+env.KEYCLOAK_REALM;
   const gateway='http://localhost:'+env.APISIX_PORT;
   const service=await json(issuer+'/protocol/openid-connect/token',{method:'POST',body:new URLSearchParams({
     grant_type:'client_credentials',client_id:env.AUTOMATION_CLIENT_ID,client_secret:env.AUTOMATION_CLIENT_SECRET})});
   const teams=await json(gateway+'/api/system/teams',{headers:{Authorization:'Bearer '+service.access_token}});
   // Admin lookup works even when staff must enroll/use TOTP; no password grant or
   // removal of MFA is used to discover the real Keycloak subject.
-  const admin=await json(env.KEYCLOAK_PUBLIC_URL+'/realms/master/protocol/openid-connect/token',{method:'POST',body:new URLSearchParams({
+  const admin=await json(base+'/realms/master/protocol/openid-connect/token',{method:'POST',body:new URLSearchParams({
     grant_type:'password',client_id:'admin-cli',username:env.KEYCLOAK_ADMIN,password:env.KEYCLOAK_ADMIN_PASSWORD})});
-  const lookup = path => json(env.KEYCLOAK_PUBLIC_URL + '/admin/realms/' + env.KEYCLOAK_REALM + path,
+  const lookup = path => json(base + '/admin/realms/' + env.KEYCLOAK_REALM + path,
     { headers: { Authorization: 'Bearer ' + admin.access_token } });
-  const demoRoles = { 'employee.a': 'Employee', 'employee.b': 'Employee', 'agent.1': 'Agent', 'agent.2': 'Agent', 'manager.1': 'Manager' };
-  const identities = await Promise.all(Object.entries(demoRoles).map(async ([username, role]) => {
+  const roster = Object.entries(rosterAccounts(env)).map(([username, account]) => [username, account.role]);
+  const identities = await Promise.all(roster.map(async ([username, role]) => {
     const [user] = await lookup('/users?exact=true&username=' + encodeURIComponent(username));
-    if (!user?.enabled) throw new Error(`Missing active demo account ${username}`);
+    if (!user?.enabled) throw new Error(`Missing active roster account ${username}`);
     const roles = await lookup('/users/' + user.id + '/role-mappings/realm/composite');
     if (!roles.some(item => item.name === role)) throw new Error(`Missing ${role} role for ${username}`);
     return { user_id: user.id, display_name: username, active: true, role, department: user.attributes?.department?.[0] };

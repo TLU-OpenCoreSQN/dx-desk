@@ -76,11 +76,10 @@ call, because the bootstrap only accepts profiles by name; use `full`, `demo-lig
 wildcards. Never use `$VAR`, `${VAR}` or `$$` interpolation in secrets: the preflight rejects them instead of guessing
 results that differ between Node and Compose. Profiles/URLs with interpolation are rejected too.
 
-**Public is still blocked before any side effect, even with valid secrets.** This is only a preflight, not a
-certification for Internet deployment, and it does not check Docker commands run directly. Still awaiting team
-decisions: a bootstrap replacing `localDemo`, removal of demo accounts, the public realm/SSO (password policy, SSL,
-brute-force protection, password grant, redirects/origins and session/token lifetimes), HTTPS/reverse proxy,
-firewall and trusted proxies. What has been prepared is described in the next section.
+**`DXDESK_DEPLOYMENT=public` is the Internet version (W6-06).** The preflight now only checks secrets and URLs
+(public additionally requires `DXDESK_PUBLIC_URL` and HTTPS for every browser URL); it is not a certification for
+Internet deployment and does not check Docker commands run directly. The procedure, the public realm, the test
+accounts and the HTTPS proxy are described in [3.7](#37-deploying-the-internet-version-w6-06).
 
 **Existing volumes:** changing a password in `.env` does not change the password already stored by PostgreSQL,
 Keycloak or another service. Install fresh on a separate environment, or back up and rotate each service with its own
@@ -89,7 +88,7 @@ password; the n8n encryption key needs a credential migration plan and must not 
 is lost. The preflight does not rotate keys.
 
 Tests: `node --test tests/check-secrets.test.mjs` (pure guard and a runner in a temporary directory with fake Docker;
-never reads/writes the real `.env`). CI runs it together with `tests/public-realm.test.mjs` in the `rls-integration`
+never reads/writes the real `.env`). CI runs it together with `tests/public-realm.test.mjs` and `tests/public-deploy.test.mjs` in the `rls-integration`
 job.
 
 ## 3. Hardening before v1.0.0 (#90)
@@ -129,15 +128,18 @@ node scripts/render-public-realm.mjs https://desk.example.org https://wiki.examp
 
 It has no demo accounts; password grant is disabled; `sslRequired=external`; minimum password length 12; brute-force
 detection on; redirects only to the real domain; SSO session limits (30 minutes idle, 10 hours maximum). A realm that
-already exists in a volume is not re-imported: use it on a fresh install or update it through the Admin API. Admins
-must create real accounts and assign roles and departments. **Not yet imported into a real Keycloak.**
+already exists in a volume is not re-imported: use it on a fresh install or update it through the Admin API. In public
+mode `node scripts/dxdesk.mjs up` renders this file itself from `DXDESK_PUBLIC_URL`/`WIKI_PUBLIC_URL` and creates the
+test accounts ([3.7](#37-deploying-the-internet-version-w6-06)).
 
 ### 3.5 Reverse proxy, ports and firewall
 
-Template `infra/proxy/nginx-public.conf.example`: HTTPS + HSTS, publishes only the `dxdesk` realm, not `/admin` or the
-`master` realm. On the server: the firewall opens only 80/443; confirm by scanning from **an outside machine**.
-Behind a proxy, `limit-req` keyed on `remote_addr` merges every user into one address: configure the APISIX `real-ip`
-plugin, trust only your own proxy address, and test with two different clients.
+Templates `infra/proxy/Caddyfile.example` (chosen in ADR 0010: automatic Let's Encrypt) and
+`infra/proxy/nginx-public.conf.example`: HTTPS + HSTS, publish only the `dxdesk` realm, not `/admin` or the `master`
+realm. On the server: the firewall opens only 22/80/443; confirm by scanning from **an outside machine**.
+Behind a proxy, `limit-req` keyed on `remote_addr` would merge every user into one address: the global `real-client-ip`
+rule in `apisix.yaml` (APISIX `real-ip` plugin) takes `X-Forwarded-For` only from loopback/Docker peers. Port 9080 binds
+`127.0.0.1`, so only the proxy on the same host can set it; Caddy replaces a client-supplied `X-Forwarded-For`.
 
 ### 3.6 Token lifetime
 
@@ -145,6 +147,40 @@ Keep `accessTokenLifespan=900` seconds. Proposed accepted risk: when an account 
 already issued remain usable until they expire (at most 15 minutes), because the gateway and PostgREST check signatures
 locally. Do not shorten it while assistant turns (up to 240 seconds) do not refresh the token mid-turn. The team makes
 the final decision.
+
+### 3.7 Deploying the Internet version (W6-06)
+
+One amd64 Ubuntu server (ADR 0010), the `demo-light` profile, three DNS `A` records pointing to the server:
+`desk.` (APISIX), `sso.` (Keycloak), `wiki.` (Wiki.js). Only 22 (SSH with keys), 80 and 443 are open.
+
+1. **`.env`**: copy `.env.example`, then set `DXDESK_DEPLOYMENT=public`, `COMPOSE_PROFILES=demo-light`,
+   `KEYCLOAK_PUBLIC_URL=WEB_KEYCLOAK_URL=https://sso.<domain>`, `DXDESK_PUBLIC_URL=https://desk.<domain>`,
+   `WIKI_PUBLIC_URL=https://wiki.<domain>` and a new random value for every secret
+   (`openssl rand -base64 32 | tr -d '/+=' `); the preflight rejects sample values. Leave generated secrets empty.
+2. **Proxy**: install Caddy from its official apt repository, copy `infra/proxy/Caddyfile.example` to
+   `/etc/caddy/Caddyfile`, replace the three `*.example.org` hosts, `sudo systemctl reload caddy`. Certificates are
+   issued once DNS resolves to the server.
+3. **Start**: `node scripts/dxdesk.mjs up`. In public mode it adds `infra/compose/compose-public.yml` (Keycloak `start`
+   behind the proxy, admin console only on `http://localhost:8080`), renders `.local/realm-public.json` (never
+   overwritten; delete it before a fresh install if a domain changes), calls the Admin API only through
+   `127.0.0.1:KEYCLOAK_PORT`, and creates one test account per role (`giamkhao.nhanvien` Employee,
+   `giamkhao.kythuat` Agent, `giamkhao.quanly` Manager) with random passwords written only to
+   `.local/tai-khoan-thu.csv` (mode 600, never logged). Hand the passwords over privately, then delete the file;
+   rerunning `up` keeps existing accounts and passwords. No demo account from the README exists in public mode.
+4. **Check**: `node scripts/dxdesk.mjs verify` runs `scripts/public-smoke.mjs` instead of `stack-test.mjs` (password
+   grant is disabled): HTTPS + HSTS + headers, HTTP→HTTPS, anonymous 401 on `/api` and `/rest`, issuer on the public
+   domain, 404 for `/admin` and the `master` realm, password grant refused, Wiki over HTTPS, a service token accepted
+   through the public gateway, no demo accounts and all test accounts present. Report:
+   `.local/reports/public-smoke.json`. Then sign in once with each test account from a machine outside the server.
+5. **Sample data** (optional, only on a disposable demo stack): the seed writes only to a database named
+   `dxdesk_demo*`, so set `POSTGRES_DB=dxdesk_demo` in step 1, **before the first `up`** (the name is fixed when the
+   volume is created). Postgres is not published on the host; pass the container address as the migration owner, e.g.
+   `DATABASE_URL=postgres://postgres:<POSTGRES_PASSWORD>@<postgres container IP>:5432/dxdesk_demo node scripts/dxdesk.mjs seed --apply --confirm-demo`.
+   It uses the test accounts as requesters/agents.
+6. **Admin**: Keycloak console through `ssh -L 8080:127.0.0.1:8080 <server>` then `http://localhost:8080/admin`.
+   Back up daily with `node scripts/dxdesk.mjs backup` ([8](#8-backup-and-restore)), e.g. a cron job at a quiet hour
+   (services pause for about two minutes). In public mode always go through `node scripts/dxdesk.mjs`, not raw
+   `docker compose`/`make` targets, which do not add `compose-public.yml`.
 
 ## 4. Pre-release regression (#92)
 
