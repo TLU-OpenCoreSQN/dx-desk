@@ -145,12 +145,12 @@ export async function setupChannelsAndRoster(root,env) {
     if (!user?.enabled) throw new Error(`Missing active demo account ${username}`);
     const roles = await lookup('/users/' + user.id + '/role-mappings/realm/composite');
     if (!roles.some(item => item.name === role)) throw new Error(`Missing ${role} role for ${username}`);
-    return { user_id: user.id, display_name: username, active: true, role, department: user.attributes?.department?.[0] };
+    return { user_id: user.id, display_name: username, active: true, agent_eligible: roles.some(item => item.name === 'Agent'), role, department: user.attributes?.department?.[0] };
   }));
   const staff = identities.filter(identity => identity.role !== 'Employee');
   await json(gateway+'/api/system/roster',{method:'POST',headers:{Authorization:'Bearer '+service.access_token,'Content-Type':'application/json'},
-    body:JSON.stringify({members:teams.data.flatMap(team => staff.map(({ user_id, display_name, active }) =>
-      ({ user_id, display_name, active, team_id: team.id })))})});
+    body:JSON.stringify({members:teams.data.flatMap(team => staff.map(({ user_id, display_name, active, agent_eligible }) =>
+      ({ user_id, display_name, active, agent_eligible, team_id: team.id })))})});
 
   const mm='http://localhost:'+env.MATTERMOST_PORT;
   try {await json(mm+'/api/v4/users',{method:'POST',headers:{'Content-Type':'application/json'},

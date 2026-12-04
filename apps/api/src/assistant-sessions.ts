@@ -39,6 +39,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { AuthRequest, JwtGuard, type UserClaims } from './auth';
 import { Database } from './database';
+import { agentMode } from './agent-policy';
+import { mergeAssistantMetadata } from './assistant-ledger';
 
 export function requireAssistantProof(
   owner: string,
@@ -57,6 +59,14 @@ export function requireAssistantProof(
 }
 
 const EXPIRED_TURN_MESSAGE = 'Phiên trả lời đã bị gián đoạn. Bạn có thể gửi tiếp tin nhắn.';
+async function defaultMode(client:PoolClient,request:AuthRequest){
+  const stored=(await client.query('SELECT agent_mode FROM private.assistant_preferences WHERE owner_id=$1',[request.claims.sub])).rows[0]?.agent_mode;
+  return stored??'autonomous';
+}
+async function rememberMode(client:PoolClient,mode:string){
+  await client.query(`INSERT INTO private.assistant_preferences(agent_mode) VALUES($1)
+    ON CONFLICT(owner_id) DO UPDATE SET agent_mode=excluded.agent_mode,updated_at=now()`,[mode]);
+}
 
 async function lockSession(client: PoolClient, id: string) {
   const session = (
@@ -65,7 +75,7 @@ async function lockSession(client: PoolClient, id: string) {
   if (!session) throw new NotFoundException('Cuộc trò chuyện không tồn tại.');
   await client.query(
     `UPDATE private.assistant_turns SET status='interrupted',finished_at=now(),
-    metadata=jsonb_build_object('error',$2::text)
+    metadata=metadata||jsonb_build_object('error',$2::text,'phase','finished')
     WHERE session_id=$1 AND status='pending' AND lease_until<=now()`,
     [id, EXPIRED_TURN_MESSAGE],
   );
@@ -90,26 +100,29 @@ export class AssistantSessionsController {
     return this.db.asUser(request.claims, async (client) => {
       const rows = (
         await client.query(
-          `SELECT id,title,created_at,updated_at FROM private.assistant_sessions
+          `SELECT s.id,s.title,s.agent_mode,s.created_at,s.updated_at,
+          (SELECT t.id FROM private.assistant_turns t WHERE t.session_id=s.id AND t.status='pending'
+            AND t.lease_until>now() LIMIT 1) AS active_turn_id FROM private.assistant_sessions s
         ORDER BY updated_at DESC,id LIMIT 51 OFFSET $1`,
           [offset],
         )
       ).rows;
-      return { data: rows.slice(0, 50), has_more: rows.length > 50 };
+      return { data: rows.slice(0, 50), has_more: rows.length > 50,default_agent_mode:await defaultMode(client,request) };
     });
   }
 
   @Post()
   create(@Req() request: AuthRequest, @Body() body: Record<string, unknown>) {
-    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length)
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(key=>key!=='agent_mode'))
       throw new BadRequestException('Cuộc trò chuyện mới nhận nội dung rỗng.');
     return this.db.asUser(
       request.claims,
-      async (client) =>
-        (
-          await client.query(`INSERT INTO private.assistant_sessions DEFAULT VALUES
-      RETURNING id,title,created_at,updated_at`)
-        ).rows[0],
+      async (client) => {
+        const mode=agentMode(body.agent_mode??await defaultMode(client,request),request.claims);
+        if(body.agent_mode!==undefined)await rememberMode(client,mode);
+        return (await client.query(`INSERT INTO private.assistant_sessions(agent_mode) VALUES($1)
+          RETURNING id,title,agent_mode,created_at,updated_at`,[mode])).rows[0];
+      },
     );
   }
 
@@ -119,8 +132,9 @@ export class AssistantSessionsController {
     return this.db.asUser(request.claims, async (client) => {
       const row = (
         await client.query(
-          `SELECT session_id,metadata->'proposal' AS proposal FROM private.assistant_turns
-        WHERE metadata->'proposal'->>'id'=$1 AND status='complete'`,
+          `SELECT t.session_id,t.metadata->'proposal' AS proposal,s.agent_mode AS current_agent_mode FROM private.assistant_turns t
+          JOIN private.assistant_sessions s ON s.id=t.session_id
+        WHERE t.metadata->'proposal'->>'id'=$1 AND t.status='complete'`,
           [id],
         )
       ).rows[0];
@@ -131,7 +145,8 @@ export class AssistantSessionsController {
       if (!row || row.proposal.status !== 'pending' || Date.parse(row.proposal.expires_at) <= Date.now()) {
         throw new NotFoundException('Đề xuất đã hết hạn hoặc đã được xử lý.');
       }
-      return { id, session_id: row.session_id, tool: row.proposal.tool, args: row.proposal.fields };
+      return { id, session_id: row.session_id, tool: row.proposal.tool, args: row.proposal.fields,
+        execution:row.proposal.execution,agent_mode:row.proposal.agent_mode,current_agent_mode:row.current_agent_mode };
     });
   }
 
@@ -169,7 +184,7 @@ export class AssistantSessionsController {
     if (before && !/^\d{1,18}$/.test(before)) throw new BadRequestException('Mốc lịch sử không hợp lệ.');
     return this.db.asUser(request.claims, async (client) => {
       const session = (await client.query(
-        'SELECT id,title,created_at,updated_at FROM private.assistant_sessions WHERE id=$1', [id],
+        'SELECT id,title,agent_mode,created_at,updated_at FROM private.assistant_sessions WHERE id=$1', [id],
       )).rows[0];
       if (!session) throw new NotFoundException('Cuộc trò chuyện không tồn tại.');
       const rows = (
@@ -177,14 +192,14 @@ export class AssistantSessionsController {
           `SELECT id,ordinal,question,answer,created_at,
           CASE WHEN status='pending' AND lease_until<=now() THEN 'interrupted' ELSE status END AS status,
           CASE WHEN status='pending' AND lease_until<=now()
-            THEN jsonb_build_object('error',$3::text) ELSE metadata END AS metadata
+            THEN metadata||jsonb_build_object('error',$3::text,'phase','finished') ELSE metadata END AS metadata
         FROM private.assistant_turns
         WHERE session_id=$1 AND ($2::bigint IS NULL OR ordinal<$2) ORDER BY ordinal DESC LIMIT 41`,
           [id, before ?? null, EXPIRED_TURN_MESSAGE],
         )
       ).rows;
       return {
-        session: { id, title: session.title, created_at: session.created_at, updated_at: session.updated_at },
+        session: { id, title: session.title, agent_mode:session.agent_mode, created_at: session.created_at, updated_at: session.updated_at },
         turns: rows.slice(0, 40).reverse(),
         has_more: rows.length > 40,
       };
@@ -195,8 +210,18 @@ export class AssistantSessionsController {
   rename(
     @Req() request: AuthRequest,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { title?: unknown },
+    @Body() body: { title?: unknown; agent_mode?: unknown },
   ) {
+    if (body && Object.keys(body).length===1 && Object.hasOwn(body,'agent_mode')) {
+      const mode=agentMode(body.agent_mode,request.claims);
+      return this.db.asUser(request.claims,async client=>{
+        await lockSession(client,id);
+        if((await client.query("SELECT id FROM private.assistant_turns WHERE session_id=$1 AND status='pending'",[id])).rowCount)
+          throw new ConflictException('Chờ hoặc dừng câu trả lời trước khi đổi chế độ Agent.');
+        await rememberMode(client,mode);
+        return (await client.query('UPDATE private.assistant_sessions SET agent_mode=$2,updated_at=now() WHERE id=$1 RETURNING id,title,agent_mode,created_at,updated_at',[id,mode])).rows[0];
+      });
+    }
     const title = typeof body?.title === 'string' ? body.title.trim() : '';
     if (!title || title.length > 100 || Object.keys(body).length !== 1)
       throw new BadRequestException('Tên hội thoại cần từ 1 đến 100 ký tự.');
@@ -204,7 +229,7 @@ export class AssistantSessionsController {
       const row = (
         await client.query(
           `UPDATE private.assistant_sessions SET title=$2,automatic_title=false,updated_at=now()
-        WHERE id=$1 RETURNING id,title,created_at,updated_at`,
+        WHERE id=$1 RETURNING id,title,agent_mode,created_at,updated_at`,
           [id, title],
         )
       ).rows[0];
@@ -271,6 +296,8 @@ export class AssistantSessionsController {
           [id, session.summarized_through],
         )
       ).rows;
+      const previousWork=(await client.query(`SELECT metadata->'work' AS work,metadata->'actions' AS actions FROM private.assistant_turns
+        WHERE session_id=$1 AND metadata ? 'work' ORDER BY ordinal DESC LIMIT 1`,[id])).rows[0];
       const turn = (
         await client.query(
           `INSERT INTO private.assistant_turns(id,session_id,question) VALUES($1,$2,$3)
@@ -287,8 +314,10 @@ export class AssistantSessionsController {
       ]);
       return {
         turn,
-        session: { id, title: session.title },
+        session: { id, title: session.title, agent_mode:session.agent_mode },
         history,
+        work:previousWork?.work,
+        work_actions:previousWork?.actions,
         summary: session.context_summary,
         summarized_through: session.summarized_through,
       };
@@ -332,7 +361,7 @@ function persistAssistantTurn(db: Database, claims: UserClaims, id: string, turn
     !body.metadata ||
     typeof body.metadata !== 'object' ||
     Array.isArray(body.metadata) ||
-    JSON.stringify(body.metadata).length > 32000 ||
+    JSON.stringify(body.metadata).length > 96000 ||
     (body.summary !== undefined && (typeof body.summary !== 'string' || body.summary.length > 12000)) ||
     (body.summarized_through !== undefined && !/^\d{1,18}$/.test(String(body.summarized_through)))
   ) {
@@ -351,10 +380,11 @@ function persistAssistantTurn(db: Database, claims: UserClaims, id: string, turn
       if (turn.status === body.status && turn.answer === body.answer) return { status: turn.status };
       throw new ConflictException('Lượt trả lời đã kết thúc.');
     }
+    const metadata=mergeAssistantMetadata(turn.metadata,body.metadata);
     await client.query(
       `UPDATE private.assistant_turns SET answer=$2,status=$3,metadata=$4::jsonb,finished_at=now()
       WHERE id=$1`,
-      [turnId, body.answer, body.status, JSON.stringify(body.metadata)],
+      [turnId, body.answer, body.status, JSON.stringify(metadata)],
     );
     if (body.summary !== undefined && body.summarized_through !== undefined) {
       await client.query(
@@ -373,6 +403,34 @@ function persistAssistantTurn(db: Database, claims: UserClaims, id: string, turn
 @Controller('internal/assistant-sessions')
 export class InternalAssistantSessionsController {
   constructor(private readonly db: Database) {}
+
+  @Post(':id/turns/:turnId/checkpoint')
+  @HttpCode(200)
+  checkpoint(
+    @Param('id',ParseUUIDPipe) id:string,
+    @Param('turnId',ParseUUIDPipe) turnId:string,
+    @Headers('x-dxdesk-assistant-proof') proof:string|undefined,
+    @Body() body:{owner_id?:unknown;result?:AssistantTurnResult},
+  ) {
+    const owner=body?.owner_id;
+    const result=body?.result;
+    if(!body||Object.keys(body).length!==2||typeof owner!=='string'||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(owner)||
+      !result||Object.keys(result).some(key=>!['answer','status','metadata'].includes(key))||
+      result.status!=='pending'||typeof result.answer!=='string'||result.answer.length>16000||
+      !result.metadata||typeof result.metadata!=='object'||Array.isArray(result.metadata)||JSON.stringify(result.metadata).length>96000||
+      !['thinking','responding','executing'].includes(String((result.metadata as Record<string,unknown>).phase)))
+      throw new BadRequestException('Tiến độ hội thoại không hợp lệ.');
+    requireAssistantProof(owner,'checkpoint:'+id+':'+turnId,result,proof);
+    return this.db.asUser({sub:owner,role:'authenticated',realm_access:{roles:['Employee']}},async client=>{
+      await lockSession(client,id);
+      const previous=(await client.query('SELECT metadata FROM private.assistant_turns WHERE id=$1 AND session_id=$2',[turnId,id])).rows[0]?.metadata;
+      const changed=await client.query(`UPDATE private.assistant_turns SET answer=$3,metadata=$4::jsonb,lease_until=now()+interval '5 minutes'
+        WHERE id=$1 AND session_id=$2 AND status='pending' RETURNING id`,[turnId,id,result.answer,JSON.stringify(mergeAssistantMetadata(previous,result.metadata))]);
+      if(!changed.rowCount)throw new ConflictException('Lượt trả lời đã kết thúc hoặc không tồn tại.');
+      return {status:'pending'};
+    });
+  }
 
   @Post(':id/turns/:turnId/finish')
   @HttpCode(200)

@@ -252,7 +252,7 @@ export class EmployeeImportService {
         try { await prepareRow(row, admin, teams); }
         catch (error) { row.action = 'error'; row.status = 'failed'; row.errors.push(safeImportError(error)); }
         if (apply) await executeRow(row, admin, async current => {
-          await client.query('SELECT private.employee_import_roster($1,$2,$3::uuid[])', [current.userId, current.fullName, current.addTeams?.map(t => t.id) || []]);
+          await client.query('SELECT private.employee_import_roster($1,$2,$3::uuid[],$4::boolean)', [current.userId, current.fullName, current.addTeams?.map(t => t.id) || [],current.role==='Agent']);
         }, () => this.save(client, job));
         else await this.save(client, job);
       }

@@ -169,12 +169,29 @@ If AI is not configured or the service is not ready, tell an administrator; neve
 - **Nghe câu trả lời** (listen to the answer) uses the device's voice, with pause/resume/stop. Browsers without a
   Vietnamese voice may read with the default voice. Changing conversation, sending a question or leaving the page
   stops the microphone/reading so the speech is not recorded again.
-- If the AI proposes creating a ticket/task, read the preview, then **confirm** or cancel. It is reported as created
-  only when the system returns a number/result. The AI never approves by itself or exceeds the signed-in user's
-  permissions.
+- Employee sees **Agent cá nhân · Toàn quyền (phiếu của tôi)**. For example, send “Tạo cho tôi 1 phiếu báo thay thế chuột
+  mới, vì chuột cũ đã hỏng”. The Agent reads the current form, asks for missing equipment code/work location with
+  **Cần bổ sung thông tin**, and retains answers across messages and F5. Once all required values are supplied, it
+  creates one ticket for the signed-in account and links to it. “Làm tiếp” returns the existing ticket after creation.
+  This creates a support ticket, not an automatically approved purchase/device request.
+- Ask “Xem trạng thái và lịch sử phiếu … của tôi” to read your own ticket and metadata. “Gửi phản hồi vào phiếu đó:
+  …” adds your supplied text as a comment after checking the current version. To request a new device, say “Tạo đề
+  nghị cấp một chuột mới, lý do …”. Supply the device type, quantity (1–10) and reason when asked; the Agent creates
+  your request in **Chờ duyệt**, using your account's department. A Manager must still approve it. The assistant
+  can read the request/history afterwards; it cannot approve or hand over a device for an Employee.
+- Staff can choose **Luôn xác nhận** (one preview to confirm/cancel), **Tự phản hồi/nhận phiếu** (delegate only
+  requested replies/claims), or **Toàn quyền (Full access)** (execute the requested permitted workflow actions).
+  Employee has confirmation/Full access for their own tickets and requests only. The mode is saved per conversation/account and does not
+  grant more data, department, approval or assignment rights. Manager without Agent cannot claim tickets personally.
+- Full access plans all requested steps, executes permitted ones and reports results in Vietnamese. It may ask for
+  missing input or explain a permission/workflow block; that differs from asking to confirm an already delegated
+  action. Describe the target and assignee when changing responsibility. A ticket **Đã phân công** with **Chưa có
+  người nhận** has reached a processing team but has no individual technician yet.
 
-Each conversation generates only one answer at a time. When the network drops, wait for it to resync or reload the
-page before sending again. If the process dies midway, the lease of the pending turn expires after about 5 minutes.
+Each conversation generates only one answer at a time. Navigation, F5 and closing a tab leave an accepted session
+run executing on the server. Reopen the conversation to see its saved progress/result. Use **Dừng trả lời** to stop
+explicitly and **Tiếp tục** or “làm tiếp” for remaining work; completed actions are retained rather than rolled back.
+If the process dies midway, the lease of the pending turn expires after about 5 minutes.
 A token that expires at completion does not lose the result already signed and stored by the service.
 
 ## 7. Getting help

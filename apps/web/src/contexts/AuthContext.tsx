@@ -33,6 +33,7 @@ import {
 } from '../services/keycloak';
 import { getMe, ApiClientError } from '../services/api';
 import { clearAllDrafts } from '../lib/ticketDraft';
+import { clearAssistantRuns } from '../modules/desk/assistantRuntime';
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
@@ -47,6 +48,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const sessionRevision = useRef(0);
 
   const clearAuthData = useCallback(() => {
+    clearAssistantRuns();
     sessionRevision.current += 1;
     setIsAuthenticated(false);
     setToken(null);

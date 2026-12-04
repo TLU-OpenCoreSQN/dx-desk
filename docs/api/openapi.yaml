@@ -129,7 +129,11 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: { type: object, additionalProperties: false }
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                agent_mode: { type: string, enum: [confirm, assist, autonomous], description: Mặc định theo lựa chọn trên server hoặc autonomous. Employee dùng autonomous để tạo phiếu, phản hồi và tạo đề nghị thiết bị của chính mình; assist chỉ dành cho Agent/Manager. }
       responses:
         "201":
           description: Hội thoại mới
@@ -161,6 +165,7 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
     patch:
       operationId: renameAssistantSession
+      summary: Đổi tên hoặc chế độ thực thi của hội thoại riêng
       requestBody:
         required: true
         content:
@@ -168,16 +173,23 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [title]
+              minProperties: 1
+              maxProperties: 1
+              oneOf:
+                - required: [title]
+                - required: [agent_mode]
               properties:
                 title: { type: string, minLength: 1, maxLength: 100 }
+                agent_mode: { type: string, enum: [confirm, assist, autonomous] }
       responses:
         "200":
-          description: Hội thoại đã đổi tên
+          description: Hội thoại đã cập nhật
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AssistantSession" }
         "404": { $ref: "#/components/responses/Error" }
+        "403": { description: Employee không được bật chế độ tự phản hồi/nhận phiếu của nhân viên xử lý }
+        "409": { description: Không đổi chế độ khi có lượt trả lời đang chạy }
     delete:
       operationId: deleteAssistantSession
       summary: Xóa hội thoại cùng tin nhắn và bộ nhớ
@@ -202,7 +214,7 @@ paths:
                 request_id: { type: string, format: uuid }
                 question: { type: string, minLength: 1, maxLength: 8000 }
       responses:
-        "200": { description: Lịch sử tin cậy và bộ nhớ hoặc kết quả cũ của request_id }
+        "200": { description: Lịch sử tin cậy, bộ nhớ và work/work_actions của yêu cầu gần nhất để làm tiếp; hoặc kết quả cũ của request_id }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
@@ -224,7 +236,7 @@ paths:
               properties:
                 answer: { type: string, maxLength: 16000 }
                 status: { type: string, enum: [complete, error, interrupted] }
-                metadata: { type: object }
+                metadata: { type: object, description: Tối đa 96000 ký tự JSON; gồm nhật ký actions và work với yêu cầu gốc cùng thao tác đã hoàn tất. Kết quả applied có sẵn được giữ khi nhận snapshot cũ. }
                 summary: { type: string, maxLength: 12000 }
                 summarized_through: { type: string, pattern: "^[0-9]{1,18}$" }
       responses:
@@ -252,6 +264,7 @@ paths:
     post:
       operationId: streamAssistantChat
       summary: Trợ lý hồ sơ full trả lời và đề xuất hành động qua NDJSON
+      description: Khi có session_id, tác vụ thuộc backend và tiếp tục sau khi client mất kết nối. Tiến độ được lưu để GET hội thoại đọc lại; đóng luồng không phải lệnh Dừng. Chế độ tự động thực hiện nhiều thao tác đã yêu cầu và tổng kết bằng tiếng Việt, tối đa 60 công cụ và 20 thao tác ghi mỗi lượt, vẫn kiểm quyền/phiên bản/quy trình. Lệnh làm tiếp dùng yêu cầu gốc và nhật ký hoàn tất trong cùng chat. Tự động xử lý do backend thực hiện sau checkpoint theo chế độ đã chọn.
       requestBody:
         required: true
         content:
@@ -265,11 +278,32 @@ paths:
                 request_id: { type: string, format: uuid, description: Giữ nguyên khi thử lại cùng tin nhắn }
       responses:
         "200":
-          description: Các dòng turn, step, delta, sources, proposal, done hoặc error
+          description: Các dòng turn, step, delta, sources, proposal, phase, heartbeat, done hoặc error
           content:
             application/x-ndjson:
               schema: { type: string }
+        "202": { description: Cùng request_id đang chạy; chỉ đọc lại hội thoại, không tạo tác vụ thứ hai }
         "401": { $ref: "#/components/responses/Error" }
+  /assistant/stop:
+    post:
+      operationId: stopAssistantTurn
+      summary: Chủ hội thoại yêu cầu dừng tác vụ nền, kể cả từ tab mới mở lại
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [session_id, request_id]
+              properties:
+                session_id: { type: string, format: uuid }
+                request_id: { type: string, format: uuid }
+      responses:
+        "200": { description: Lượt xử lý đã kết thúc, trả trạng thái hiện tại }
+        "202": { description: Đã gửi lệnh dừng; đọc hội thoại cho tới khi trạng thái kết thúc }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: Đang ghi nhận hành động; không coi Dừng là hoàn tác thao tác đã được cấp quyền }
   /assistant/confirm:
     post:
       operationId: decideAssistantAction
@@ -284,6 +318,7 @@ paths:
               properties:
                 id: { type: string, format: uuid }
                 approve: { type: boolean }
+                automatic: { type: boolean, enum: [true], description: Tự thực hiện theo chế độ đã lưu và chế độ tại thời điểm tạo đề xuất; chỉ dùng cùng approve=true }
       responses:
         "200": { description: Quyết định và mã phiếu hoặc task; xác nhận lại đề xuất hội thoại applied trả kết quả cũ không gọi công cụ }
         "404": { $ref: "#/components/responses/Error" }
@@ -294,18 +329,42 @@ paths:
       summary: Danh sách công cụ theo vai trò của người hỏi
       responses:
         "200": { description: Mảng tools chứa các tên công cụ }
+  /assistant-tools/read/{tool}:
+    post:
+      operationId: readRoleScopedAgentData
+      summary: Đọc dữ liệu theo JWT và RLS, không dùng tài khoản quản trị database
+      description: Employee chỉ được list_tickets/get_ticket/list_device_requests/get_device_request trong phạm vi bản ghi của mình. Công cụ tham chiếu, báo cáo và task riêng dành cho staff. Tất cả tham số là chuỗi; bộ lọc không dùng để rỗng. limit tối đa 50, offset phân trang. Không nhận SQL, URL hoặc danh tính thay thế.
+      parameters:
+        - in: path
+          name: tool
+          required: true
+          schema: { type: string, enum: [agent_reference, list_tickets, get_ticket, list_device_requests, get_device_request, operations_report, search_knowledge, list_agent_tasks] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: { type: string } }
+      responses:
+        "200": { description: Dữ liệu theo quyền; danh sách có total và next_offset, chi tiết có lịch sử và metadata tệp }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /assistant-tools/{kind}:
     post:
       operationId: executeAssistantTool
-      summary: Chạy công cụ với quyền người hỏi. Công cụ ghi cần chữ ký nội bộ sau xác nhận.
+      summary: Chạy công cụ với quyền người hỏi. Công cụ ghi cần chữ ký nội bộ và chế độ thực thi hợp lệ.
+      description: ticket_categories trả biểu mẫu hiện hành. create_ticket nhận category/title/description và fields là chuỗi JSON object; thiếu trường bắt buộc trả 422 và không tạo phiếu hay audit. reply_ticket nhận id/expected_version/message và giữ trạng thái phiếu. create_device_request nhận device_type/quantity/reason dạng chuỗi, số lượng 1–10, tạo Chờ duyệt. Employee chỉ được ba thao tác ghi này trên phiếu/đề nghị của mình; không được tự đổi người tạo/đơn vị, tạo task điều tra, phân công hoặc phê duyệt.
       parameters:
         - in: path
           name: kind
           required: true
-          schema: { type: string, enum: [ticket_statistics, similar_tickets, create_ticket, create_task] }
+          schema: { type: string, enum: [ticket_categories, ticket_statistics, similar_tickets, create_ticket, create_device_request, create_task, claim_ticket, reply_ticket, transition_ticket, assign_ticket, transition_device_request] }
       responses:
         "200": { description: Kết quả truy vấn hoặc mã phiếu hoặc task }
         "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: Phiếu hoặc đề nghị đã thay đổi, đề xuất hết hạn hoặc xung đột xác nhận }
+        "422": { description: Thiếu thông tin bắt buộc theo biểu mẫu; cần người dùng bổ sung trước khi tạo }
   /assistant-tools/tasks/{id}:
     get:
       operationId: readAssistantTask
@@ -1185,6 +1244,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         title: { type: string, maxLength: 100 }
+        agent_mode: { type: string, enum: [confirm, assist, autonomous], default: confirm }
+        active_turn_id: { type: [string, "null"], format: uuid, description: Có trong danh sách hội thoại; ưu tiên khôi phục tác vụ đang chạy khi mở lại web }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     AssistantTurn:

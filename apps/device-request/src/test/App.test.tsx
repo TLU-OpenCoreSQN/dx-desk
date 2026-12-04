@@ -157,6 +157,7 @@ describe('IT', () => {
     rest.listEvents.mockResolvedValue([
       { id: 'e1', request_id: 'r', actor_id: 'employee-a', actor_type: 'user', actor_name: 'employee.a', from_status: null, to_status: 'pending', note: null, created_at: '2026-11-12T02:00:00Z' },
       { id: 'e2', request_id: 'r', actor_id: 'manager-1', actor_type: 'user', actor_name: 'manager.1', from_status: 'pending', to_status: 'approved', note: null, created_at: '2026-11-12T03:00:00Z' },
+      { id: 'e3', request_id: 'r', actor_id: 'agent-1', actor_type: 'ai', actor_name: 'agent.1', from_status: 'approved', to_status: 'preparing', note: 'Bắt đầu chuẩn bị.', created_at: '2026-11-12T04:00:00Z' },
     ]);
     render(<Workspace user={agent} />);
     const card = await screen.findByRole('article', { name: 'Đề nghị 11111111' });
@@ -168,9 +169,10 @@ describe('IT', () => {
 
     await userEvent.click(within(card).getByRole('button', { name: 'Lịch sử' }));
     const history = await within(card).findByRole('list', { name: 'Lịch sử xử lý' });
-    expect(within(history).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(history).getAllByRole('listitem')).toHaveLength(3);
     expect(history).toHaveTextContent('Gửi đề nghị - employee.a');
     expect(history).toHaveTextContent('Đã duyệt, chờ IT - manager.1');
+    expect(history).toHaveTextContent('IT đang chuẩn bị - AI (agent.1)');
   });
 
   it('does not misreport transition failure if history refresh fails afterwards', async () => {

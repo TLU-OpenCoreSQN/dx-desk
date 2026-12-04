@@ -6,6 +6,38 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Changed
+- Role-scoped API agents for technicians and managers can retrieve permitted tickets, histories, attachment metadata,
+  device requests, reference data and complete operational aggregates. Confirmed actions support claiming, replies,
+  state transitions and manager assignment while retaining RLS, department checks and separation of duties.
+  Action IDs prevent duplicate effects; stale versions fail, comments advance revisions, and audit distinguishes AI
+  from the delegating user. Added real-database permission tests and opt-in live Claude/browser acceptance.
+  Staff can select a Vietnamese execution mode per conversation: always confirm, automatic claims/replies, or
+  automatic permitted actions. Modes remain role-bound, signed and revocable; invalid transitions are rejected before proposing.
+  Session chat runs are server-owned and survive navigation, F5 and tab closure, including delegated automatic
+  actions. Owner-scoped checkpoints restore progress/results; explicit Stop remains available after reopening.
+  Returning prioritizes active conversations. Messages have copy/edit-and-resend controls, known screen links use Vietnamese names, and interrupted
+  requests can be continued. Delegated modes complete multiple requested actions before the final Vietnamese review,
+  with a 60-tool/20-write bound and fresh versions after each write. Durable action journals preserve committed work;
+  “làm tiếp” restores the original request and skips completed transitions. Full mode no longer asks for repeated
+  confirmation of delegated actions, and newly created staff chats inherit the selected mode. Internal action JSON
+  is excluded from conversation memory and rendered answers, including copy/read-aloud of old responses.
+  The UI names autonomous mode “Toàn quyền (Full access)”; opening an older confirmation chat no longer resets
+  the saved mode for new chats. Delegated commands accept following the discussed plan; read-only requests cannot
+  fall back to manual confirmation cards, and old manual previews do not silently execute when modes change.
+  Full access now persists an explicit work plan, continues after premature model summaries and displays completed,
+  pending and blocked work. Mode preferences are stored per account under RLS (migration 035); new staff chats
+  default to Full access; Employee has personal automatic ticket creation or an explicit confirmation option.
+  Employee tools cannot grant staff approval/assignment powers. Live category forms require real user input instead
+  of placeholder values. Missing input retains the draft and asks a concrete Vietnamese question across turns/F5.
+  Textual clarifications survive the plan guard; empty provider replies cannot silently finish a creation request.
+  Continued personal creation returns the existing ticket, and answers use verified resource IDs. Repeated requests
+  reconcile earlier manual actions.
+- #119: Employee can read their own ticket/device details and history, add comments with current-version checks,
+  and create pending device requests from chat. Personal Full access plans and executes multiple requested actions,
+  retains missing input and never grants approval/assignment rights. Creation/replies are signed, idempotent and
+  audited as AI acting for the owner. Migration 037 extends only the action ledger policy and creation audit stamp.
+  Browser fixtures now use the public catalogue route after main removed its sidebar item and explicitly select
+  confirmation mode when testing confirmation recovery.
 - #115: both READMEs include a commented project tree and the reviewed component architecture PNG, with
   the SVG source retained. The diagram follows the reference layout; embedded technology logos have license
   and copyright notices. No UI screenshot gallery or additional product features were added.

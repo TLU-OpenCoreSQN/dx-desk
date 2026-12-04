@@ -19,7 +19,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
-import { AssistantToolsController, defaultRequiredFields } from '../dist/assistant-tools.js';
+import { AssistantToolsController, ticketInputFields } from '../dist/assistant-tools.js';
 import { checkRequirementFields } from '../dist/rules.js';
 import { DecideAiSuggestion, TicketAiSuggestionController } from '../dist/ticket-ai-suggestion.js';
 
@@ -30,7 +30,7 @@ const UUID_1 = '10000000-0000-4000-8000-000000000001';
 const UUID_2 = '20000000-0000-4000-8000-000000000002';
 const UUID_3 = '30000000-0000-4000-8000-000000000003';
 
-test('defaultRequiredFields satisfies checkRequirementFields for all seeded category shapes', () => {
+test('assistant never fills absent required fields with placeholders in any seeded category', () => {
   const categories = {
     vpn: [
       { key: 'client_version', label: 'Phiên bản client VPN', required: true },
@@ -62,10 +62,11 @@ test('defaultRequiredFields satisfies checkRequirementFields for all seeded cate
   };
   const description = 'Mô tả sự cố chi tiết từ người dùng qua trợ lý.';
   for (const [code, specs] of Object.entries(categories)) {
-    const fields = defaultRequiredFields(specs, description);
+    const fields = ticketInputFields(undefined);
     const check = checkRequirementFields(specs, fields);
-    assert.equal(check.ok, true, `category ${code} must pass checkRequirementFields`);
+    assert.equal(check.ok, false, `category ${code} must require user input`);
   }
+  for(const raw of ['null','[]','{"location":"Chưa cung cấp"}','{"location":42}'])assert.throws(()=>ticketInputFields(raw));
 });
 
 test('AssistantToolsController.write creates tickets for non-vpn categories with required fields', async t => {
@@ -76,7 +77,7 @@ test('AssistantToolsController.write creates tickets for non-vpn categories with
     else process.env.ASSISTANT_ACTION_KEY = prevKey;
   });
 
-  const args = { category: 'account', title: 'Không đăng nhập được', description: 'Tài khoản bị khóa sau khi đổi mật khẩu.' };
+  const args = { category: 'account', title: 'Không đăng nhập được', description: 'Tài khoản bị khóa sau khi đổi mật khẩu.',fields:JSON.stringify({account_name:'employee.a',issue_type:'Bị khóa sau đổi mật khẩu'}) };
   const canonical = Object.fromEntries(Object.entries(args).sort(([a], [b]) => a.localeCompare(b)));
   const proof = createHmac('sha256', process.env.ASSISTANT_ACTION_KEY)
     .update(JSON.stringify([UUID_1, 'create_ticket', UUID_2, canonical]))
@@ -113,8 +114,8 @@ test('AssistantToolsController.write creates tickets for non-vpn categories with
   const insertTicket = queries.find(q => q.sql.includes('INSERT INTO public.tickets'));
   assert.ok(insertTicket);
   assert.deepEqual(JSON.parse(insertTicket.params[5]), {
-    account_name: 'Chưa cung cấp',
-    issue_type: 'Chưa cung cấp',
+    account_name: 'employee.a',
+    issue_type: 'Bị khóa sau đổi mật khẩu',
   });
 });
 

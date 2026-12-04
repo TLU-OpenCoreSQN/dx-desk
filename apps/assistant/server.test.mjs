@@ -51,7 +51,7 @@ test('confirmation is bound to the question owner, consumes the proposal once, a
     method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   async function propose() {
-    const response = await post('chat', 'a', { question: 'VPN bị lỗi nên tôi cần phiếu hỗ trợ.' });
+    const response = await post('chat', 'a', { question: 'Tạo cho tôi phiếu hỗ trợ vì VPN bị lỗi.' });
     assert.equal(response.status, 200);
     const events = [];
     for await (const event of ndjson(response.body)) events.push(event);
@@ -99,7 +99,7 @@ test('proposals expire after five minutes', () => {
   assert.equal(store.take(offer.id, 'owner'), null);
 });
 
-test('an unresolved VPN report offers a prefilled ticket and awaits confirmation', async () => {
+test('an unresolved VPN report can request missing diagnostic input without inventing a ticket', async () => {
   const events = [];
   await answer({
     caller: { id: 'employee', token: 'token', roles: ['Employee'] },
@@ -110,12 +110,12 @@ test('an unresolved VPN report offers a prefilled ticket and awaits confirmation
       available: async () => ['create_ticket'],
       propose: proposalStore().offer,
       invoke: () => assert.fail('A proposal must never invoke the write tool'),
+      async*complete(){yield {tool_calls:[{id:'input',name:'request_inputs',arguments:{question:'Bạn đang dùng phiên bản VPN nào và thông báo lỗi cụ thể là gì?'}}]};},
     },
     emit: (type, data) => events.push({ type, ...data }),
   });
-  assert.deepEqual(events.find(event => event.type === 'proposal').fields, {
-    category: 'vpn', title: 'Hỗ trợ kết nối VPN', description: 'Tôi đã thử nhưng vẫn không kết nối được VPN.',
-  });
+  assert.ok(!events.some(event=>event.type==='proposal'));
+  assert.match(events.find(event=>event.type==='delta').text,/phiên bản VPN/);
   assert.equal(events.at(-1).type, 'done');
 });
 
@@ -189,6 +189,7 @@ test('an explicit VPN ticket request still offers a confirmation', async () => {
     dependencies: {
       knowledge: async () => [], available: async () => ['create_ticket'], propose: proposalStore().offer,
       invoke: () => assert.fail('A proposal needs confirmation'),
+      async*complete(){yield {tool_calls:[{id:'create',name:'create_ticket',arguments:{category:'vpn',title:'Hỗ trợ VPN',description:'Không kết nối được VPN.'}}]};},
     },
     emit: (type, data) => events.push({ type, ...data }),
   });
@@ -223,10 +224,12 @@ test('Vietnamese đ is normalized for unresolved VPN reports', async () => {
       available: async () => ['create_ticket'],
       propose: proposalStore().offer,
       invoke: () => assert.fail('A proposal must never invoke the write tool'),
+      async*complete(){yield {tool_calls:[{id:'input',name:'request_inputs',arguments:{question:'Bạn cung cấp phiên bản VPN và dòng lỗi để mình tiếp tục hỗ trợ nhé.'}}]};},
     },
     emit: (type, data) => events.push({ type, ...data }),
   });
-  assert.equal(events.find(event => event.type === 'proposal')?.fields.category, 'vpn');
+  assert.match(events.find(event=>event.type==='delta').text,/phiên bản VPN/);
+  assert.ok(!events.some(event=>event.type==='proposal'));
 });
 
 test('ndjson rejects oversized complete lines and expired proposals are evicted on take', async () => {
