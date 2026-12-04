@@ -27,6 +27,15 @@ import { ThemeToggle } from './ThemeToggle';
 
 const ROLE_LABELS: Record<string, string> = { Employee: 'Nhân viên', Agent: 'Kỹ thuật viên', Manager: 'Quản lý' };
 
+function BackToDesk() {
+  return (
+    <a href="/device-requests" className={buttonClass('secondary')}>
+      <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+      Về yêu cầu thiết bị
+    </a>
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [authError, setAuthError] = useState(false);
@@ -39,12 +48,18 @@ export default function App() {
       <main className="mx-auto max-w-xl p-8">
         <h1 className="mb-3 text-2xl font-semibold text-content">Xin cấp thiết bị</h1>
         <p role="alert" className={alertClass.danger}>
-          Không kết nối được máy chủ đăng nhập. Kiểm tra Keycloak rồi tải lại trang.
+          Không thể đăng nhập lúc này. Vui lòng tải lại trang hoặc quay về DX-Desk.
         </p>
+        <div className="mt-4"><BackToDesk /></div>
       </main>
     );
   }
-  if (!user) return <p className="p-8 text-sm text-content-muted" role="status">Đang kiểm tra phiên đăng nhập…</p>;
+  if (!user) return (
+    <main className="mx-auto max-w-xl space-y-4 p-8">
+      <p className="text-sm text-content-muted" role="status">Đang kiểm tra phiên đăng nhập…</p>
+      <BackToDesk />
+    </main>
+  );
   return <Workspace user={user} />;
 }
 
@@ -64,7 +79,7 @@ export function Workspace({ user }: { user: CurrentUser }) {
             </div>
             <div>
               <h1 className="text-base font-semibold text-content sm:text-lg">Xin cấp thiết bị</h1>
-              <p className="text-xs text-content-muted">DX-Desk · dùng chung tài khoản đăng nhập</p>
+              <p className="text-xs text-content-muted">Ứng dụng cấp phát · cùng tài khoản và dữ liệu DX-Desk</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 text-sm">
@@ -96,13 +111,7 @@ export function Workspace({ user }: { user: CurrentUser }) {
               </span>
             </div>
             <ThemeToggle />
-            <a
-              href="/"
-              className={buttonClass('secondary')}
-            >
-              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-              Về DX-Desk
-            </a>
+            <BackToDesk />
             <button
               type="button"
               onClick={() => void logout()}

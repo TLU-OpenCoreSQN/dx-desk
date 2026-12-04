@@ -53,7 +53,10 @@ shared platform, in line with the original TN-01 criteria:
   Because the Keycloak session is shared, someone already signed in to DX-Desk does not sign in again for app 2.
 - **Same origin** `http://localhost:9080/thiet-bi/` behind APISIX: no new port, no CORS needed.
 - A fresh realm no longer includes the trial `appsmith` client. On a running realm, an administrator confirms the client is no longer used before removing it.
-- The `/device-requests` page in `apps/web` and `/api/device-requests` are kept for compatibility; the DX-Desk
-  sidebar adds a link to app 2.
+- The `/device-requests` page in `apps/web` and `/api/device-requests` are kept for compatibility.
+  The sidebar has one device entry. From that page, an explicitly labelled link opens app 2 in a new tab,
+  preserving the portal context. App 2 links back to `/device-requests`, including during sign-in and errors.
+  It remains a separate Tier 3 application demonstrating reuse of the platform, with its own OIDC client and
+  direct PostgREST integration; the navigation change does not merge the two applications.
 
 A runtime Appsmith trial has still not been done and is no longer planned.

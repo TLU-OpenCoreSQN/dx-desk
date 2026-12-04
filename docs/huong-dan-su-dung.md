@@ -131,9 +131,10 @@ edition in use has no free OIDC SSO by default.
 
 ## 5. Device requests and handover records
 
-1. From **Yêu cầu cấp thiết bị** (device requests) or **Xin cấp thiết bị (ứng dụng 2)** (device request app,
-   `/thiet-bi/`), choose the type and quantity and write a reason. App 2 uses the same Keycloak and may pass through
-   the sign-in page.
+1. Open **Yêu cầu cấp thiết bị** in the sidebar to send and track requests. For the dedicated workspace with
+   approval and handover actions, choose **Mở ứng dụng cấp phát (tab mới)**. It opens `/thiet-bi/` in a new tab
+   using the same account and request data; it may pass through the sign-in page. Choose the type and quantity
+   and write a reason. **Về yêu cầu thiết bị** returns to the portal's device page.
 2. Send once and follow the request number and status. The request is tied to the department configured on your
    account.
 3. A Manager of the same department approves, or rejects with a reason. IT prepares and confirms the handover with
