@@ -160,6 +160,9 @@ services:
       PORT: "3000"
       DATABASE_URL: postgres://api_login:${API_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
       ASSISTANT_ACTION_KEY: ${ASSISTANT_ACTION_KEY:-}
+      EMPLOYEE_IMPORT_KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      EMPLOYEE_IMPORT_CLIENT_SECRET: ${EMPLOYEE_IMPORT_CLIENT_SECRET:-}
       ASSISTANT_PROFILE: ${COMPOSE_PROFILES:-}
       # ADR 0011: mô hình AI qua API bên thứ ba (OpenAI-compatible, mặc định Gemini).
       AI_API_BASE_URL: ${AI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}

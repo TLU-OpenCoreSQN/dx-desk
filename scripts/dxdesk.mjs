@@ -26,6 +26,7 @@ import { renderGateway } from './render-gateway.mjs';
 import { demoSeedIdentities, prepareAutomation, setupIdentity, setupChannelsAndRoster } from './setup-automation.mjs';
 import { seedMain } from './seed-synthetic.mjs';
 import { setupDepartments, setupDeviceClient } from './setup-directory.mjs';
+import { setupEmployeeImport } from './setup-employee-import.mjs';
 import { prepareWiki, setupWiki, setupWikiClient, wikiEnabled, wikiIndexEnabled } from './setup-wiki.mjs';
 import { configureMetabaseReader, metabaseEnabled, prepareMetabase, setupMetabase } from './setup-metabase.mjs';
 import { validateWorkflowDirectory } from '../infra/n8n/validate-workflows.mjs';
@@ -137,6 +138,7 @@ if (action === 'up') {
   // W5-02: realm có sẵn volume không nhập lại JSON, nên gán thuộc tính đơn vị qua Admin API.
   await setupDeviceClient(env);
   await setupDepartments(env);
+  if (env.EMPLOYEE_IMPORT_CLIENT_SECRET) await setupEmployeeImport(env);
   await setupWikiClient(env);
   migrate();
   if (metabaseEnabled(env)) configureMetabaseReader(base, root);

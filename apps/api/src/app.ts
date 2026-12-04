@@ -38,6 +38,7 @@ import { OutboxDispatcher } from './outbox-dispatcher';
 import { AssistantToolsController } from './assistant-tools';
 import { TicketAiSuggestionController } from './ticket-ai-suggestion';
 import { AssistantSessionsController, InternalAssistantSessionsController } from './assistant-sessions';
+import { EmployeeImportController, EmployeeImportService } from './employee-import';
 
 @Catch()
 class Errors implements ExceptionFilter {
@@ -70,8 +71,8 @@ class Errors implements ExceptionFilter {
   controllers: [HealthController, DeskController, AttachmentsController, AttachmentLinksController, AttachmentContentController,
     WorkQueueController, AutomationController, KnowledgeController, AnalyticsController,
     DeviceHandoverController, DeviceHandoverContentController, LinkedDataController, AssistantToolsController, TicketAiSuggestionController,
-    AssistantSessionsController, InternalAssistantSessionsController],
-  providers: [Database, JwtGuard, AutomationGuard, OutboxDispatcher],
+    AssistantSessionsController, InternalAssistantSessionsController, EmployeeImportController],
+  providers: [Database, JwtGuard, AutomationGuard, OutboxDispatcher, EmployeeImportService],
 })
 export class AppModule {}
 
