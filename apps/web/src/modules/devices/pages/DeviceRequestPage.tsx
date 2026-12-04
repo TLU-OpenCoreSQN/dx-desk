@@ -20,6 +20,7 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   Keyboard,
   Laptop,
   Layers,
@@ -40,7 +41,7 @@ import { StatusBadge } from '../../../components/common/Badge';
 import { ErrorMessage } from '../../../components/common/ErrorMessage';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { Alert } from '../../../components/common/Alert';
-import { Button } from '../../../components/common/Button';
+import { Button, buttonClass } from '../../../components/common/Button';
 import { Skeleton, SkeletonText } from '../../../components/common/Skeleton';
 import { DeviceWorkflowStepper } from '../../../components/workflow';
 
@@ -320,6 +321,21 @@ export const DeviceRequestPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      <section aria-labelledby="device-workspace-title" className="flex flex-col gap-3 rounded-lg border border-edge bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h2 id="device-workspace-title" className="text-sm font-semibold text-content">Không gian cấp phát thiết bị</h2>
+          <p id="device-workspace-description" className="mt-1 text-sm text-content-muted">
+            Gửi đề nghị, duyệt, chuẩn bị và bàn giao trong ứng dụng chuyên biệt, dùng chung tài khoản và dữ liệu với DX-Desk.
+          </p>
+        </div>
+        <a href="/thiet-bi/" target="_blank" rel="noopener noreferrer"
+          aria-describedby="device-workspace-description"
+          className={`${buttonClass('secondary')} max-w-full shrink-0 self-start text-center sm:self-center`}>
+          Mở ứng dụng cấp phát (tab mới)
+          <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </a>
+      </section>
 
       {successMessage && (
         <Alert type="success" title="Thành công" onClose={() => setSuccessMessage(null)}>

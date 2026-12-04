@@ -23,7 +23,8 @@ import type { CurrentUser, DeviceRequest } from '../workflow';
 const rest = vi.hoisted(() => ({ listRequests: vi.fn(), createRequest: vi.fn(), transition: vi.fn(), listEvents: vi.fn(), handoverUrl: vi.fn() }));
 vi.mock('../rest', () => ({ ...rest, REQUEST_PAGE_SIZE: 25 }));
 vi.mock('../keycloak', () => ({ initKeycloak: vi.fn(), currentUser: vi.fn(), logout: vi.fn() }));
-import { Workspace } from '../App';
+import App, { Workspace } from '../App';
+import { initKeycloak } from '../keycloak';
 
 const row = (patch: Partial<DeviceRequest>): DeviceRequest => ({
   id: '11111111-0000-4000-8000-000000000001', requester_id: 'employee-a', device_type: 'monitor', reason: 'Màn hình bị sọc ngang',
@@ -47,6 +48,7 @@ describe('employee', () => {
       return created;
     });
     render(<Workspace user={employee} />);
+    expect(screen.getByRole('link', { name: 'Về yêu cầu thiết bị' })).toHaveAttribute('href', '/device-requests');
     await screen.findByText('Bạn chưa gửi đề nghị nào.');
     expect(screen.queryByRole('heading', { name: /Chờ bạn/ })).toBeNull();
 
@@ -79,6 +81,22 @@ describe('employee', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Gửi đề nghị' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/chưa được gán đơn vị/);
     expect(screen.getByLabelText('Lý do')).toHaveValue('Cần bàn phím thay thế');
+  });
+});
+
+describe('navigation during sign-in', () => {
+  it('keeps a way back while sign-in is loading', () => {
+    vi.mocked(initKeycloak).mockReturnValue(new Promise(() => {}));
+    render(<App />);
+    expect(screen.getByRole('status')).toHaveTextContent('Đang kiểm tra phiên đăng nhập');
+    expect(screen.getByRole('link', { name: 'Về yêu cầu thiết bị' })).toHaveAttribute('href', '/device-requests');
+  });
+
+  it('keeps a way back when sign-in fails', async () => {
+    vi.mocked(initKeycloak).mockRejectedValue(new Error('offline'));
+    render(<App />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể đăng nhập lúc này');
+    expect(screen.getByRole('link', { name: 'Về yêu cầu thiết bị' })).toHaveAttribute('href', '/device-requests');
   });
 });
 
@@ -213,9 +231,9 @@ describe('IT', () => {
     expect(document.documentElement).not.toHaveClass('dark');
     localStorage.removeItem('dx-desk-theme');
 
-    const backLink = screen.getByRole('link', { name: 'Về DX-Desk' });
+    const backLink = screen.getByRole('link', { name: 'Về yêu cầu thiết bị' });
     expect(backLink).toBeInTheDocument();
-    expect(backLink).toHaveAttribute('href', '/');
+    expect(backLink).toHaveAttribute('href', '/device-requests');
 
     expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
   });
