@@ -65,24 +65,24 @@ describe('W6-11: quyền theo vai trò', () => {
   });
 
   it('menu chỉ hiện mục đúng vai trò, giữ đúng thứ tự cũ', () => {
-    expect(labels(anonymous)).toEqual(['Trang chủ', 'Danh mục dữ liệu']);
+    expect(labels(anonymous)).toEqual(['Trang chủ']);
     expect(labels(as('Employee'))).toEqual([
       'Trang chủ', 'Danh sách phiếu', 'Tạo phiếu hỗ trợ', 'Yêu cầu cấp thiết bị',
-      'Xin cấp thiết bị (ứng dụng 2)', 'Danh mục dữ liệu',
     ]);
     expect(labels(as('Agent'))).toContain('Bảng việc kỹ thuật viên');
     expect(labels(as('Agent'))).not.toContain('Phê duyệt phiếu hỗ trợ');
     expect(labels(as('Manager'))).toEqual([
       'Trang chủ', 'Danh sách phiếu', 'Tạo phiếu hỗ trợ', 'Yêu cầu cấp thiết bị',
-      'Bảng việc kỹ thuật viên', 'Phê duyệt phiếu hỗ trợ', 'Báo cáo vận hành', 'Xin cấp thiết bị (ứng dụng 2)',
-      'Danh mục dữ liệu',
+      'Bảng việc kỹ thuật viên', 'Phê duyệt phiếu hỗ trợ', 'Báo cáo vận hành',
     ]);
   });
 
-  it('Danh mục dữ liệu nằm ở nhóm Tài nguyên, tách khỏi luồng công việc', () => {
-    const entries = navEntries(enabledModules(null), as('Employee'));
-    expect(entries.find((e) => e.label === 'Danh mục dữ liệu')?.section).toBe('resources');
-    expect(entries.filter((e) => e.section === 'resources').map((e) => e.label)).toEqual(['Danh mục dữ liệu']);
+  it('Danh mục dữ liệu không chiếm chỗ trong sidebar hằng ngày', () => {
+    signIn(true, ['Employee']);
+    const view = sidebar(null);
+    expect(screen.queryByRole('link', { name: 'Danh mục dữ liệu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Tài nguyên' })).not.toBeInTheDocument();
+    view.unmount();
   });
 
   it('trợ lý AI chỉ hiện khi /api/me bật assistant_enabled', () => {
@@ -125,6 +125,7 @@ describe('W6-11: bật tắt module bằng /config/modules.json', () => {
     expect(trail('/tickets/new')).toEqual(['Trang chủ', 'Danh sách phiếu', 'Tạo phiếu hỗ trợ']);
     expect(trail('/tickets/abc-123')).toEqual(['Trang chủ', 'Danh sách phiếu', 'Chi tiết phiếu']);
     expect(trail('/bao-cao')).toEqual(['Trang chủ', 'Báo cáo vận hành']);
+    expect(trail('/du-lieu')).toEqual(['Trang chủ', 'Danh mục dữ liệu']);
     expect(trail('/device-requests', enabledModules(new Set<ModuleId>(['desk'])))).toEqual(['Trang chủ']);
   });
 
@@ -217,7 +218,8 @@ describe('W6-11: Sidebar và route dựng từ sổ đăng ký', () => {
     signIn(true, ['Employee']);
     const employee = sidebar(null);
     expect(employee.nav.queryByRole('link', { name: 'Bảng việc kỹ thuật viên' })).not.toBeInTheDocument();
-    expect(employee.nav.getByRole('link', { name: 'Xin cấp thiết bị (ứng dụng 2)' })).toHaveAttribute('href', '/thiet-bi/');
+    expect(employee.nav.getByRole('link', { name: 'Yêu cầu cấp thiết bị' })).toHaveAttribute('href', '/device-requests');
+    expect(employee.nav.queryByRole('link', { name: 'Xin cấp thiết bị (ứng dụng 2)' })).not.toBeInTheDocument();
     employee.unmount();
     signIn(true, ['Manager']);
     const manager = sidebar(null);

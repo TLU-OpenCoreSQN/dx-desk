@@ -17,7 +17,8 @@
 #
 # W6-06 (ADR 0010): reverse proxy HTTPS của bản Internet, chạy trên máy chủ (không trong Compose).
 # Caddy tự xin và gia hạn chứng chỉ Let's Encrypt, tự chuyển HTTP sang HTTPS; cần mở 80 và 443.
-# Thay desk.example.org, sso.example.org, wiki.example.org bằng tên miền thật (docs/van-hanh.md).
+# Thay desk.example.org, sso.example.org, wiki.example.org, bao-cao.example.org bằng tên miền thật.
+# Các cổng bên dưới phải khớp .env; mặc định METABASE_PORT=18031 (docs/van-hanh.md §3.7).
 # Mọi cổng của Compose chỉ gắn 127.0.0.1. Caddy thay X-Forwarded-For của client không tin cậy bằng
 # địa chỉ thật, nên APISIX (plugin real-ip) và Keycloak (KC_PROXY_HEADERS) đọc được IP người dùng.
 
@@ -59,4 +60,11 @@ sso.example.org {
 wiki.example.org {
 	import hsts
 	reverse_proxy 127.0.0.1:18030
+}
+
+# Metabase (hồ sơ full). Không đặt X-Frame-Options: DENY ở proxy này: dashboard ký số
+# cần được nhúng vào DX-Desk. API của DX-Desk chỉ cấp URL nhúng cho vai trò Manager.
+bao-cao.example.org {
+	import hsts
+	reverse_proxy 127.0.0.1:18031
 }

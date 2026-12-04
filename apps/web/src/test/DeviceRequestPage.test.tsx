@@ -57,6 +57,11 @@ describe('DeviceRequestPage Component', () => {
 
     renderComponent();
 
+    const workspace = screen.getByRole('link', { name: 'Mở ứng dụng cấp phát (tab mới)' });
+    expect(workspace).toHaveAttribute('href', '/thiet-bi/');
+    expect(workspace).toHaveAttribute('target', '_blank');
+    expect(workspace).toHaveAttribute('rel', 'noopener noreferrer');
+
     await waitFor(() => {
       expect(screen.getByText('Máy tính xách tay (Laptop)')).toBeInTheDocument();
       expect(

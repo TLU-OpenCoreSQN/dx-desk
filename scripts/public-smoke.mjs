@@ -28,6 +28,8 @@ import { parseEnv } from 'node:util';
 import { DEMO_ACCOUNTS, PUBLIC_TEST_ACCOUNTS, isPublic, keycloakAdminUrl, webPublicUrl } from './accounts.mjs';
 import { adminApi } from './setup-directory.mjs';
 import { wikiEnabled } from './setup-wiki.mjs';
+import { metabaseEnabled } from './setup-metabase.mjs';
+import { verifyPublicMetabase } from './public-metabase.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const env = parseEnv(await readFile(resolve(root, '.env'), 'utf8'));
@@ -64,7 +66,7 @@ await check('API health', async () => {
   assert.equal(response.status, 200);
 });
 await check('API từ chối khách vô danh', async () => {
-  for (const path of ['/api/tickets', '/rest/tickets']) assert.equal((await get(desk + path)).status, 401, path);
+  for (const path of ['/api/tickets', '/rest/tickets', '/api/analytics/embed']) assert.equal((await get(desk + path)).status, 401, path);
 });
 await check('issuer Keycloak đúng tên miền public', async () => {
   const response = await get(issuer + '/.well-known/openid-configuration');
@@ -87,6 +89,7 @@ if (wikiEnabled(env)) await check('Wiki.js HTTPS', async () => {
   assert.equal(response.status, 200);
   assert.match(response.headers.get('strict-transport-security') ?? '', /max-age=\d+/);
 });
+if (metabaseEnabled(env)) await check('Metabase HTTPS, HSTS và dashboard nhúng (full)', () => verifyPublicMetabase(env));
 if (env.AUTOMATION_ENABLED === 'true' && env.AUTOMATION_CLIENT_SECRET) await check('token dịch vụ qua cổng public', async () => {
   // Lấy token qua địa chỉ loopback như mọi script máy chủ; issuer vẫn là tên miền public (KC_HOSTNAME),
   // nên APISIX chấp nhận nó là bằng chứng cấu hình issuer/JWKS khớp nhau.

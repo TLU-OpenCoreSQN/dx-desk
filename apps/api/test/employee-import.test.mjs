@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
+// SPDX-License-Identifier: Apache-2.0
+import 'reflect-metadata';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ValidationPipe } from '@nestjs/common';
+import { canImportEmployees, directoryClient, parseImport, prepareRow, executeRow, publicJob, ImportFailure,
+  EmployeeImportController, PreviewEmployees, ConfirmEmployees } from '../dist/employee-import.js';
+
+const header = 'tai_khoan,ho_ten,email,vai_tro,nhom_xu_ly,don_vi\n';
+const csv = header + 'nv.test,Nguyễn Văn Test,nv@example.com,Agent,IT Support,phong-it\n';
+const id = '00000000-0000-4000-8000-000000000001';
+const teamId = '30000000-0000-4000-8000-000000000001';
+const teams = [{ id: teamId, name: 'IT Support', active: true, members: [] }];
+function fakeDirectory(failure) {
+  const calls = []; let user = null; let roles = [];
+  const admin = async (path, method = 'GET', body) => {
+    calls.push({ path, method, body: structuredClone(body) });
+    if (failure) await failure(path, method, body);
+    if (path === '/users' && method === 'POST') { user = { ...body, id }; return null; }
+    if (path.startsWith('/users?')) return user ? [user] : [];
+    if (path === `/users/${id}`) { if (method === 'PUT') { user = body; return null; } return user; }
+    if (path === `/users/${id}/role-mappings/realm`) { if (method === 'POST') { roles = body; return null; } return roles; }
+    if (path === '/roles/Agent') return { id: 'agent-role', name: 'Agent' };
+    if (path.includes('execute-actions-email')) return null;
+    throw new Error('Unexpected call: ' + path);
+  };
+  return { admin, calls, setUser(value, nextRoles = []) { user = value; roles = nextRoles; } };
+}
+
+test('only explicit employee-import permission grants access, including for Managers', () => {
+  for (const role of ['Employee', 'Agent', 'Manager']) assert.equal(canImportEmployees({ realm_access: { roles: [role] } }), false);
+  assert.equal(canImportEmployees({ realm_access: { roles: ['Employee', 'employee-import'] } }), true);
+  const c = new EmployeeImportController({});
+  const req = { claims: { sub: id, realm_access: { roles: ['Manager'] } } };
+  for (const call of [() => c.history(req), () => c.get(req, id), () => c.preview(req, {}), () => c.confirm(req, id, {})]) {
+    assert.throws(call, e => e.getStatus() === 403);
+  }
+});
+test('CSV errors preserve line numbers; strict header, quotes, encoding, size and row limits', () => {
+  assert.equal(parseImport(csv)[0].line, 2);
+  for (const value of ['', header, header.replace('email', 'ho_ten'), header + 'a,"bad"text,e@x.com,Employee,,', csv + '\0', csv + '\uFFFD', 'a'.repeat(1024 * 1024 + 1),
+    header + Array.from({length: 501}, (_, i) => `u${i},Name,e${i}@x.com,Employee,,`).join('\n')]) assert.throws(() => parseImport(value));
+  const invalid = parseImport(header + 'same,Name,bad,Admin,Team,x\nsame,Name,bad,Employee,,');
+  assert.equal(invalid.length, 2); assert.equal(invalid[1].line, 3);
+  assert.ok(invalid[0].errors.some(e => e.includes('email')));
+  assert.ok(invalid[1].errors.some(e => e.includes('trùng')));
+});
+test('DTO rejects unexpected keys and truthy string confirmation', async () => {
+  const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
+  await assert.rejects(pipe.transform({ skip_invalid: 'false' }, { type: 'body', metatype: ConfirmEmployees }));
+  await assert.rejects(pipe.transform({ file_name: 'a.csv', csv, role: 'admin' }, { type: 'body', metatype: PreviewEmployees }));
+});
+test('preview does not write; complete execution saves steps and records accepted invitation separately', async () => {
+  const d = fakeDirectory(); const [row] = parseImport(csv);
+  await prepareRow(row, d.admin, teams);
+  assert.equal(row.action, 'create'); assert.ok(d.calls.every(c => c.method === 'GET'));
+  const snapshots = []; const roster = [];
+  await executeRow(row, d.admin, async r => { roster.push(r.userId); }, async () => snapshots.push(structuredClone(row)));
+  assert.equal(row.status, 'success'); assert.equal(row.userId, id);
+  assert.deepEqual(roster, [id]); assert.ok(row.steps.every(s => s.status === 'success'));
+  assert.match(row.steps.at(-1).message, /chưa xác nhận/);
+  assert.equal(snapshots[0].steps[0].status, 'running');
+  assert.equal(d.calls.find(c => c.path === '/users').body.credentials, undefined);
+  const rerun = parseImport(csv)[0];
+  d.setUser({ id, username: row.username, email: row.email, enabled: true, requiredActions: [], attributes: { department: ['phong-it'] } }, [{ name: 'Agent' }]);
+  await prepareRow(rerun, d.admin, [{ ...teams[0], members: [id] }]);
+  assert.equal(rerun.action, 'skip');
+  const before = d.calls.length; await executeRow(rerun, d.admin, async () => assert.fail('roster'), async () => {});
+  assert.equal(rerun.status, 'skipped'); assert.equal(d.calls.length, before);
+});
+test('role failure and roster failure are partial, stop dependent steps, and retain account identity', async () => {
+  for (const at of ['role', 'teams']) {
+    const d = fakeDirectory((path, method) => { if (at === 'role' && method === 'POST' && path.endsWith('/role-mappings/realm')) throw new ImportFailure('Không có quyền gán vai trò.'); });
+    const row = parseImport(csv)[0]; await prepareRow(row, d.admin, teams);
+    await executeRow(row, d.admin, async () => { if (at === 'teams') throw new ImportFailure('Nhóm đang ngừng hoạt động.'); }, async () => {});
+    assert.equal(row.status, 'partial'); assert.equal(row.userId, id);
+    assert.equal(row.steps.find(s => s.name === at).status, 'failed');
+    assert.equal(row.steps.find(s => s.name === 'invitation').status, 'skipped');
+    assert.ok(!d.calls.some(c => c.path.includes('execute-actions-email')));
+  }
+});
+test('ambiguous account creation is unknown, never marked success or automatically retried', async () => {
+  const d = fakeDirectory((path, method) => { if (path === '/users' && method === 'POST') throw new ImportFailure('Mất phản hồi', true); });
+  const row = parseImport(csv)[0]; await prepareRow(row, d.admin, teams);
+  await executeRow(row, d.admin, async () => assert.fail('roster'), async () => {});
+  assert.equal(row.status, 'unknown'); assert.equal(row.steps[0].status, 'unknown');
+  assert.equal(d.calls.filter(c => c.method === 'POST').length, 1);
+});
+test('invitation failure is visible even though account, role and roster succeeded', async () => {
+  const d = fakeDirectory(path => { if (path.includes('execute-actions-email')) throw new ImportFailure('Chưa cấu hình SMTP.'); });
+  const row = parseImport(csv)[0]; await prepareRow(row, d.admin, teams);
+  await executeRow(row, d.admin, async () => {}, async () => {});
+  assert.equal(row.status, 'partial'); assert.equal(row.steps.at(-1).status, 'failed'); assert.match(row.errors[0], /SMTP/);
+  const retry = parseImport(csv)[0]; await prepareRow(retry, d.admin, [{ ...teams[0], members: [id] }]);
+  assert.equal(retry.action, 'update'); assert.equal(retry.steps[0].status, 'skipped'); assert.equal(retry.steps.at(-1).status, 'pending');
+});
+test('inactive teams, conflicting roles, disabled accounts and email mismatch cannot be modified', async () => {
+  for (const scenario of ['team', 'role', 'disabled', 'email']) {
+    const d = fakeDirectory(); const row = parseImport(csv)[0];
+    if (scenario !== 'team') d.setUser({ id, username: row.username, email: scenario === 'email' ? 'other@example.com' : row.email,
+      enabled: scenario !== 'disabled' }, scenario === 'role' ? [{ name: 'Manager' }] : []);
+    await prepareRow(row, d.admin, [{ ...teams[0], active: scenario !== 'team' }]);
+    assert.equal(row.action, 'error', scenario); assert.equal(row.status, 'failed', scenario);
+    assert.ok(d.calls.every(c => c.method === 'GET'));
+  }
+});
+test('public summary counts each person once and strips backend plan internals and owner identity', () => {
+  const rows = ['success', 'partial', 'failed', 'skipped', 'unknown', 'pending'].map(status => ({ ...parseImport(csv)[0], status, addRole: true, teamRefs: teams }));
+  const result = publicJob({ id, owner_id: 'private-owner', state: 'completed', file_name: 'a.csv', report: { rows } });
+  assert.deepEqual(result.summary, { total: 6, success: 1, partial: 1, failed: 1, skipped: 1, unknown: 1, pending: 1 });
+  assert.equal(result.owner_id, undefined); assert.equal(result.rows[0].addRole, undefined); assert.equal(result.rows[0].teamRefs, undefined);
+});
+test('directory refreshes expiring token and sends client secret only to configured token endpoint', async () => {
+  const requests = [];
+  const admin = directoryClient({ EMPLOYEE_IMPORT_KEYCLOAK_URL: 'http://keycloak:8080', KEYCLOAK_REALM: 'dxdesk', EMPLOYEE_IMPORT_CLIENT_SECRET: 'test-only' }, async (url, options) => {
+    requests.push({url,options});
+    if (url.endsWith('/token')) return new Response(JSON.stringify({access_token:'token',expires_in:300}), {status:200});
+    return new Response('[]', {status:200});
+  });
+  await admin('/users'); await admin('/roles');
+  assert.equal(requests.length, 3); assert.match(requests[0].url, /\/realms\/dxdesk\/protocol\/openid-connect\/token$/);
+  assert.equal(requests[0].options.body.get('grant_type'), 'client_credentials');
+  assert.equal(requests[1].options.headers.Authorization, 'Bearer token'); assert.equal(requests[1].options.redirect, 'error');
+  const bad = directoryClient({ EMPLOYEE_IMPORT_KEYCLOAK_URL: 'http://keycloak', EMPLOYEE_IMPORT_CLIENT_SECRET: 'secret' }, async () => new Response('secret internal error', {status:403}));
+  await assert.rejects(bad('/users'), e => !e.message.includes('secret internal error'));
+});

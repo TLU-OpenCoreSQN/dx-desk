@@ -241,8 +241,21 @@ export async function setupChannelsAndRoster(root,env) {
   for (const user of mmIdentities) {
     await scopedChannel('device-requester:' + user.user_id, 'Đề nghị thiết bị · ' + user.display_name, [user.mmId]);
   }
-  if(!env.MATTERMOST_BOT_TOKEN){
+  // A database reset or revoked token can leave stale credentials in the local .env.
+  let botTokenValid = false;
+  if (env.MATTERMOST_BOT_TOKEN) {
+    try {
+      const owner = await json(mm + '/api/v4/users/me', {
+        headers: { Authorization: 'Bearer ' + env.MATTERMOST_BOT_TOKEN },
+      });
+      botTokenValid = owner?.id === botId && owner.is_bot === true;
+    } catch (error) {
+      if (error.status !== 401) throw error;
+    }
+  }
+  if (!botTokenValid) {
     const token=await call('/users/'+botId+'/tokens','POST',{description:'DX-Desk local notification bot'});
+    if (typeof token?.token !== 'string' || !token.token) throw new Error('Mattermost did not return the bot token');
     env.MATTERMOST_BOT_TOKEN=token.token;
   }
   env.MATTERMOST_TEAM_CHANNELS=JSON.stringify(channels);

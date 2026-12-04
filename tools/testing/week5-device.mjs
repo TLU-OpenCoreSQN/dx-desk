@@ -190,14 +190,19 @@ try {
   await check('App 2 reuses the browser SSO session and submits through PostgREST', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
-      const page = await browser.newPage();
+      let page = await browser.newPage();
       await page.goto(base);
       await page.getByRole('button', { name: 'Đăng nhập hệ thống (SSO)', exact: true }).click();
       await page.locator('#username').fill('employee.a');
       await page.locator('#password').fill(env.DEMO_USER_PASSWORD ?? 'DxDesk@2026');
       await page.locator('#kc-login').click();
       await page.getByRole('button', { name: /Đăng xuất/ }).waitFor();
-      await page.getByRole('link', { name: 'Xin cấp thiết bị (ứng dụng 2)' }).click();
+      await page.getByRole('link', { name: 'Yêu cầu cấp thiết bị', exact: true }).click();
+      const portal = page;
+      const opened = portal.waitForEvent('popup');
+      await portal.getByRole('link', { name: 'Mở ứng dụng cấp phát (tab mới)', exact: true }).click();
+      page = await opened;
+      assert.equal(new URL(portal.url()).pathname, '/device-requests');
       await page.waitForURL(base + '/thiet-bi/**');
       await page.getByRole('heading', { name: 'Xin cấp thiết bị', exact: true }).waitFor();
       const reason = '[SYNTHETIC W5 browser] Bàn phím thay thế ' + Date.now();

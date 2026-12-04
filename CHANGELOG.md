@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Changed
+- #117: the Internet deployment template publishes Metabase over HTTPS for the full profile. Public verification
+  checks HSTS/readiness and the signed populated dashboard without logging its URL. Added an idempotent daily-backup
+  cron installer for 03:00 Vietnam (UTC/Vietnam system time), preserving unrelated jobs, and an upgrade/acceptance
+  guide that keeps the VM's existing secrets, accounts and volumes.
 - #115: both READMEs include a commented project tree and the reviewed component architecture PNG, with
   the SVG source retained. The diagram follows the reference layout; embedded technology logos have license
   and copyright notices. No UI screenshot gallery or additional product features were added.
