@@ -26,6 +26,7 @@ import { AuthRequest, JwtGuard, type UserClaims } from './auth';
 import { Database } from './database';
 import { scanWithClamd } from './clamd';
 import { assistantEnabled } from './config';
+import { canImportEmployees } from './employee-import';
 import { deleteObject, putObject } from './seaweedfs';
 import {
   ALLOWED_CONTENT_TYPES, CreateDeviceRequest, CreateTicket, ListQuery,
@@ -145,6 +146,7 @@ export class DeskController {
       id: request.claims.sub, username: request.claims.preferred_username ?? '',
       roles: request.claims.realm_access.roles.filter(r => ['Employee', 'Agent', 'Manager'].includes(r)),
       assistant_enabled: assistantEnabled(),
+      employee_import_enabled: canImportEmployees(request.claims),
     };
   }
   @Get('categories')

@@ -28,6 +28,7 @@ export interface UserProfile {
   username: string;
   roles: UserRole[];
   assistant_enabled?: boolean;
+  employee_import_enabled?: boolean;
 }
 
 export interface RequirementField {
