@@ -66,14 +66,15 @@ describe('W6-11: quyền theo vai trò', () => {
 
   it('menu chỉ hiện mục đúng vai trò, giữ đúng thứ tự cũ', () => {
     expect(labels(anonymous)).toEqual(['Trang chủ']);
-    expect(labels(as('Employee'))).toEqual([
-      'Trang chủ', 'Danh sách phiếu', 'Tạo phiếu hỗ trợ', 'Yêu cầu cấp thiết bị',
-    ]);
+    // Employee: một cửa "Gửi yêu cầu" và một danh sách "Phiếu của tôi" (gồm cả yêu cầu thiết bị).
+    expect(labels(as('Employee'))).toEqual(['Trang chủ', 'Gửi yêu cầu', 'Phiếu của tôi']);
     expect(labels(as('Agent'))).toContain('Bảng việc kỹ thuật viên');
+    expect(labels(as('Agent'))).toContain('Danh sách phiếu');
+    expect(labels(as('Agent'))).toContain('Yêu cầu thiết bị');
     expect(labels(as('Agent'))).not.toContain('Phê duyệt phiếu hỗ trợ');
     expect(labels(as('Manager'))).toEqual([
-      'Trang chủ', 'Danh sách phiếu', 'Tạo phiếu hỗ trợ', 'Yêu cầu cấp thiết bị',
-      'Bảng việc kỹ thuật viên', 'Phê duyệt phiếu hỗ trợ', 'Báo cáo vận hành',
+      'Trang chủ', 'Gửi yêu cầu', 'Phiếu của tôi', 'Danh sách phiếu',
+      'Bảng việc kỹ thuật viên', 'Yêu cầu thiết bị', 'Phê duyệt phiếu hỗ trợ', 'Báo cáo vận hành',
     ]);
   });
 
@@ -90,7 +91,7 @@ describe('W6-11: quyền theo vai trò', () => {
     const viewer = (enabled: boolean) => ({ ...as('Employee'), profile: profile(enabled) });
     expect(navEntries(enabledModules(null), viewer(false)).map((e) => e.label)).not.toContain('Trợ lý AI');
     const labels = navEntries(enabledModules(null), viewer(true)).map((e) => e.label);
-    expect(labels.indexOf('Trợ lý AI')).toBe(labels.indexOf('Tạo phiếu hỗ trợ') + 1);
+    expect(labels.indexOf('Trợ lý AI')).toBe(labels.indexOf('Phiếu của tôi') + 1);
   });
 
   it('mỗi module có manifest đủ mã, tên, biểu tượng, vai trò và đường dẫn không trùng', () => {
@@ -123,6 +124,9 @@ describe('W6-11: bật tắt module bằng /config/modules.json', () => {
     const all = enabledModules(null);
     const trail = (path: string, mods = all) => breadcrumbsFor(path, mods).map((c) => c.label);
     expect(trail('/tickets/new')).toEqual(['Trang chủ', 'Danh sách phiếu', 'Tạo phiếu hỗ trợ']);
+    expect(trail('/gui-yeu-cau')).toEqual(['Trang chủ', 'Gửi yêu cầu']);
+    expect(trail('/phieu-cua-toi')).toEqual(['Trang chủ', 'Phiếu của tôi']);
+    expect(trail('/device-requests')).toEqual(['Trang chủ', 'Yêu cầu cấp thiết bị']);
     expect(trail('/tickets/abc-123')).toEqual(['Trang chủ', 'Danh sách phiếu', 'Chi tiết phiếu']);
     expect(trail('/bao-cao')).toEqual(['Trang chủ', 'Báo cáo vận hành']);
     expect(trail('/du-lieu')).toEqual(['Trang chủ', 'Danh mục dữ liệu']);
@@ -207,10 +211,10 @@ describe('W6-11: Sidebar và route dựng từ sổ đăng ký', () => {
   beforeEach(() => vi.restoreAllMocks());
 
   it('tắt module devices thì menu mất mục thiết bị và liên kết ứng dụng 2', () => {
-    signIn(true, ['Employee']);
+    signIn(true, ['Manager']);
     const { nav } = sidebar(new Set<ModuleId>(['desk', 'data']));
     expect(nav.getByRole('link', { name: 'Danh sách phiếu' })).toBeInTheDocument();
-    expect(nav.queryByRole('link', { name: 'Yêu cầu cấp thiết bị' })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: 'Yêu cầu thiết bị' })).not.toBeInTheDocument();
     expect(nav.queryByRole('link', { name: 'Xin cấp thiết bị (ứng dụng 2)' })).not.toBeInTheDocument();
   });
 
@@ -218,12 +222,16 @@ describe('W6-11: Sidebar và route dựng từ sổ đăng ký', () => {
     signIn(true, ['Employee']);
     const employee = sidebar(null);
     expect(employee.nav.queryByRole('link', { name: 'Bảng việc kỹ thuật viên' })).not.toBeInTheDocument();
-    expect(employee.nav.getByRole('link', { name: 'Yêu cầu cấp thiết bị' })).toHaveAttribute('href', '/device-requests');
+    expect(employee.nav.getByRole('link', { name: 'Gửi yêu cầu' })).toHaveAttribute('href', '/gui-yeu-cau');
+    expect(employee.nav.getByRole('link', { name: 'Phiếu của tôi' })).toHaveAttribute('href', '/phieu-cua-toi');
+    expect(employee.nav.queryByRole('link', { name: 'Danh sách phiếu' })).not.toBeInTheDocument();
+    expect(employee.nav.queryByRole('link', { name: 'Yêu cầu thiết bị' })).not.toBeInTheDocument();
     expect(employee.nav.queryByRole('link', { name: 'Xin cấp thiết bị (ứng dụng 2)' })).not.toBeInTheDocument();
     employee.unmount();
     signIn(true, ['Manager']);
     const manager = sidebar(null);
     expect(manager.nav.getByRole('link', { name: 'Báo cáo vận hành' })).toHaveAttribute('href', '/bao-cao');
+    expect(manager.nav.getByRole('link', { name: 'Yêu cầu thiết bị' })).toHaveAttribute('href', '/device-requests');
   });
 
   function routeTo(path: string, enabled: Set<ModuleId> | null) {

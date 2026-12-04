@@ -33,6 +33,7 @@ import { TicketAttachmentSection } from '../../../components/ticket-detail/Ticke
 import { TicketStageTracker, SlaPauseBanner } from '../../../components/workflow';
 import { TicketAiSuggestion } from '../TicketAiSuggestion';
 import { useAuth } from '../../../contexts/AuthContext';
+import { requestListHome } from '../../../lib/requestHome';
 
 export const TicketDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -129,11 +130,11 @@ export const TicketDetailPage: React.FC = () => {
     return (
       <div className="w-full space-y-4">
         <Link
-          to="/tickets"
+          to={requestListHome(roles).to}
           className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-1 text-[0.8125rem] font-medium text-content-muted transition-colors duration-150 hover:text-primary-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Về danh sách phiếu
+          {requestListHome(roles).label}
         </Link>
         <ErrorMessage
           error={error || new Error('Không tìm thấy thông tin phiếu yêu cầu.')}

@@ -16,7 +16,7 @@
 // limitations under the License.
 
 import { lazy } from 'react';
-import { ClipboardList, Headset, MessagesSquare, PlusCircle, ShieldCheck, Ticket } from 'lucide-react';
+import { ClipboardList, Headset, Inbox, MessagesSquare, PlusCircle, ShieldCheck, Ticket } from 'lucide-react';
 import type { ModuleManifest } from '../types';
 
 const TicketListPage = lazy(() => import('./pages/TicketListPage').then((m) => ({ default: m.TicketListPage })));
@@ -24,6 +24,8 @@ const CreateTicketPage = lazy(() => import('./pages/CreateTicketPage').then((m) 
 const TicketDetailPage = lazy(() => import('./pages/TicketDetailPage').then((m) => ({ default: m.TicketDetailPage })));
 const WorkQueuePage = lazy(() => import('./pages/WorkQueuePage').then((m) => ({ default: m.WorkQueuePage })));
 const AssistantPage = lazy(() => import('./AssistantPage').then((m) => ({ default: m.AssistantPage })));
+const SubmitRequestPage = lazy(() => import('./pages/SubmitRequestPage').then((m) => ({ default: m.SubmitRequestPage })));
+const MyRequestsPage = lazy(() => import('./pages/MyRequestsPage').then((m) => ({ default: m.MyRequestsPage })));
 const ManagerApprovalsPage = lazy(() => import('./pages/ManagerApprovalsPage').then((m) => ({ default: m.ManagerApprovalsPage })));
 
 export const deskModule: ModuleManifest = {
@@ -32,8 +34,13 @@ export const deskModule: ModuleManifest = {
   icon: Headset,
   access: 'authenticated',
   pages: [
-    { path: 'tickets', component: TicketListPage, access: 'authenticated', nav: { label: 'Danh sách phiếu', icon: Ticket, order: 20 } },
-    { path: 'tickets/new', component: CreateTicketPage, access: 'authenticated', nav: { label: 'Tạo phiếu hỗ trợ', icon: PlusCircle, order: 21 } },
+    // Một cửa vào cho mọi loại yêu cầu: chọn "Báo sự cố" (phiếu hỗ trợ) hoặc "Xin cấp thiết bị".
+    { path: 'gui-yeu-cau', component: SubmitRequestPage, access: 'authenticated', nav: { label: 'Gửi yêu cầu', icon: PlusCircle, order: 18 } },
+    // Phiếu hỗ trợ và yêu cầu thiết bị do chính người dùng gửi, trong một danh sách.
+    { path: 'phieu-cua-toi', component: MyRequestsPage, access: 'authenticated', nav: { label: 'Phiếu của tôi', icon: Inbox, order: 19 } },
+    // Danh sách toàn bộ phiếu theo quyền: chỉ hiện trên menu cho Agent/Manager; Employee dùng "Phiếu của tôi".
+    { path: 'tickets', component: TicketListPage, access: 'authenticated', nav: { label: 'Danh sách phiếu', icon: Ticket, order: 20, access: 'Agent' } },
+    { path: 'tickets/new', component: CreateTicketPage, access: 'authenticated', title: 'Tạo phiếu hỗ trợ' },
     // W6-04: trợ lý AI chỉ hiện khi API bật trợ lý cho người dùng (`assistant_enabled` trong /api/me).
     {
       path: 'tro-ly',

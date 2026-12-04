@@ -1,0 +1,280 @@
+// SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
+// SPDX-License-Identifier: Apache-2.0
+//
+// Copyright 2026 TLU-OpenCoreSQN (https://github.com/TLU-OpenCoreSQN/dx-desk)
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Inbox, Laptop, LifeBuoy, PlusCircle, RefreshCw } from 'lucide-react';
+import { getMyRequests } from '../../../services/api';
+import { DeviceType, MyRequestItem, MyRequestKind } from '../../../types/api';
+import { PriorityBadge, StatusBadge } from '../../../components/common/Badge';
+import { Button, buttonClass } from '../../../components/common/Button';
+import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
+import { ErrorMessage } from '../../../components/common/ErrorMessage';
+import { EmptyState } from '../../../components/common/EmptyState';
+import { cellClass, DataTable, DataTableBody, DataTableHead, rowClass, TicketCode, Th } from '../../../components/common/DataTable';
+import { useModules } from '../../ModuleContext';
+
+const PAGE_SIZE = 25;
+
+const DEVICE_LABELS: Record<DeviceType, string> = {
+  laptop: 'Laptop',
+  monitor: 'Màn hình',
+  keyboard: 'Bàn phím',
+  mouse: 'Chuột',
+  other: 'Thiết bị khác',
+};
+
+const KIND_FILTERS: { value: MyRequestKind | 'all'; label: string }[] = [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'ticket', label: 'Hỗ trợ' },
+  { value: 'device', label: 'Thiết bị' },
+];
+
+function formatDate(isoString: string): { date: string; time: string; full: string } {
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) return { date: isoString, time: '', full: isoString };
+  return {
+    date: parsed.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    time: parsed.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+    full: parsed.toLocaleString('vi-VN'),
+  };
+}
+
+/** Tên hiển thị của một dòng: tiêu đề phiếu, hoặc "Laptop × 2" cho yêu cầu thiết bị. */
+export function requestTitle(item: MyRequestItem): string {
+  if (item.kind === 'ticket') return item.title ?? 'Phiếu hỗ trợ';
+  const label = item.device_type ? DEVICE_LABELS[item.device_type] ?? item.device_type : 'Thiết bị';
+  return item.quantity && item.quantity > 1 ? `${label} × ${item.quantity}` : label;
+}
+
+function KindTag({ kind }: { kind: MyRequestKind }) {
+  const Icon = kind === 'ticket' ? LifeBuoy : Laptop;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[0.8125rem] font-medium text-content">
+      <Icon className="h-4 w-4 shrink-0 text-content-muted" aria-hidden="true" />
+      {kind === 'ticket' ? 'Hỗ trợ' : 'Thiết bị'}
+    </span>
+  );
+}
+
+/** "Phiếu của tôi": phiếu hỗ trợ và yêu cầu thiết bị do chính người dùng gửi, mới nhất trước. */
+export const MyRequestsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { modules } = useModules();
+  const devicesEnabled = modules.some((m) => m.id === 'devices');
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const rawKind = searchParams.get('loai');
+  // Tắt module thiết bị thì chỉ còn phiếu hỗ trợ, không hiện bộ lọc loại.
+  const kind: MyRequestKind | undefined = !devicesEnabled
+    ? 'ticket'
+    : rawKind === 'ticket' || rawKind === 'device'
+      ? rawKind
+      : undefined;
+  const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
+  const offset = (page - 1) * PAGE_SIZE;
+
+  const [items, setItems] = useState<MyRequestItem[]>([]);
+  const [total, setTotal] = useState<number | undefined>();
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const revision = useRef(0);
+
+  const load = useCallback(async () => {
+    const current = ++revision.current;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await getMyRequests(PAGE_SIZE, offset, kind);
+      if (current !== revision.current) return;
+      setItems(res.data || []);
+      setTotal(res.total);
+    } catch (err) {
+      if (current !== revision.current) return;
+      setItems([]);
+      setTotal(undefined);
+      setError(err);
+    } finally {
+      if (current === revision.current) setIsLoading(false);
+    }
+  }, [offset, kind]);
+
+  useEffect(() => {
+    void load();
+    return () => {
+      revision.current += 1;
+    };
+  }, [load]);
+
+  const setParam = (updates: Record<string, string | undefined>, replace = true) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [key, value] of Object.entries(updates)) {
+          if (value === undefined || value === 'all' || (key === 'page' && Number(value) <= 1)) next.delete(key);
+          else next.set(key, value);
+        }
+        return next;
+      },
+      { replace },
+    );
+  };
+
+  const pageCount = total !== undefined ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : undefined;
+  const hasNext = total === undefined ? items.length === PAGE_SIZE : offset + PAGE_SIZE < total;
+  const pageLabel = pageCount ? `Trang ${page}/${pageCount}` : `Trang ${page}`;
+  const summary = isLoading
+    ? 'Đang tải dữ liệu...'
+    : error
+      ? 'Không thể tải danh sách yêu cầu.'
+      : `${total ?? items.length} yêu cầu · ${pageLabel}`;
+
+  let body: React.ReactNode;
+  if (isLoading) {
+    body = <LoadingSpinner label="Đang tải các yêu cầu bạn đã gửi..." />;
+  } else if (error) {
+    body = <ErrorMessage error={error} onRetry={() => void load()} title="Không thể tải danh sách yêu cầu" />;
+  } else if (items.length === 0) {
+    body = offset > 0 ? (
+      <EmptyState
+        title="Trang này không còn yêu cầu"
+        description="Hãy quay lại trang trước để xem các yêu cầu còn lại."
+        actionText="Quay lại trang trước"
+        onAction={() => setParam({ page: String(page - 1) }, false)}
+        icon={<Inbox className="h-6 w-6 text-content-muted" aria-hidden="true" />}
+      />
+    ) : (
+      <EmptyState
+        title={kind === 'device' ? 'Bạn chưa xin cấp thiết bị nào' : kind === 'ticket' ? 'Bạn chưa gửi phiếu hỗ trợ nào' : 'Bạn chưa gửi yêu cầu nào'}
+        description="Khi cần IT hỗ trợ hoặc cần thêm thiết bị, hãy gửi yêu cầu. Mọi yêu cầu đã gửi sẽ hiện ở đây."
+        actionText="Gửi yêu cầu"
+        onAction={() => navigate('/gui-yeu-cau')}
+        icon={<Inbox className="h-6 w-6 text-content-muted" aria-hidden="true" />}
+      />
+    );
+  } else {
+    body = (
+      <DataTable label="Các yêu cầu bạn đã gửi">
+        <DataTableHead>
+          <Th width="w-28">Loại</Th>
+          <Th width="w-24">Mã</Th>
+          <Th>Nội dung</Th>
+          <Th width="w-32">Ưu tiên</Th>
+          <Th width="w-44">Trạng thái</Th>
+          <Th width="w-28" align="right">Gửi lúc</Th>
+        </DataTableHead>
+        <DataTableBody>
+          {items.map((item) => {
+            const created = formatDate(item.created_at);
+            const href = item.kind === 'ticket' ? `/tickets/${encodeURIComponent(item.id)}` : '/device-requests';
+            const detail = item.kind === 'ticket' ? item.category_name : 'Yêu cầu cấp thiết bị';
+            return (
+              <tr key={`${item.kind}-${item.id}`} className={rowClass()}>
+                <td className={`${cellClass()} order-2 @3xl:order-none`}>
+                  <KindTag kind={item.kind} />
+                </td>
+                <td className={`${cellClass()} order-3 @3xl:order-none`}>
+                  <TicketCode id={item.id} />
+                </td>
+                <td className={`${cellClass({ span: true })} order-1 @3xl:order-none`}>
+                  <Link
+                    to={href}
+                    className="block max-w-full rounded-sm text-sm font-semibold text-content hover:text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <span className="line-clamp-2 break-words">{requestTitle(item)}</span>
+                  </Link>
+                  {detail && <p className="mt-0.5 truncate text-xs text-content-muted">{detail}</p>}
+                </td>
+                <td className={`${cellClass()} order-4 @3xl:order-none`}>
+                  {item.priority ? <PriorityBadge priority={item.priority} /> : <span className="hidden text-xs text-content-muted @3xl:inline" aria-label="Không áp dụng">—</span>}
+                </td>
+                <td className={`${cellClass()} order-5 @3xl:order-none`}>
+                  <StatusBadge status={item.status} />
+                </td>
+                <td className={`${cellClass({ align: 'right' })} order-6 @3xl:order-none`}>
+                  <time dateTime={item.created_at} title={created.full} className="block tabular-nums text-xs text-content-muted">
+                    <span className="block whitespace-nowrap">{created.date}</span>
+                    <span className="block whitespace-nowrap">{created.time}</span>
+                  </time>
+                </td>
+              </tr>
+            );
+          })}
+        </DataTableBody>
+      </DataTable>
+    );
+  }
+
+  return (
+    <div className="w-full space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="dx-page-title">Phiếu của tôi</h1>
+          <p className="mt-1 text-sm text-content-muted">
+            {devicesEnabled ? 'Phiếu hỗ trợ và yêu cầu thiết bị bạn đã gửi, mới nhất trước.' : 'Phiếu hỗ trợ bạn đã gửi, mới nhất trước.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => void load()} disabled={isLoading} leftIcon={<RefreshCw className="h-4 w-4" />}>
+            Làm mới
+          </Button>
+          <Link to="/gui-yeu-cau" className={`${buttonClass('primary')} gap-2`}>
+            <PlusCircle className="h-4 w-4" aria-hidden="true" />
+            Gửi yêu cầu
+          </Link>
+        </div>
+      </header>
+
+      {devicesEnabled && (
+        <div role="group" aria-label="Lọc theo loại yêu cầu" className="inline-flex rounded-md border border-edge bg-surface p-0.5">
+          {KIND_FILTERS.map(({ value, label }) => {
+            const active = (kind ?? 'all') === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setParam({ loai: value, page: undefined })}
+                className={`inline-flex min-h-[44px] items-center rounded-sm px-3 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-9 ${
+                  active ? 'bg-primary text-white' : 'text-content-muted hover:bg-state-hover hover:text-content'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <p aria-live="polite" className="text-[0.8125rem] text-content-muted">{summary}</p>
+
+      {body}
+
+      {!isLoading && !error && (offset > 0 || hasNext) && (
+        <nav aria-label="Phân trang danh sách yêu cầu" className="flex flex-wrap items-center justify-between gap-3">
+          <Button variant="secondary" disabled={offset === 0} onClick={() => setParam({ page: String(page - 1) }, false)}>
+            Trang trước
+          </Button>
+          <span data-numeric className="text-[0.8125rem] text-content-muted">{pageLabel}</span>
+          <Button variant="secondary" disabled={!hasNext} onClick={() => setParam({ page: String(page + 1) }, false)}>
+            Trang sau
+          </Button>
+        </nav>
+      )}
+    </div>
+  );
+};

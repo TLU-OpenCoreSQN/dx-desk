@@ -32,8 +32,8 @@
     },
     {
       "code": "hardware",
-      "name": "Thiết bị",
-      "description": "Sự cố máy tính và thiết bị ngoại vi",
+      "name": "Sự cố thiết bị",
+      "description": "Máy tính hoặc thiết bị ngoại vi đang dùng bị hỏng, chạy chậm, không nhận",
       "active": true,
       "requirement_fields": [
         { "key": "device_code", "label": "Mã thiết bị", "required": true, "placeholder": "VD: mã in trên tem dán ở mặt dưới máy", "hint": "Mã tài sản trên tem dán của thiết bị. Không thấy tem thì ghi tên và màu thiết bị." },

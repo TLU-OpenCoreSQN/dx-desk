@@ -9,7 +9,7 @@
   "categories": [
     {"code": "vpn", "name": "Kết nối VPN", "description": "Không kết nối được mạng nội bộ từ xa", "team": "network", "team_name": "Network Team"},
     {"code": "account", "name": "Tài khoản", "description": "Đăng nhập và quyền truy cập", "team": "identity", "team_name": "Identity Team"},
-    {"code": "hardware", "name": "Thiết bị", "description": "Sự cố máy tính và thiết bị ngoại vi", "team": "support", "team_name": "IT Support"},
+    {"code": "hardware", "name": "Sự cố thiết bị", "description": "Máy tính hoặc thiết bị ngoại vi đang dùng bị hỏng, chạy chậm, không nhận", "team": "support", "team_name": "IT Support"},
     {"code": "software", "name": "Phần mềm", "description": "Cài đặt và lỗi phần mềm", "team": "support", "team_name": "IT Support"},
     {"code": "access", "name": "Cấp quyền hệ thống", "description": "Yêu cầu cấp/thay đổi quyền truy cập hệ thống nội bộ (cần phê duyệt)", "team": "identity", "team_name": "Identity Team"},
     {"code": "system-error", "name": "Lỗi hệ thống", "description": "Sự cố ảnh hưởng hệ thống dùng chung nhiều người dùng", "team": "support", "team_name": "IT Support"}

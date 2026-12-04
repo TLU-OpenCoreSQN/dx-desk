@@ -65,8 +65,9 @@ least one `Manager` account with the same code before new requests have an appro
 ### 1.2 App 2 "Xin cấp thiết bị" (device request, W5-01)
 
 `make up` also builds the `device-request` container (Nginx serving an SPA, no published port) and the APISIX
-route `/thiet-bi/*`. Open **http://localhost:9080/thiet-bi/** or choose **Yêu cầu cấp thiết bị** in the
-DX-Desk sidebar, then **Mở ứng dụng cấp phát (tab mới)**. The portal stays open in its original tab;
+route `/thiet-bi/*`. Open **http://localhost:9080/thiet-bi/** or, from the device request page (**Yêu cầu thiết bị** in the
+sidebar for Agent/Manager, **Gửi yêu cầu** → **Xin cấp thiết bị mới** for employees), choose
+**Mở ứng dụng cấp phát (tab mới)**. The portal stays open in its original tab;
 if you are signed in to DX-Desk you are not asked to sign in again. The Keycloak client
 `dxdesk-device` is created by the realm JSON (fresh install) or by `scripts/setup-directory.mjs` (existing realm).
 

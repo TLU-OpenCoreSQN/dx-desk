@@ -34,12 +34,17 @@ interface Shortcut {
 }
 
 const SHORTCUTS: Record<string, Shortcut> = {
-  '/tickets/new': { title: 'Gửi sự cố mới', text: 'Mô tả vấn đề để IT tiếp nhận.', group: 'self' },
-  '/tickets': { title: 'Phiếu yêu cầu IT', text: 'Theo dõi nội dung và tiến độ phiếu.', group: 'self' },
-  '/device-requests': { title: 'Yêu cầu cấp thiết bị', text: 'Đề xuất thiết bị cho công việc.', group: 'self' },
+  '/gui-yeu-cau': { title: 'Gửi yêu cầu', text: 'Báo sự cố, cần hỗ trợ hoặc xin cấp thiết bị.', group: 'self' },
+  '/phieu-cua-toi': { title: 'Phiếu của tôi', text: 'Theo dõi mọi yêu cầu bạn đã gửi.', group: 'self' },
+  '/tickets': { title: 'Danh sách phiếu', text: 'Toàn bộ phiếu bạn có quyền xem, tìm kiếm và lọc.', group: 'operations' },
   '/work-queue': {
     title: 'Bảng việc kỹ thuật viên',
     text: 'Phiếu của bạn và của nhóm, việc gấp theo hạn SLA lên trước.',
+    group: 'operations',
+  },
+  '/device-requests': {
+    title: 'Yêu cầu thiết bị',
+    text: 'Duyệt theo đơn vị, chuẩn bị và bàn giao thiết bị.',
     group: 'operations',
   },
   '/approvals': {
@@ -174,7 +179,7 @@ export function HomePage() {
   const items = entries.map((entry) => ({ to: entry.to, icon: entry.icon, shortcut: SHORTCUTS[entry.to] }));
   const self = items.filter((item) => item.shortcut.group === 'self');
   const operations = items.filter((item) => item.shortcut.group === 'operations');
-  const canCreate = self.some((item) => item.to === '/tickets/new');
+  const canCreate = self.some((item) => item.to === '/gui-yeu-cau');
 
   return (
     <div className="w-full space-y-6">

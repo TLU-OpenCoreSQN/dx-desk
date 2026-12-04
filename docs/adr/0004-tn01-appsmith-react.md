@@ -60,3 +60,12 @@ shared platform, in line with the original TN-01 criteria:
   direct PostgREST integration; the navigation change does not merge the two applications.
 
 A runtime Appsmith trial has still not been done and is no longer planned.
+
+## Navigation update (04/12/2026): one entry point for requests
+
+Employees no longer have a separate device menu entry. **Gửi yêu cầu** (`/gui-yeu-cau`) asks first whether they
+want to report an issue (ticket) or request a new device, and **Phiếu của tôi** (`/phieu-cua-toi`,
+`GET /api/my-requests`) lists both kinds together. The `/device-requests` page stays in the sidebar as
+**Yêu cầu thiết bị** for Agents and Managers, who handle the requests, and still links to app 2. The data model,
+the device request state machine, the separate app `apps/device-request` and its OIDC client are unchanged, so the
+TN-01 evidence above still holds.

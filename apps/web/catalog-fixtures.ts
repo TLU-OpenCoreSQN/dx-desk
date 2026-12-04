@@ -17,7 +17,7 @@
 
 export const datasetLicense = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const requestTypes = {
-  vpn: 'Kết nối VPN', account: 'Tài khoản', hardware: 'Thiết bị', software: 'Phần mềm',
+  vpn: 'Kết nối VPN', account: 'Tài khoản', hardware: 'Sự cố thiết bị', software: 'Phần mềm',
   access: 'Cấp quyền hệ thống', 'system-error': 'Sự cố hệ thống',
 };
 const deviceTypes = { laptop: 'Máy tính xách tay', monitor: 'Màn hình', keyboard: 'Bàn phím', mouse: 'Chuột', other: 'Thiết bị khác' };

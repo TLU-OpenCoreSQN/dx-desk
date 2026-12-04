@@ -39,6 +39,9 @@ export interface ModuleNavItem {
   /** Nhóm trên Sidebar: `main` (mặc định) là luồng công việc; `resources` là trang tham
    *  khảo, hiện tách riêng ở cuối thanh bên. */
   section?: 'main' | 'resources';
+  /** Mức truy cập để hiện mục menu, nếu chặt hơn mức của trang. Route vẫn theo `access` của trang,
+   *  nên liên kết cũ không gãy; chỉ thanh bên gọn hơn với vai trò thấp. */
+  access?: ModuleAccess;
 }
 
 /** Một trang của SPA, gắn vào router. */

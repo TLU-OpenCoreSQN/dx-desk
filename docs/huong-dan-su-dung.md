@@ -32,16 +32,18 @@ app. The interface no longer offers accent colours or UI styles.
 
 | Role | Main tasks | Where |
 |---|---|---|
-| Employee | Send and follow own tickets, request devices, ask the assistant | Ticket list, **Tạo phiếu hỗ trợ** (create ticket), **Yêu cầu cấp thiết bị** (device requests), **Trợ lý AI** (AI assistant) |
-| Agent | Claim tickets for the team, ask for more information, work on them and record the result | **Bảng việc kỹ thuật viên** (agent work queue) |
-| Manager | Approve requests, follow devices for their department and reports | **Phê duyệt phiếu hỗ trợ** (approvals), **Yêu cầu cấp thiết bị**, **Báo cáo vận hành** (operations report) |
+| Employee | Send and follow own tickets, request devices, ask the assistant | **Gửi yêu cầu** (send a request), **Phiếu của tôi** (my requests: tickets and device requests together), **Trợ lý AI** (AI assistant) |
+| Agent | Claim tickets for the team, ask for more information, work on them and record the result; prepare and hand over approved devices | **Danh sách phiếu** (ticket list), **Bảng việc kỹ thuật viên** (agent work queue), **Yêu cầu thiết bị** (device requests) |
+| Manager | Approve requests, follow devices for their department and reports | **Danh sách phiếu**, **Phê duyệt phiếu hỗ trợ** (approvals), **Yêu cầu thiết bị**, **Báo cáo vận hành** (operations report) |
 
 One person may have several roles. A role does not override data ownership/department; not seeing other people's
 tickets is expected. A 404 page can also mean that you have no read permission.
 
 ## 2. Employee: send a ticket and follow it to the end
 
-1. Choose **Tạo phiếu hỗ trợ** (`/tickets/new`). Pick the right category first, because each category has its own
+1. Choose **Gửi yêu cầu** (`/gui-yeu-cau`), then **Báo sự cố hoặc cần hỗ trợ** (report an issue or get help), which
+   opens `/tickets/new`. A device you already use that is broken or slow is an issue: pick the category
+   **Sự cố thiết bị** (device fault). Pick the right category first, because each category has its own
    required fields. VPN, for example, needs the client version and the error message. Describe what you tried, when
    the error happened and the expected result.
 2. Read the suggested knowledge articles. If you solved the problem yourself, choose the self-service completion
@@ -53,7 +55,9 @@ tickets is expected. A 404 page can also mean that you have no read permission.
    of the form; choose each error to jump to the field to fix, then send again. Wait for the success message, then
    choose **Xem chi tiết phiếu** (view ticket). Do not send again just because the queue has not picked it up yet.
    VPN tickets are routed by n8n to the Network team when automation is enabled.
-5. Follow the status, assignee, SLA deadline and history at `/tickets/<id>`. The history can be sorted
+5. **Phiếu của tôi** (`/phieu-cua-toi`) lists every ticket and device request you sent, newest first; filter by
+   **Hỗ trợ** (support) or **Thiết bị** (device). Follow the status, assignee, SLA deadline and history at
+   `/tickets/<id>`. The history can be sorted
    **Cũ nhất trước** (oldest first) or **Mới nhất trước** (newest first). Download files from the ticket page itself;
    download links expire, so press download again to get a new link.
 
@@ -131,7 +135,9 @@ edition in use has no free OIDC SSO by default.
 
 ## 5. Device requests and handover records
 
-1. Open **Yêu cầu cấp thiết bị** in the sidebar to send and track requests. For the dedicated workspace with
+1. To ask for a new or additional device, choose **Gửi yêu cầu** → **Xin cấp thiết bị mới** (request a new device);
+   the form opens directly. Your requests also appear in **Phiếu của tôi**. Managers and IT open
+   **Yêu cầu thiết bị** in the sidebar to see the requests they handle. For the dedicated workspace with
    approval and handover actions, choose **Mở ứng dụng cấp phát (tab mới)**. It opens `/thiet-bi/` in a new tab
    using the same account and request data; it may pass through the sign-in page. Choose the type and quantity
    and write a reason. **Về yêu cầu thiết bị** returns to the portal's device page.
