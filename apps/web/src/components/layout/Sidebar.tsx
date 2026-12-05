@@ -95,6 +95,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       <a
         key={to}
         href={to}
+        target={to==='/thiet-bi/'?'_blank':undefined}
+        rel={to==='/thiet-bi/'?'noopener noreferrer':undefined}
         title={isCompact ? label : undefined}
         aria-label={label}
         className={`group flex items-center gap-3 px-3 py-2.5 rounded-md border-l-2 border-transparent text-sm font-medium transition-colors duration-150 min-h-[40px] text-content-muted hover:bg-state-hover hover:text-content ${

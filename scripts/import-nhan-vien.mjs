@@ -57,10 +57,10 @@ export function userRepresentation(row, password) {
   };
 }
 
-/** Thành viên roster còn thiếu, chia lô tối đa 100 người như giới hạn của `SyncRoster`. */
+/** Refresh trusted eligibility for configured teams, including existing members. */
 export function rosterBatches(rows) {
   const members = rows.filter(row => row.userId && row.action !== 'error')
-    .flatMap(row => row.addTeams.map(team => ({ team_id: team.id, user_id: row.userId, display_name: row.fullName, active: true })));
+    .flatMap(row => (row.teamRefs ?? row.addTeams).map(team => ({ team_id: team.id, user_id: row.userId, display_name: row.fullName, active: true, agent_eligible: row.role === 'Agent' })));
   const batches = [];
   for (let index = 0; index < members.length; index += ROSTER_BATCH) batches.push(members.slice(index, index + ROSTER_BATCH));
   return batches;

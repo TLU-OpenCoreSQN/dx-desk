@@ -36,6 +36,7 @@ import { AnalyticsController } from './analytics';
 import { LinkedDataController } from './linked-data';
 import { OutboxDispatcher } from './outbox-dispatcher';
 import { AssistantToolsController } from './assistant-tools';
+import { AgentReadController } from './agent-tools';
 import { TicketAiSuggestionController } from './ticket-ai-suggestion';
 import { AssistantSessionsController, InternalAssistantSessionsController } from './assistant-sessions';
 import { EmployeeImportController, EmployeeImportService } from './employee-import';
@@ -70,7 +71,7 @@ class Errors implements ExceptionFilter {
 @Module({
   controllers: [HealthController, DeskController, AttachmentsController, AttachmentLinksController, AttachmentContentController,
     WorkQueueController, AutomationController, KnowledgeController, AnalyticsController,
-    DeviceHandoverController, DeviceHandoverContentController, LinkedDataController, AssistantToolsController, TicketAiSuggestionController,
+    DeviceHandoverController, DeviceHandoverContentController, LinkedDataController, AgentReadController, AssistantToolsController, TicketAiSuggestionController,
     AssistantSessionsController, InternalAssistantSessionsController, EmployeeImportController],
   providers: [Database, JwtGuard, AutomationGuard, OutboxDispatcher, EmployeeImportService],
 })

@@ -23,7 +23,8 @@ test('#79: lost confirm response reconciles authoritative applied proposal once'
   const employee = await token();
   const owner = subject(employee);
   const signed = (path, scope, body) => api(employee, path, body, 'POST', { 'X-DXDesk-Assistant-Proof': proof(owner, scope, body) });
-  const created = await api(employee, '/assistant-sessions', {});
+  // This test exercises manual confirmation, independently of the saved/default mode.
+  const created = await api(employee, '/assistant-sessions', { agent_mode: 'confirm' });
   expect(created.status).toBe(201);
   const session = created.data.id, turn = randomUUID(), proposalId = randomUUID();
   const title = `[SYNTHETIC E2E] confirm ${randomUUID()}`;
@@ -32,7 +33,8 @@ test('#79: lost confirm response reconciles authoritative applied proposal once'
     answer: 'Đề xuất tạo phiếu.', status: 'complete', metadata: { steps: [], sources: [], proposal: {
       id: proposalId, label: 'Tạo phiếu hỗ trợ', tool: 'create_ticket', status: 'pending',
       expires_at: new Date(Date.now() + 300_000).toISOString(),
-      fields: { title, description: 'Phiếu giả lập cho kiểm thử E2E.', category: 'vpn' },
+      fields: { title, description: 'Phiếu giả lập cho kiểm thử E2E.', category: 'vpn',
+        fields: JSON.stringify({ client_version: 'OpenVPN Connect 4.2', error_message: 'Connection timeout' }) },
     } },
   })).status).toBe(200);
   await login(page);

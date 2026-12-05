@@ -79,7 +79,7 @@ try {
       await page.goto(origin);
       await page.getByRole('navigation', { name: 'Điều hướng chính' }).waitFor({ timeout: 12000 });
       assert.equal(await page.getByText('Đang tải cấu hình module...').count(), 0);
-      // The public catalogue remains reachable after main removed its sidebar entry.
+      // The public catalogue remains reachable after navigation consolidation removed its sidebar entry.
       await page.goto(origin + '/du-lieu');
       await page.getByRole('heading', { name: 'Danh mục dữ liệu DX-Desk' }).waitFor();
       await page.screenshot({ path: resolve(reportDir, 'web-config-header-timeout.png'), fullPage: true });
@@ -380,7 +380,7 @@ try {
     } finally { await page.unroute('**/api/**', handler); }
   });
   await check('#79: lost confirm response reloads authoritative applied result without a second confirmation', async () => {
-    const session = { id: '30000000-0000-4000-8000-000000000001', title: 'Synthetic confirm recovery', created_at: tickets[0].created_at, updated_at: tickets[0].created_at };
+    const session = { id: '30000000-0000-4000-8000-000000000001', title: 'Synthetic confirm recovery',agent_mode:'confirm', created_at: tickets[0].created_at, updated_at: tickets[0].created_at };
     const proposal = { id: '30000000-0000-4000-8000-000000000002', label: 'Tạo phiếu hỗ trợ', tool: 'create_ticket', status: 'pending',
       fields: { title: 'Synthetic VPN fixture', description: 'Không gọi mô hình hoặc stack.', category: 'vpn' }, expires_at: new Date(Date.now() + 300000).toISOString() };
     const turn = { id: '30000000-0000-4000-8000-000000000003', ordinal: '1', question: 'Tạo phiếu VPN', answer: 'Đề xuất tạo phiếu.',
