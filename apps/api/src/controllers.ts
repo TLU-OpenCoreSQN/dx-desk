@@ -30,13 +30,13 @@ import { canImportEmployees } from './employee-import';
 import { deleteObject, putObject } from './seaweedfs';
 import {
   ALLOWED_CONTENT_TYPES, CreateDeviceRequest, DecideDeviceRequest, CreateTicket, ListQuery,
-  MAX_ATTACHMENT_BYTES, MyRequestsQuery, UpdateTicketStatus, UploadAttachment,
+  MAX_ATTACHMENT_BYTES, MyRequestsQuery, DeviceListQuery, UpdateTicketStatus, UploadAttachment,
 } from './dto';
 import { TransitionViolation, validateTransition } from './state-machine';
 import { activeRoles, checkRequirementFields, criticalViolation, initialStatusFor } from './rules';
 import { TicketListQuery } from './dto-week4';
 import { TICKET_SELECT } from './week4';
-import { likePattern, searchClause, SLA_AT_RISK, SLA_BREACHED, TICKET_ORDER } from './ticket-list';
+import { dayFrom, dayTo, likePattern, searchClause, SLA_AT_RISK, SLA_BREACHED, TICKET_ORDER } from './ticket-list';
 
 export async function createUserDeviceRequest(client:PoolClient,body:CreateDeviceRequest){
   const name = body.device_type === 'other' ? body.device_name?.trim() || null : null;
@@ -187,6 +187,9 @@ export class DeskController {
       if (query.team_id) filter('t.assigned_team_id=', query.team_id);
       if (query.assignee_id || query.assignee) filter('t.assigned_to=', query.assignee_id ?? request.claims.sub);
       if (query.priority) filter('t.priority=', query.priority);
+      if (query.category_id) filter('t.category_id=', query.category_id);
+      if (query.created_from) { values.push(query.created_from); clauses.push(dayFrom('t.created_at', values.length)); }
+      if (query.created_to) { values.push(query.created_to); clauses.push(dayTo('t.created_at', values.length)); }
       const term = query.q?.trim();
       if (term) { values.push(likePattern(term)); clauses.push(searchClause(values.length)); }
       if (query.sla === 'breached') clauses.push(SLA_BREACHED);
@@ -284,32 +287,56 @@ export class DeskController {
     return this.db.asUser(request.claims, async client => {
       const items = `(
         SELECT 'ticket'::text AS kind, t.id, t.title, t.status, t.priority, c.name AS category_name,
-               NULL::text AS device_type, NULL::text AS device_name, NULL::integer AS quantity, t.created_at, t.updated_at
+               NULL::text AS device_type, NULL::text AS device_name, NULL::integer AS quantity, t.created_at, t.updated_at,
+               t.category_id
         FROM public.tickets t LEFT JOIN public.categories c ON c.id = t.category_id
         WHERE ($1::uuid IS NULL OR t.requester_id = $1)
         UNION ALL
-        SELECT 'device', d.id, NULL, d.status, NULL, NULL, d.device_type, d.device_name, d.quantity, d.created_at, d.updated_at
+        SELECT 'device', d.id, NULL, d.status, NULL, NULL, d.device_type, d.device_name, d.quantity, d.created_at, d.updated_at,
+               NULL::uuid
         FROM public.device_requests d
         WHERE ($1::uuid IS NULL OR d.requester_id = $1)
       ) r WHERE ($2::text IS NULL OR r.kind = $2)`;
-      const values = [mine ? request.claims.sub : null, query.kind ?? null];
-      const total = Number((await client.query(`SELECT count(*) AS total FROM ${items}`, values)).rows[0].total);
+      const values: unknown[] = [mine ? request.claims.sub : null, query.kind ?? null];
+      const extra: string[] = [];
+      const add = (sql: (p: number) => string, value: unknown) => { values.push(value); extra.push(sql(values.length)); };
+      const term = query.q?.trim();
+      if (term) add(p => `(r.title ILIKE $${p} ESCAPE '\\' OR r.id::text ILIKE $${p} ESCAPE '\\' OR r.category_name ILIKE $${p} ESCAPE '\\'
+        OR r.device_name ILIKE $${p} ESCAPE '\\' OR r.device_type ILIKE $${p} ESCAPE '\\')`, likePattern(term));
+      if (query.status) add(p => `r.status = $${p}`, query.status);
+      if (query.priority) add(p => `r.priority = $${p}`, query.priority);
+      if (query.category_id) add(p => `r.category_id = $${p}`, query.category_id);
+      if (query.device_type) add(p => `r.device_type = $${p}`, query.device_type);
+      if (query.created_from) add(p => dayFrom('r.created_at', p), query.created_from);
+      if (query.created_to) add(p => dayTo('r.created_at', p), query.created_to);
+      const filtered = extra.length ? `${items} AND ${extra.join(' AND ')}` : items;
+      const total = Number((await client.query(`SELECT count(*) AS total FROM ${filtered}`, values)).rows[0].total);
       const data = (await client.query(
-        `SELECT r.* FROM ${items} ORDER BY r.created_at DESC, r.id DESC LIMIT $3 OFFSET $4`,
+        `SELECT r.* FROM ${filtered} ORDER BY r.created_at DESC, r.id DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
         [...values, query.limit, query.offset],
       )).rows;
       return { data, total, limit: query.limit, offset: query.offset };
     });
   }
   @Get('device-requests/approvals')
-  deviceApprovals(@Req() request: AuthRequest, @Query() query: ListQuery) {
+  deviceApprovals(@Req() request: AuthRequest, @Query() query: DeviceListQuery) {
     if (!request.claims.realm_access.roles.includes('Manager')) throw new ForbiddenException('Chỉ quản lý được phê duyệt yêu cầu thiết bị.');
     return this.db.asUser(request.claims, async client => {
-      const where = "d.status='pending' AND d.department=private.department() AND d.requester_id<>private.user_id()";
-      const total = Number((await client.query(`SELECT count(*) AS total FROM public.device_requests d WHERE ${where}`)).rows[0].total);
+      const values: unknown[] = [];
+      const clauses = ["d.status='pending'", 'd.department=private.department()', 'd.requester_id<>private.user_id()'];
+      const add = (sql: (p: number) => string, value: unknown) => { values.push(value); clauses.push(sql(values.length)); };
+      const term = query.q?.trim();
+      if (term) add(p => `(d.reason ILIKE $${p} ESCAPE '\\' OR d.device_name ILIKE $${p} ESCAPE '\\' OR d.device_type ILIKE $${p} ESCAPE '\\' OR d.id::text ILIKE $${p} ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM public.device_request_events e WHERE e.request_id=d.id AND e.from_status IS NULL AND e.actor_name ILIKE $${p} ESCAPE '\\'))`, likePattern(term));
+      if (query.device_type) add(p => `d.device_type=$${p}`, query.device_type);
+      if (query.created_from) add(p => dayFrom('d.created_at', p), query.created_from);
+      if (query.created_to) add(p => dayTo('d.created_at', p), query.created_to);
+      const where = clauses.join(' AND ');
+      const total = Number((await client.query(`SELECT count(*) AS total FROM public.device_requests d WHERE ${where}`, values)).rows[0].total);
       const data = (await client.query(`SELECT d.*, (SELECT nullif(e.actor_name,'') FROM public.device_request_events e
         WHERE e.request_id=d.id AND e.from_status IS NULL ORDER BY e.created_at,e.id LIMIT 1) AS requester_name
-        FROM public.device_requests d WHERE ${where} ORDER BY d.created_at,d.id LIMIT $1 OFFSET $2`, [query.limit,query.offset])).rows;
+        FROM public.device_requests d WHERE ${where} ORDER BY d.created_at,d.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+      [...values, query.limit, query.offset])).rows;
       return {data,total,limit:query.limit,offset:query.offset};
     });
   }
@@ -330,13 +357,26 @@ export class DeskController {
     });
   }
   @Get('device-requests')
-  devices(@Req() request: AuthRequest, @Query() query: ListQuery) {
-    return this.db.asUser(request.claims, async client => ({
-      data: (await client.query(
-        'SELECT * FROM public.device_requests ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2',
-        [query.limit, query.offset],
-      )).rows, limit: query.limit, offset: query.offset,
-    }));
+  devices(@Req() request: AuthRequest, @Query() query: DeviceListQuery) {
+    return this.db.asUser(request.claims, async client => {
+      const values: unknown[] = [];
+      const clauses: string[] = [];
+      const add = (sql: (p: number) => string, value: unknown) => { values.push(value); clauses.push(sql(values.length)); };
+      const term = query.q?.trim();
+      if (term) add(p => `(d.reason ILIKE $${p} ESCAPE '\\' OR d.device_name ILIKE $${p} ESCAPE '\\' OR d.device_type ILIKE $${p} ESCAPE '\\' OR d.id::text ILIKE $${p} ESCAPE '\\')`, likePattern(term));
+      if (query.status) add(p => `d.status=$${p}`, query.status);
+      if (query.device_type) add(p => `d.device_type=$${p}`, query.device_type);
+      if (query.department?.trim()) add(p => `d.department ILIKE $${p} ESCAPE '\\'`, likePattern(query.department!.trim()));
+      if (query.created_from) add(p => dayFrom('d.created_at', p), query.created_from);
+      if (query.created_to) add(p => dayTo('d.created_at', p), query.created_to);
+      const where = clauses.length ? ` WHERE ${clauses.join(' AND ')}` : '';
+      const total = Number((await client.query(`SELECT count(*) AS total FROM public.device_requests d${where}`, values)).rows[0].total);
+      const data = (await client.query(
+        `SELECT d.* FROM public.device_requests d${where} ORDER BY d.created_at DESC, d.id DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+        [...values, query.limit, query.offset],
+      )).rows;
+      return { data, total, limit: query.limit, offset: query.offset };
+    });
   }
   @Post('device-requests')
   createDevice(@Req() request: AuthRequest, @Body() body: CreateDeviceRequest) {

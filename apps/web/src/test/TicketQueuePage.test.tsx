@@ -74,6 +74,7 @@ describe('server-side ticket queues', () => {
     await screen.findByText('51 phiếu trong hàng đợi · Trang 2/3');
     fireEvent.click(screen.getByRole('button', { name: /^Nhóm của tôi · Chưa nhận/ }));
     await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'team_unassigned', sort: 'sla_due' }]));
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ })); // thẻ lọc mặc định đóng
     const team = screen.getByRole('combobox', { name: 'Nhóm xử lý' });
     expect(within(team).queryByRole('option', { name: 'Nhóm khác' })).not.toBeInTheDocument();
     fireEvent.change(team, { target: { value: 'team-network' } });
@@ -110,6 +111,7 @@ describe('server-side ticket queues', () => {
 
   it('sends the search term to the server after a short pause', async () => {
     mount(); await screen.findByRole('button', { name: ticket.title });
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ })); // thẻ lọc mặc định đóng
     fireEvent.change(screen.getByRole('searchbox', { name: /Tìm trong hàng đợi/ }), { target: { value: 'VPN' } });
     await waitFor(() => expect(lastList()).toEqual([25, 0, { queue: 'my_open', q: 'VPN', sort: 'sla_due' }]));
   });

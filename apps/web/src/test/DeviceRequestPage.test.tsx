@@ -186,7 +186,7 @@ describe('DeviceRequestPage Component', () => {
     expect(screen.queryByText(/Hiển thị từ/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Trang sau' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Trang trước' }));
-    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0));
+    await waitFor(() => expect(request).toHaveBeenLastCalledWith(25, 0, expect.any(Object)));
   });
 
   it('submits valid device request without state or ownership fields', async () => {
@@ -211,7 +211,7 @@ describe('DeviceRequestPage Component', () => {
     const quantityInput = screen.getByLabelText(/Số lượng/i);
     const reasonInput = screen.getByLabelText(/Lý do đề xuất/i);
 
-    expect(screen.getByText(/Loại thiết bị/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Loại thiết bị/).length).toBeGreaterThan(0);
 
     fireEvent.click(typeRadio);
     fireEvent.change(quantityInput, { target: { value: '2' } });

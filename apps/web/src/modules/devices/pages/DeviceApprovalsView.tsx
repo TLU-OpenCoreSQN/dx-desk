@@ -27,6 +27,8 @@ import { fieldClass } from '../../../components/common/FormField';
 import { ErrorMessage } from '../../../components/common/ErrorMessage';
 import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
 import { AccessNotice } from '../../../components/common/AccessNotice';
+import { FilterBar, FilterField, DEVICE_TYPE_FILTER_OPTIONS, withAll } from '../../../components/common/FilterBar';
+import { useDebounced, useUrlFilters } from '../../../lib/useUrlFilters';
 
 const LABELS: Record<string,string> = {laptop:'Laptop',monitor:'Màn hình',keyboard:'Bàn phím',mouse:'Chuột',other:'Thiết bị khác'};
 const PAGE_SIZE = 25;
@@ -35,6 +37,10 @@ export function DeviceApprovalsView() {
   const allowed = roles.includes('Manager');
   const [params,setParams] = useSearchParams();
   const page = Math.max(1,Number.parseInt(params.get('device_page') || '1',10) || 1);
+  const filterState = useUrlFilters(['dq', 'dtype', 'dfrom', 'dto'], ['device_page']);
+  const debouncedQ = useDebounced(filterState.values.dq.trim(), 300);
+  const filterKey = [debouncedQ, filterState.values.dtype, filterState.values.dfrom, filterState.values.dto].join('|');
+  const filtersActive = Object.values(filterState.values).some(Boolean);
   const [items,setItems] = useState<DeviceRequest[]>([]), [total,setTotal] = useState(0);
   const [loading,setLoading] = useState(true), [error,setError] = useState<unknown>(null);
   const [decision,setDecision] = useState<{item:DeviceRequest;to:'approved'|'rejected'}|null>(null);
@@ -44,11 +50,11 @@ export function DeviceApprovalsView() {
   const load = useCallback(async () => {
     if (!allowed) return;
     const current = ++revision.current; setLoading(true); setError(null);
-    try { const result = await getDeviceApprovals(PAGE_SIZE,(page-1)*PAGE_SIZE);
+    try { const f = filterState.values; const result = await getDeviceApprovals(PAGE_SIZE,(page-1)*PAGE_SIZE,{q:debouncedQ,device_type:f.dtype,created_from:f.dfrom,created_to:f.dto});
       if (current === revision.current) {setItems(result.data);setTotal(result.total ?? result.data.length);}
     } catch(e) {if(current === revision.current) setError(e);}
     finally {if(current === revision.current) setLoading(false);}
-  },[allowed,page]);
+  },[allowed,page,filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {void load(); return () => {revision.current++;};},[load]);
   if (!allowed) return <AccessNotice message="Chỉ quản lý được phê duyệt yêu cầu thiết bị." />;
   const move = (value:number) => setParams(previous => {const next=new URLSearchParams(previous);next.set('device_page',String(value));return next;});
@@ -66,11 +72,17 @@ export function DeviceApprovalsView() {
     <header className="flex flex-wrap items-center justify-between gap-3 border-t border-edge pt-4"><div><h2 className="dx-section-title">Yêu cầu cấp thiết bị chờ duyệt</h2>
       <p className="mt-0.5 text-xs sm:text-sm text-content-muted">Yêu cầu thuộc đơn vị của bạn; không bao gồm yêu cầu do bạn tự gửi.</p></div>
       <Button variant="secondary" size="sm" disabled={loading} leftIcon={<RefreshCw size={15}/>} onClick={() => void load()}>Làm mới thiết bị</Button></header>
+    <FilterBar ariaLabel="Bộ lọc yêu cầu thiết bị chờ duyệt" fields={[
+      { key: 'dq', kind: 'search', label: 'Tìm kiếm', ariaLabel: 'Tìm yêu cầu thiết bị chờ duyệt', placeholder: 'Tìm lý do, tên thiết bị, mã hoặc người gửi…' },
+      { key: 'dtype', kind: 'select', label: 'Loại thiết bị', options: withAll('Tất cả loại', DEVICE_TYPE_FILTER_OPTIONS) },
+      { key: 'dfrom', kind: 'date', label: 'Gửi từ ngày' },
+      { key: 'dto', kind: 'date', label: 'Gửi đến ngày' },
+    ] as FilterField[]} values={filterState.values} onChange={filterState.set} onReset={() => filterState.reset()} />
     {notice && <p role="status" className="rounded-md bg-status-success-bg p-3 text-sm text-status-success">{notice}</p>}
     {!!mutationError && !decision && <ErrorMessage error={mutationError} />}
     {loading ? <LoadingSpinner label="Đang tải yêu cầu thiết bị chờ duyệt…"/> : error ? <ErrorMessage error={error} onRetry={() => void load()}/> : <>
       <p className="text-[0.8125rem] text-content-muted">{total} yêu cầu chờ duyệt · Trang {page}/{Math.max(1,Math.ceil(total/PAGE_SIZE))}</p>
-      {items.length === 0 && <p className="rounded-lg border border-edge bg-surface p-5 text-sm text-content-muted">Không có yêu cầu thiết bị chờ duyệt.</p>}
+      {items.length === 0 && <p className="rounded-lg border border-edge bg-surface p-5 text-sm text-content-muted">{filtersActive ? 'Không có yêu cầu thiết bị nào khớp bộ lọc.' : 'Không có yêu cầu thiết bị chờ duyệt.'}</p>}
       <div className={`grid gap-3 ${items.length > 1 ? 'xl:grid-cols-2' : 'grid-cols-1'}`}>
       {items.map(item => <article key={item.id} className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-edge bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle pb-2">

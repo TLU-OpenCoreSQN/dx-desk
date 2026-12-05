@@ -17,12 +17,13 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Download, FileUp, RefreshCw, Users, Search, Eye, Pencil, Ban, KeyRound } from 'lucide-react';
+import { Download, FileUp, RefreshCw, Users, Eye, Pencil, Ban, KeyRound } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { AccessNotice } from '../../../components/common/AccessNotice';
 import { Button } from '../../../components/common/Button';
 import { Modal } from '../../../components/common/Modal';
 import { fieldClass } from '../../../components/common/FormField';
+import { FilterBar, FilterField, withAll } from '../../../components/common/FilterBar';
 import {
   ACTION_LABELS, STATUS_LABELS, STEP_LABELS, TEMPLATE, confirmEmployees, downloadCsv, getEmployeeImport,
   listEmployeeImports, listEmployees, previewEmployees, readEmployeeFile, reportCsv, updateEmployee, disableEmployee, setTemporaryPassword,
@@ -81,12 +82,28 @@ function EmployeeDirectoryPanel({ canWrite }: { canWrite: boolean }) {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [teamFilter, setTeamFilter] = useState('all');
   const [selected, setSelected] = useState<EmployeeRecord | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const load = async (term = search) => { try { setDirectory(await listEmployees(term)); setMessage(''); } catch (e) { setMessage(errorText(e)); } };
-  const visible = directory.data.filter(employee => (roleFilter === 'all' || employee.role === roleFilter) && (statusFilter === 'all' || String(employee.enabled) === statusFilter));
+  const norm = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd').toLowerCase();
+  const needle = norm(search.trim());
+  const visible = directory.data.filter(employee => (roleFilter === 'all' || employee.role === roleFilter) && (statusFilter === 'all' || String(employee.enabled) === statusFilter)
+    && (deptFilter === 'all' || employee.department === deptFilter) && (teamFilter === 'all' || employee.teams.some(team => team.id === teamFilter))
+    && (!needle || norm([employee.fullName, employee.username, employee.email, employee.department].join(' ')).includes(needle)));
+  const departments = [...new Set(directory.data.map(employee => employee.department).filter(Boolean))].sort();
+  const directoryFilters: FilterField[] = [
+    { key: 'q', kind: 'search', label: 'Tìm kiếm', ariaLabel: 'Tìm nhân viên', placeholder: 'Tên, tài khoản, email hoặc đơn vị' },
+    { key: 'role', kind: 'select', label: 'Vai trò', ariaLabel: 'Lọc vai trò', options: withAll('Tất cả vai trò', ['Employee', 'Agent', 'Manager', 'Admin'].map(role => ({ value: role, label: role }))) },
+    { key: 'status', kind: 'select', label: 'Trạng thái', ariaLabel: 'Lọc trạng thái', options: withAll('Tất cả trạng thái', [{ value: 'true', label: 'Đang hoạt động' }, { value: 'false', label: 'Đã vô hiệu hóa' }]) },
+    { key: 'department', kind: 'select', label: 'Đơn vị', ariaLabel: 'Lọc đơn vị', options: withAll('Tất cả đơn vị', departments.map(department => ({ value: department, label: department }))) },
+    { key: 'team', kind: 'select', label: 'Nhóm xử lý', ariaLabel: 'Lọc nhóm xử lý', options: withAll('Tất cả nhóm', directory.teams.filter(team => team.active).map(team => ({ value: team.id, label: team.name }))) },
+  ];
+  const directoryValues = { q: search, role: roleFilter === 'all' ? '' : roleFilter, status: statusFilter === 'all' ? '' : statusFilter, department: deptFilter === 'all' ? '' : deptFilter, team: teamFilter === 'all' ? '' : teamFilter };
+  const changeDirectoryFilter = (key: string, value: string) => { const next = value || 'all'; if (key === 'q') setSearch(value); else if (key === 'role') setRoleFilter(next); else if (key === 'status') setStatusFilter(next); else if (key === 'department') setDeptFilter(next); else if (key === 'team') setTeamFilter(next); };
   useEffect(() => { void load(''); }, []);
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); if (!selected) return; setBusy(true); setMessage('');
@@ -107,7 +124,9 @@ function EmployeeDirectoryPanel({ canWrite }: { canWrite: boolean }) {
   };
   const copyPassword = async () => { if (!resetResult) return; try { await navigator.clipboard.writeText(resetResult.password); setCopied(true); } catch { setCopied(false); } };
   return <section className="rounded-lg border border-edge bg-surface p-4">
-    <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="dx-section-title">Danh sách nhân viên</h2><p className="mt-0.5 text-sm text-content-muted">Tìm kiếm, xem chi tiết và quản lý tài khoản ngay trong màn hình này.</p></div><form className="flex gap-2" onSubmit={e => { e.preventDefault(); void load(); }}><input aria-label="Tìm nhân viên" className={fieldClass(false)} value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên, tài khoản, email" /><Button size="sm" type="submit" leftIcon={<Search size={15} />}>Tìm</Button></form></div><div className="mt-3 flex flex-wrap gap-2"><select aria-label="Lọc vai trò" className={fieldClass(false)} value={roleFilter} onChange={e => setRoleFilter(e.target.value)}><option value="all">Tất cả vai trò</option><option>Employee</option><option>Agent</option><option>Manager</option><option>Admin</option></select><select aria-label="Lọc trạng thái" className={fieldClass(false)} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">Tất cả trạng thái</option><option value="true">Đang hoạt động</option><option value="false">Đã vô hiệu hóa</option></select></div>
+    <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="dx-section-title">Danh sách nhân viên</h2><p className="mt-0.5 text-sm text-content-muted">Lọc theo từng cột, xem chi tiết và quản lý tài khoản ngay trong màn hình này.</p></div><Button size="sm" variant="secondary" leftIcon={<RefreshCw size={15} />} onClick={() => void load('')}>Làm mới</Button></div>
+    <div className="mt-3"><FilterBar ariaLabel="Bộ lọc danh sách nhân viên" fields={directoryFilters} values={directoryValues} onChange={changeDirectoryFilter} summary={`${visible.length} / ${directory.data.length} nhân viên`}
+      onReset={() => { setSearch(''); setRoleFilter('all'); setStatusFilter('all'); setDeptFilter('all'); setTeamFilter('all'); }} /></div>
     {message && <p role="alert" className="mt-3 rounded-md bg-status-danger-bg p-3 text-sm text-status-danger">{message}</p>}
     <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[900px] border border-edge border-collapse text-left text-sm"><thead><tr className="bg-surface-muted text-xs text-content-muted"><th className="w-14 border border-edge p-2 text-center">STT</th><th className="w-[8.5rem] whitespace-nowrap border border-edge p-2">Thao tác</th><th className="border border-edge p-2">Nhân viên</th><th className="border border-edge p-2">Email</th><th className="border border-edge p-2">Đơn vị</th><th className="border border-edge p-2">Vai trò</th><th className="border border-edge p-2">Trạng thái</th></tr></thead><tbody>{visible.map((employee, index) => <tr key={employee.id} className="align-top odd:bg-surface even:bg-surface-muted/40"><td className="border border-edge p-2 text-center tabular-nums text-content-muted">{index + 1}</td><td className="border border-edge p-2"><div className="flex flex-nowrap gap-1"><Button size="sm" className="h-7 w-7 !px-0" variant="secondary" aria-label={`Xem ${employee.username}`} title="Xem chi tiết" leftIcon={<Eye size={14} />} onClick={() => { setSelected(employee); setEditing(false); }} />{canWrite && <><Button size="sm" className="h-7 w-7 !px-0" variant="secondary" aria-label={`Sửa ${employee.username}`} title="Sửa nhân viên" leftIcon={<Pencil size={14} />} onClick={() => { setSelected(employee); setEditing(true); }} /><Button size="sm" className="h-7 w-7 !px-0" variant="dangerOutline" aria-label={`Vô hiệu hóa ${employee.username}`} title={employee.enabled ? 'Vô hiệu hóa tài khoản' : 'Tài khoản đã vô hiệu hóa'} disabled={!employee.enabled || busy} leftIcon={<Ban size={14} />} onClick={() => setAction({ kind: 'disable', employee })} /><Button size="sm" className="h-7 w-7 !px-0" variant="secondary" aria-label={`Đặt lại mật khẩu cho ${employee.username}`} title="Đặt lại mật khẩu về mặc định" disabled={busy} leftIcon={<KeyRound size={14} />} onClick={() => setAction({ kind: 'reset', employee })} /></>}</div></td><td className="border border-edge p-2"><b>{employee.fullName || employee.username}</b><br /><span className="text-xs text-content-muted">{employee.username}</span></td><td className="border border-edge p-2">{employee.email}</td><td className="border border-edge p-2">{employee.department || '—'}</td><td className="border border-edge p-2">{employee.role}</td><td className="border border-edge p-2">{employee.enabled ? 'Đang hoạt động' : 'Đã vô hiệu hóa'}</td></tr>)}</tbody></table>{directory.data.length === 0 && <p className="p-5 text-center text-content-muted">Không có nhân viên phù hợp.</p>}</div>
     <Modal isOpen={Boolean(selected)} onClose={() => setSelected(null)} title={editing ? 'Sửa nhân viên' : 'Chi tiết nhân viên'} className="!max-w-2xl" footer={!editing && selected ? <><Button onClick={() => setSelected(null)}>Đóng</Button></> : undefined}>

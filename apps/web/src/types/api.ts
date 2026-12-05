@@ -141,6 +141,10 @@ export interface TicketFilters {
   q?: string;
   priority?: TicketPriority;
   sla?: 'breached' | 'at_risk';
+  category_id?: string;
+  /** Ngày tạo từ / đến (YYYY-MM-DD, múi giờ Việt Nam). */
+  created_from?: string;
+  created_to?: string;
   /** newest (mặc định) hoặc sla_due: quá hạn, sắp quá hạn, đang chạy, tạm dừng. */
   sort?: 'newest' | 'sla_due';
 }

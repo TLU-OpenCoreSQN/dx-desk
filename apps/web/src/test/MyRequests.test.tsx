@@ -63,7 +63,7 @@ describe('Phiếu của tôi', () => {
     expect(screen.getByText('Yêu cầu cấp thiết bị')).toBeInTheDocument();
     expect(screen.getByText('Chờ xử lý')).toBeInTheDocument();
     expect(screen.getByText('2 yêu cầu · Trang 1/1')).toBeInTheDocument();
-    expect(spy).toHaveBeenCalledWith(25, 0, undefined);
+    expect(spy).toHaveBeenCalledWith(25, 0, undefined, expect.any(Object));
   });
 
   it('lọc theo loại gọi API với kind tương ứng', async () => {
@@ -72,7 +72,7 @@ describe('Phiếu của tôi', () => {
     await screen.findByRole('link', { name: 'Màn hình × 2' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Thiết bị' }));
-    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(25, 0, 'device'));
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(25, 0, 'device', expect.any(Object)));
     expect(screen.getByRole('button', { name: 'Thiết bị' })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -80,7 +80,7 @@ describe('Phiếu của tôi', () => {
     const spy = vi.spyOn(apiService, 'getMyRequests').mockResolvedValue({ data: [ticket], total: 1, limit: 25, offset: 0 });
     renderAt('/phieu-cua-toi', new Set<ModuleId>(['desk']));
     await screen.findByRole('link', { name: 'Không vào được VPN' });
-    expect(spy).toHaveBeenCalledWith(25, 0, 'ticket');
+    expect(spy).toHaveBeenCalledWith(25, 0, 'ticket', expect.any(Object));
     expect(screen.queryByRole('group', { name: 'Lọc theo loại yêu cầu' })).not.toBeInTheDocument();
   });
 
