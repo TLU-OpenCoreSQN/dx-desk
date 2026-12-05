@@ -25,6 +25,10 @@
       {
         "name": "Manager",
         "description": "Quản lý, được đặt mức Critical và duyệt yêu cầu"
+      },
+      {
+        "name": "Admin",
+        "description": "Quản trị viên toàn quyền: mọi quyền Employee/Agent/Manager và quản lý tài khoản, vai trò"
       }
     ]
   },
@@ -290,6 +294,32 @@
       "attributes": {
         "department": [
           "phong-hanh-chinh"
+        ]
+      }
+    },
+    {
+      "username": "admin.1",
+      "email": "admin.1@dxdesk.local",
+      "firstName": "Quản trị",
+      "lastName": "1",
+      "enabled": true,
+      "emailVerified": true,
+      "requiredActions": [
+        "CONFIGURE_TOTP"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "DxDesk@2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "Admin"
+      ],
+      "attributes": {
+        "department": [
+          "phong-cntt"
         ]
       }
     }

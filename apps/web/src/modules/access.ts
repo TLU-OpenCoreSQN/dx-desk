@@ -19,7 +19,8 @@ import type { UserProfile, UserRole } from '../types/api';
 import type { ModuleAccess } from './types';
 
 /** Hạng của từng mức truy cập; vai trò cao hơn bao hàm vai trò thấp hơn. */
-const RANK: Record<ModuleAccess, number> = { public: 0, authenticated: 1, Employee: 2, Agent: 3, Manager: 4 };
+// Admin toàn quyền: token web của Admin mang kèm Employee/Agent/Manager (parseTokenRoles); riêng trang 'Admin' chỉ Admin vào được.
+const RANK: Record<ModuleAccess, number> = { public: 0, authenticated: 1, Employee: 2, Agent: 3, Manager: 4, Admin: 0 };
 
 export interface Viewer {
   isAuthenticated: boolean;
@@ -32,6 +33,7 @@ export function canAccess(access: ModuleAccess, viewer: Viewer): boolean {
   if (access === 'public') return true;
   if (!viewer.isAuthenticated) return false;
   if (access === 'authenticated') return true;
+  if (access === 'Admin') return viewer.roles.includes('Admin');
   return viewer.roles.some((role) => (RANK[role] ?? 0) >= RANK[access]);
 }
 

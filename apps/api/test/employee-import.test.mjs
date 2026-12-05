@@ -154,3 +154,12 @@ test('directory refreshes expiring token and sends client secret only to configu
   const bad = directoryClient({ EMPLOYEE_IMPORT_KEYCLOAK_URL: 'http://keycloak', EMPLOYEE_IMPORT_CLIENT_SECRET: 'secret' }, async () => new Response('secret internal error', {status:403}));
   await assert.rejects(bad('/users'), e => !e.message.includes('secret internal error'));
 });
+
+test('Admin role: only Admin may grant Admin; Manager/employee-import cannot escalate', () => {
+  const claims = roles => ({ realm_access: { roles } });
+  assert.ok(canImportEmployees(claims(['Admin'])));
+  assert.deepEqual([...importRolesFor(claims(['Admin']))].sort(), ['Admin', 'Agent', 'Employee', 'Manager']);
+  assert.deepEqual([...importRolesFor(claims(['Manager']))].sort(), ['Agent', 'Employee', 'Manager']);
+  assert.deepEqual([...importRolesFor(claims(['Employee', 'employee-import']))].sort(), ['Agent', 'Employee', 'Manager']);
+  assert.deepEqual([...importRolesFor(claims(['Agent']))], ['Employee']);
+});

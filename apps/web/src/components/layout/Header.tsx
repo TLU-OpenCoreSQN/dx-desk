@@ -181,7 +181,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
                 >
                   {roles.length > 0 ? (
                     <>
-                      <RoleBadge role={(['Manager', 'Agent', 'Employee'].find((r) => roles.includes(r as typeof roles[number])) ?? roles[0])} />
+                      <RoleBadge role={(['Admin', 'Manager', 'Agent', 'Employee'].find((r) => roles.includes(r as typeof roles[number])) ?? roles[0])} />
                       {roles.length > 1 && (
                         <span className="rounded-sm border border-edge bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-content-muted">
                           +{roles.length - 1}

@@ -150,7 +150,7 @@ export class DeskController {
   me(@Req() request: AuthRequest) {
     return {
       id: request.claims.sub, username: request.claims.preferred_username ?? '',
-      roles: request.claims.realm_access.roles.filter(r => ['Employee', 'Agent', 'Manager'].includes(r)),
+      roles: request.claims.realm_access.roles.filter(r => ['Employee', 'Agent', 'Manager', 'Admin'].includes(r)),
       assistant_enabled: assistantEnabled(),
       employee_import_enabled: canImportEmployees(request.claims),
     };

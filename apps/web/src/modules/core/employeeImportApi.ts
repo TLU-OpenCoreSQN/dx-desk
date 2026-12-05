@@ -33,6 +33,11 @@ export interface EmployeeImportJob {
   created_at: string; updated_at: string; message?: string; rows: EmployeeRow[];
   summary: Record<ImportStatus | 'total', number>;
 }
+export interface EmployeeRecord {
+  id: string; username: string; fullName: string; email: string; department: string; role: string;
+  teams: { id: string; name: string }[]; enabled: boolean;
+}
+export interface EmployeeDirectory { data: EmployeeRecord[]; teams: { id: string; name: string; active: boolean }[]; }
 export type ImportHistoryItem = Omit<EmployeeImportJob, 'rows'>;
 export const STATUS_LABELS: Record<ImportStatus | 'running', string> = {
   pending: 'Chưa thực hiện', running: 'Đang thực hiện', success: 'Thành công', partial: 'Thành công một phần',
@@ -53,6 +58,22 @@ export async function getEmployeeImport(id: string, signal?: AbortSignal): Promi
 }
 export async function listEmployeeImports(): Promise<{ data: ImportHistoryItem[] }> {
   return (await requestResponse('/employee-imports', {})).json();
+}
+export async function listEmployees(search = ''): Promise<EmployeeDirectory> {
+  return (await requestResponse(`/employee-imports/employees?search=${encodeURIComponent(search)}`, {})).json();
+}
+export async function getEmployee(id: string): Promise<EmployeeRecord> {
+  return (await requestResponse(`/employee-imports/employees/${encodeURIComponent(id)}`, {})).json();
+}
+export type EmployeeUpdate = Omit<EmployeeRecord, 'id' | 'username' | 'teams'> & { teams: string[] };
+export async function updateEmployee(id: string, body: EmployeeUpdate): Promise<EmployeeRecord> {
+  return (await requestResponse(`/employee-imports/employees/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) })).json();
+}
+export async function disableEmployee(id: string): Promise<EmployeeRecord> {
+  return (await requestResponse(`/employee-imports/employees/${encodeURIComponent(id)}`, { method: 'DELETE' })).json();
+}
+export async function setTemporaryPassword(id: string, password?: string): Promise<{ password: string }> {
+  return (await requestResponse(`/employee-imports/employees/${encodeURIComponent(id)}/temporary-password`, { method: 'POST', body: JSON.stringify(password ? { password } : {}) })).json();
 }
 export const TEMPLATE = 'tai_khoan,ho_ten,email,vai_tro,nhom_xu_ly,don_vi\r\nnv.mau,Nguyễn Văn Mẫu,nv.mau@example.invalid,Employee,,phong-hanh-chinh\r\n';
 
