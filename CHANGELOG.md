@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Changed
+- The signed-in home page shows role-scoped work to handle, current-month personal request counts, recent personal
+  requests, status notifications and upcoming SLA deadlines. Empty, loading and partial-error states are explicit;
+  existing paginated APIs, permissions and SLA rules remain the source of the displayed data. The layout stacks on
+  narrow screens and supports both themes; no ticket, device or approval workflow is changed.
 - **Thiết bị khác (Other)** device requests now ask for the specific device name (2–120 characters) in the portal
   form, app 2 and the AI assistant. Migration 040 adds `device_requests.device_name`: required when creating an
   `other` request, rejected for other types; older unnamed requests keep working. Lists, approvals and the handover
