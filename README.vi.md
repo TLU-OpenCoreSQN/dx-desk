@@ -132,7 +132,7 @@ Xem [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) và [báo cáo rà soát gi
 ```bash
 git clone https://github.com/TLU-OpenCoreSQN/dx-desk.git
 cd dx-desk
-cp .env.example .env     # cấu hình local; runner chưa hỗ trợ triển khai public
+cp .env.example .env     # cấu hình local; bản Internet xem mục 5.3
 make up                  # dựng stack, chờ mọi dịch vụ healthy
 make ps                  # xem trạng thái
 ```
@@ -157,9 +157,13 @@ node scripts/dxdesk.mjs verify
   Wiki.js) hoặc `full` (thêm Metabase, Qdrant và trợ lý AI). `.env.example` dùng `full`.
 - `DXDESK_DEPLOYMENT=local` (mặc định) chỉ cho URL trình duyệt dùng host loopback. `up` kiểm secret và URL trước mọi
   thao tác ghi bootstrap hoặc gọi Docker; biến shell được ưu tiên hơn `.env` như Compose.
-- `public` chặn secret mẫu, thiếu secret tĩnh và URL ngoài máy dùng HTTP. **Qua kiểm tra không có nghĩa đã sẵn sàng
-  cho Internet**: runner vẫn từ chối mọi `up` public vì bootstrap `localDemo` chưa an toàn cho Internet. Xem
-  [vận hành](docs/van-hanh.md#2-secret-preflight-90).
+- `DXDESK_DEPLOYMENT=public` là bản Internet chạy sau reverse proxy HTTPS
+  ([ADR 0010](docs/adr/0010-noi-chay-ban-internet.md)). Preflight chặn secret mẫu, thiếu secret tĩnh và URL ngoài máy
+  dùng HTTP, và bắt buộc có `DXDESK_PUBLIC_URL`. Khi đó `up` thêm `infra/compose/compose-public.yml` (Keycloak chế độ
+  `start`, trang quản trị chỉ mở trên loopback), nhập realm không có tài khoản demo và tắt password grant, rồi tạo mỗi
+  vai trò một tài khoản thử với mật khẩu ngẫu nhiên trong `.local/tai-khoan-thu.csv`; `verify` chạy
+  `scripts/public-smoke.mjs`. Các tài khoản demo trong README không tồn tại ở bản này. DNS, proxy và tường lửa: xem
+  [vận hành](docs/van-hanh.md#37-deploying-the-internet-version-w6-06).
 - Đổi `.env` không tự xoay mật khẩu đã lưu trong volume hiện có.
 
 ### 5.4 Lệnh thường dùng
