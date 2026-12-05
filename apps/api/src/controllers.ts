@@ -26,6 +26,7 @@ import { AuthRequest, JwtGuard, type UserClaims } from './auth';
 import { Database } from './database';
 import { scanWithClamd } from './clamd';
 import { assistantEnabled } from './config';
+import { canImportEmployees } from './employee-import';
 import { deleteObject, putObject } from './seaweedfs';
 import {
   ALLOWED_CONTENT_TYPES, CreateDeviceRequest, CreateTicket, ListQuery,
@@ -36,6 +37,11 @@ import { activeRoles, checkRequirementFields, criticalViolation, initialStatusFo
 import { TicketListQuery } from './dto-week4';
 import { TICKET_SELECT } from './week4';
 import { likePattern, searchClause, SLA_AT_RISK, SLA_BREACHED, TICKET_ORDER } from './ticket-list';
+
+export async function createUserDeviceRequest(client:PoolClient,body:CreateDeviceRequest){
+  return (await client.query(`INSERT INTO public.device_requests(device_type, reason, quantity)
+    VALUES ($1, $2, $3) RETURNING *`,[body.device_type,body.reason,body.quantity??1])).rows[0];
+}
 
 @Controller('api')
 export class HealthController {
@@ -145,6 +151,7 @@ export class DeskController {
       id: request.claims.sub, username: request.claims.preferred_username ?? '',
       roles: request.claims.realm_access.roles.filter(r => ['Employee', 'Agent', 'Manager'].includes(r)),
       assistant_enabled: assistantEnabled(),
+      employee_import_enabled: canImportEmployees(request.claims),
     };
   }
   @Get('categories')
@@ -294,11 +301,7 @@ export class DeskController {
   }
   @Post('device-requests')
   createDevice(@Req() request: AuthRequest, @Body() body: CreateDeviceRequest) {
-    return this.db.asUser(request.claims, async client => (await client.query(
-      `INSERT INTO public.device_requests(device_type, reason, quantity)
-       VALUES ($1, $2, $3) RETURNING *`,
-      [body.device_type, body.reason, body.quantity ?? 1],
-    )).rows[0]);
+    return this.db.asUser(request.claims, client=>createUserDeviceRequest(client,body));
   }
 }
 

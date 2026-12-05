@@ -25,7 +25,8 @@ const generated = ['AUTOMATION_CLIENT_SECRET', 'AUTOMATION_WEBHOOK_KEY',
   'MATTERMOST_ADMIN_PASSWORD', 'MATTERMOST_DEMO_PASSWORD',
   'WIKI_DB_PASSWORD', 'WIKI_ADMIN_PASSWORD', 'WIKI_CLIENT_SECRET', 'ASSISTANT_ACTION_KEY',
   'METABASE_DB_PASSWORD', 'METABASE_REPORTING_PASSWORD', 'METABASE_ADMIN_PASSWORD', 'METABASE_EMBED_SECRET'];
-const urlKeys = ['KEYCLOAK_PUBLIC_URL', 'WEB_KEYCLOAK_URL', 'WIKI_PUBLIC_URL', 'METABASE_PUBLIC_URL'];
+// DXDESK_PUBLIC_URL: origin của DX-Desk (APISIX) mà trình duyệt mở; bắt buộc ở public (W6-06).
+const urlKeys = ['KEYCLOAK_PUBLIC_URL', 'WEB_KEYCLOAK_URL', 'DXDESK_PUBLIC_URL', 'WIKI_PUBLIC_URL', 'METABASE_PUBLIC_URL'];
 
 // Compose shell values win, including empty strings. Do not copy the entire process
 // environment or use example values as defaults for missing required credentials.
@@ -57,7 +58,7 @@ export function checkSecrets(env, example = {}) {
   if (profiles.includes('*')) errors.push('COMPOSE_PROFILES: wildcard is unsupported by bootstrap');
   const full = profiles.includes('full');
   const wiki = full || profiles.includes('demo-light');
-  const activeUrls = urlKeys.slice(0, 2);
+  const activeUrls = urlKeys.slice(0, 3);
   if (wiki) activeUrls.push('WIKI_PUBLIC_URL');
   if (full) activeUrls.push('METABASE_PUBLIC_URL');
   for (const key of Object.keys(env)) {
@@ -79,6 +80,8 @@ export function checkSecrets(env, example = {}) {
   // intentionally allowed here. AI_API_KEY is optional, not runner-generated.
   for (const key of activeUrls) {
     let value = env[key];
+    // Local mặc định đi thẳng tới APISIX; public không có mặc định, thiếu là lỗi URL bên dưới.
+    if (!value && key === 'DXDESK_PUBLIC_URL' && mode === 'local') value = `http://localhost:${env.APISIX_PORT || '9080'}`;
     if (!value && key === 'WIKI_PUBLIC_URL') value = `http://localhost:${env.WIKI_PORT || '18030'}`;
     if (!value && key === 'METABASE_PUBLIC_URL') value = `http://localhost:${env.METABASE_PORT || '18031'}`;
     try {

@@ -125,7 +125,7 @@ test('roster batches stay within the API limit of 100 members', () => {
   rows.push({ userId: 'x', fullName: 'Lỗi', action: 'error', addTeams: [team] });
   const batches = rosterBatches(rows);
   assert.deepEqual(batches.map(batch => batch.length), [100, 1]);
-  assert.deepEqual(batches[0][0], { team_id: team.id, user_id: 'u0', display_name: 'Người 0', active: true });
+  assert.deepEqual(batches[0][0], { team_id: team.id, user_id: 'u0', display_name: 'Người 0', active: true, agent_eligible: false });
 });
 
 test('temporary passwords are random and mix every character class', () => {
@@ -209,7 +209,7 @@ async function mockStack(t) {
   return { state, env };
 }
 
-test('dry-run writes nothing; apply creates users with temporary passwords; rerun is a no-op', async t => {
+test('dry-run writes nothing; apply creates users; rerun refreshes eligibility without changing credentials', async t => {
   const { state, env } = await mockStack(t);
   const directory = await mkdtemp(join(tmpdir(), 'dxdesk-import-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -245,6 +245,7 @@ test('dry-run writes nothing; apply creates users with temporary passwords; reru
     [['agent.1', ['Agent']], ['nv.mot', ['Employee']], ['ktv.hai', ['Agent']]]);
   assert.deepEqual(state.rosterCalls.flat().map(member => [member.user_id, member.display_name]).sort(),
     [['u-agent1', 'Kỹ thuật viên 1'], ['u-new-2', 'Trần Thị Hai'], ['u-new-2', 'Trần Thị Hai']]);
+  assert.ok(state.rosterCalls.flat().every(member=>member.agent_eligible===true));
   assert.deepEqual(state.teams[0].members, ['u-old', 'u-new-2'], 'Thành viên cũ của nhóm được giữ');
 
   const exported = (await readFile(passwordFile, 'utf8')).trim().split('\n');
@@ -255,11 +256,12 @@ test('dry-run writes nothing; apply creates users with temporary passwords; reru
   for (const secret of secrets) assert.ok(!logs.join('\n').includes(secret), 'Mật khẩu tạm không xuất hiện trong log');
   if (process.platform !== 'win32') assert.equal((await stat(passwordFile)).mode & 0o777, 0o600);
 
-  // Lần hai: không tạo trùng, không gọi roster, không cần tệp mật khẩu.
+  // No duplicate account/password writes; refresh the trusted role projection.
   state.writes.length = 0; state.rosterCalls.length = 0; logs.length = 0;
   assert.equal(await importMain([csv, '--thuc-hien'], env, { log }), 0);
   assert.deepEqual(state.writes, []);
-  assert.deepEqual(state.rosterCalls, []);
+  assert.equal(state.rosterCalls.flat().length,3);
+  assert.ok(state.rosterCalls.flat().every(member=>member.agent_eligible===true));
   assert.match(logs.join('\n'), /tạo mới 0, bổ sung 0, bỏ qua 3, lỗi 0, thêm 0 thành viên nhóm/);
 });
 

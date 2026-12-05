@@ -29,6 +29,7 @@ import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { isPublic } from './accounts.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const MANIFEST = 'manifest.json';
@@ -127,7 +128,9 @@ async function sha256(path) {
 }
 
 function context(env) {
-  const base = ['compose', '--env-file', resolve(ROOT, '.env'), '-f', resolve(ROOT, 'infra/compose/docker-compose.yml')];
+  // Cùng tập tệp với dxdesk.mjs: thiếu lớp phủ public thì `up` sau khi dừng sẽ dựng lại Keycloak ở start-dev.
+  const base = ['compose', '--env-file', resolve(ROOT, '.env'), '-f', resolve(ROOT, 'infra/compose/docker-compose.yml'),
+    ...(isPublic(env) ? ['-f', resolve(ROOT, 'infra/compose/compose-public.yml')] : [])];
   const run = (args, options = {}) => {
     const result = spawnSync('docker', [...base, ...args], { cwd: ROOT, encoding: 'utf8', windowsHide: true, ...options });
     if (result.error) throw new Error(`Docker chưa sẵn sàng: ${result.error.message}`);

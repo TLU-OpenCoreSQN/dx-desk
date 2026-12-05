@@ -125,7 +125,7 @@ export const TicketDetailHeader: React.FC<TicketDetailHeaderProps> = ({ ticket, 
               {ticket.assigned_to ? (
                 ticket.assignee_name || 'Kỹ thuật viên đã nhận'
               ) : (
-                <span className="font-normal text-content-muted">Chưa phân công</span>
+                <span className="font-normal text-content-muted">Chưa có người nhận</span>
               )}
             </dd>
           </div>

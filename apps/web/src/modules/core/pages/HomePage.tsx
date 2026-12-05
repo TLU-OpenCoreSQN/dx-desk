@@ -34,6 +34,7 @@ interface Shortcut {
 }
 
 const SHORTCUTS: Record<string, Shortcut> = {
+  '/nhap-nhan-vien': { title: 'Nhập nhân viên', text: 'Kiểm tra danh sách và theo dõi kết quả nhập từng người.', group: 'operations' },
   '/gui-yeu-cau': { title: 'Gửi yêu cầu', text: 'Báo sự cố, cần hỗ trợ hoặc xin cấp thiết bị.', group: 'self' },
   '/phieu-cua-toi': { title: 'Phiếu của tôi', text: 'Theo dõi mọi yêu cầu bạn đã gửi.', group: 'self' },
   '/tickets': { title: 'Danh sách phiếu', text: 'Toàn bộ phiếu bạn có quyền xem, tìm kiếm và lọc.', group: 'operations' },

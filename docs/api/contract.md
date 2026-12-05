@@ -438,19 +438,21 @@ stream. It only updates an existing turn, still using the `authenticated` role a
 creates new turns or refreshes user tokens. This route is not published through APISIX. The finish endpoint under
 `/api` is kept for compatibility and still checks the JWT.
 
-- `GET /api/assistant-sessions?offset=0` returns `{data,has_more}` by most recent activity, 50 conversations per page.
-- `POST /api/assistant-sessions` accepts `{}` and creates a conversation owned by the JWT account.
+- `GET /api/assistant-sessions?offset=0` returns `{data,has_more,default_agent_mode}` by most recent activity, 50 conversations per page; each row includes its mode and active turn ID.
+- `POST /api/assistant-sessions` accepts `{}` or `{agent_mode}` and creates a conversation owned by the JWT account.
+  The default comes from the owner's saved preference, otherwise `autonomous`. For Employee this delegates only personal ticket creation.
 - `GET /api/assistant-sessions/:id?before=<ordinal>` returns `{session,turns,has_more}`, the 40 most recent turns from oldest to newest.
   The GET only reads under owner RLS and neither locks rows nor updates data. A `pending` turn whose lease has expired is projected as `interrupted` with fixed error metadata; write paths still lock and reclaim expired leases.
 - `GET /api/assistant-sessions/proposals/:id` returns an unexpired pending proposal or `status: applied` with the stored `result`, even after expiry. Expired pending, cancelled and other people's proposals return 404.
-- `PATCH /api/assistant-sessions/:id` accepts `{title}` of 1 to 100 characters.
+- `PATCH /api/assistant-sessions/:id` accepts `{title}` of 1 to 100 characters or `{agent_mode}`.
+  A mode change is rejected while a turn is pending. Employee may select `confirm` or personal `autonomous`, never staff `assist`.
 - `DELETE /api/assistant-sessions/:id` returns 204 and deletes the messages and the conversation memory.
 - `POST /api/assistant/chat` still supports `{question}`. The history-aware interface sends
   `{question,session_id,request_id}`; `request_id` is a client-generated UUID for retrying the same turn without
   duplicating messages. Questions accept up to 8,000 characters.
 - The NDJSON stream adds a `turn` event with the turn ID, conversation ID and automatic title.
-  `done` is sent after the answer is stored. Stopping or losing the connection stores the status
-  `interrupted`; a model error stores `error` together with the partial answer.
+  `done` is sent after the answer is stored. Explicit Stop stores the status `interrupted`;
+  losing a browser connection does not stop a session-owned background run. A model error stores `error` with the partial answer.
 - The endpoints `POST /api/assistant-sessions/:id/turns/start` and
   `POST /api/assistant-sessions/:id/turns/:turnId/finish` are for the assistant service.
   They require a JWT and an HMAC with `ASSISTANT_ACTION_KEY`, signing the owner, scope and the whole JSON body.
@@ -482,7 +484,63 @@ creates new turns or refreshes user tokens. This route is not published through 
   `ASSISTANT_CHAT_MODEL` and is loaded once like the embedding model. The default name
   `qwen3:4b` is a candidate for testing; the model decision belongs to W6-05.
 
-### 14.2 AI suggestion review interface (W6-09)
+### 14.2 Role-scoped Agent tools (#119)
+
+The catalogue is returned for the verified JWT, and each API call rechecks permissions under `Database.asUser`.
+Employee receives `ticket_categories`, `ticket_statistics`, `similar_tickets`, `list_tickets`, `get_ticket`,
+`list_device_requests`, `get_device_request`, `create_ticket`, `reply_ticket` and `create_device_request`.
+All records/history are limited by owner RLS; `mine`/`mine_open` select the requester for Employee, the assignee for
+staff. Employee cannot invoke staff reference/report/task tools, approve, claim, reassign or change device states.
+The same signed execution mode applies to employee comments and device creation, including Full access.
+
+`reply_ticket` accepts `id`, string `expected_version` and `message` (5–2,000 characters); it requires a fresh detail
+read. The existing requester/assignee/manager RPC checks ownership, nonterminal status and version while locked.
+It adds an audited comment and advances the version, without silently changing ticket status or request fields.
+
+`create_device_request` accepts exactly three strings: `device_type` (`laptop|monitor|keyboard|mouse|other`),
+`quantity` (1–10), and `reason` (10–2,000 characters). Requester and department come from the authenticated identity;
+clients cannot override them or supply an approved status. Creation and the action receipt are one transaction,
+retries return the same pending request, and the initial event is attributed to AI acting for the owner. Missing
+input is collected in the same conversation; the Agent never treats creation as approval or handover.
+
+Agent/Manager additionally receive `agent_reference`, paginated ticket/device-request lists and details,
+`search_knowledge`, owner-scoped investigation tasks and operational aggregates. `claim_ticket` is Agent-only,
+`assign_ticket` and `create_task` are Manager-only. Replies and state transitions still require the account's current
+record, workflow and department permissions. Manager is a business role, never a Keycloak/database administrator.
+
+Read tools use `POST /api/assistant-tools/read/{tool}`; `ticket_categories` uses
+`POST /api/assistant-tools/ticket_categories` with `{}`. Pagination uses string `offset` and `limit` (maximum 50),
+and returns `total`/`next_offset`; empty filters are empty strings. Detail reads return current versions and allowed
+transitions. Every update must read again after a successful write.
+
+`create_ticket` accepts `category`, `title`, `description` and an optional string `fields` containing a JSON object
+of actual category-form values. The live form's required fields are mandatory: missing fields return 422 and roll
+back both the ticket and action audit. Placeholder values are rejected. The requester is always the JWT identity.
+The Agent asks a concrete Vietnamese question with work state `needs_input`; later messages supply the missing
+values in the same work record, including after F5. Continuing a completed personal creation returns the existing
+ticket rather than creating a duplicate.
+
+Full access records a plan for Employee as well as staff. Requested comments and device requests continue after
+the first completed action, retain their target and receipt through checkpoints, and are not repeated on “làm tiếp”.
+
+`confirm` finalizes one signed preview and waits for the owner. Staff `assist` delegates only requested claims and
+replies; staff `autonomous` delegates all requested actions already allowed by the account. Automatic proposals are
+signed with owner, kind, action ID, exact parameters, session and mode; the API checks the current saved mode and
+checkpointed `executing` phase before applying. A mode never grants another role or bypasses RLS. This optional
+delegation reflects the product owner's later Full access instruction; always-confirm remains selectable.
+
+Session NDJSON includes `phase`, `plan`, `input_required` and `heartbeat` events. Signed internal checkpoints persist
+progress/actions/work and renew a five-minute lease while a run is alive. `/api/assistant/stop` accepts
+`{session_id,request_id}` and only the owner can stop that run. Up to two runs execute for at most eight minutes each;
+staff delegated runs allow 60 tool calls and 20 writes. The action ID is idempotent, and the durable journal survives
+lost responses, reload and continuation. This worker is not a restart-resumable distributed queue.
+
+Migrations are keyed by complete filename, not numeric prefix. The independently introduced
+`032_employee_imports.sql` and `032_role_scoped_agent.sql` are retained byte-for-byte, including for existing volumes.
+Migration 036 adds a provisioner-only overload so imported Agent accounts retain assignment eligibility; neither
+Employee nor an ordinary staff JWT can write this trusted projection.
+
+### 14.3 AI suggestion review interface (W6-09)
 
 The interface reads `GET /api/tickets/{id}/ai-suggestion` in the `full` profile.
 Without a suggestion it returns 204 or 404. A suggestion has `id`, `category_id`,

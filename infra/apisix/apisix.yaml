@@ -30,6 +30,15 @@ global_rules:
             X-Frame-Options: DENY
             Permissions-Policy: "camera=(), geolocation=(), microphone=(self)"
             Content-Security-Policy-Report-Only: __DXDESK_CSP__
+  # W6-06: behind the HTTPS proxy every request reaches APISIX from the Docker bridge gateway, so
+  # limit-req keyed on remote_addr would put all users in one bucket. Take the client address from
+  # X-Forwarded-For only when the peer is local/Docker: port 9080 binds 127.0.0.1, so the only peers
+  # are the host (Caddy, which replaces untrusted X-Forwarded-For) and containers on the bridge.
+  - id: real-client-ip
+    plugins:
+      real-ip:
+        source: http_x_forwarded_for
+        trusted_addresses: ["127.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
 routes:
   - id: healthz
     uri: /healthz
@@ -140,7 +149,7 @@ routes:
       nodes:
         "api:3000": 1
   - id: assistant-chat
-    uris: ["/api/assistant/chat", "/api/assistant/confirm"]
+    uris: ["/api/assistant/chat", "/api/assistant/confirm", "/api/assistant/stop"]
     methods: [POST]
     priority: 35
     plugins:

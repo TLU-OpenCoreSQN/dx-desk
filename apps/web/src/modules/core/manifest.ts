@@ -16,10 +16,11 @@
 // limitations under the License.
 
 import { lazy } from 'react';
-import { Home, LayoutDashboard } from 'lucide-react';
+import { Home, LayoutDashboard, Users } from 'lucide-react';
 import type { ModuleManifest } from '../types';
 
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
+const EmployeeImportPage = lazy(() => import('./pages/EmployeeImportPage').then(m => ({ default: m.EmployeeImportPage })));
 
 export const coreModule: ModuleManifest = {
   id: 'core',
@@ -29,5 +30,7 @@ export const coreModule: ModuleManifest = {
   required: true,
   pages: [
     { path: '', component: HomePage, access: 'public', nav: { label: 'Trang chủ', icon: Home, order: 0 } },
+    { path: 'nhap-nhan-vien', component: EmployeeImportPage, access: 'authenticated', when: profile => profile?.employee_import_enabled === true,
+      nav: { label: 'Nhập nhân viên', icon: Users, order: 60 } },
   ],
 };

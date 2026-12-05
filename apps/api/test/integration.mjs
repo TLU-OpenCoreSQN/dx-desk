@@ -41,6 +41,7 @@ async function sessionRequest(path,method='GET',body,who='a',scope) {
   return {status:response.status,body:response.status===204?null:await response.json(),cache:response.headers.get('cache-control')};
 }
 
+import {registerAgentIntegration} from './agent-integration.mjs';
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 if (!adminUrl || !new URL(adminUrl).pathname.startsWith('/dxdesk_test')) {
   throw new Error('TEST_DATABASE_ADMIN_URL must reference a disposable dxdesk_test* database.');
@@ -1589,7 +1590,7 @@ test('confirmed assistant writes keep requester scope, avoid duplicates and enqu
         'Idempotency-Key': id, ...(signed ? { 'X-DXDesk-Assistant-Proof': proof } : {}) }, body: JSON.stringify(args),
     });
   };
-  const args = { category: 'vpn', title: 'VPN assistant fixture ' + randomUUID(), description: 'Máy báo lỗi kết nối VPN tại văn phòng.' };
+  const args = { category: 'vpn', title: 'VPN assistant fixture ' + randomUUID(), description: 'Máy báo lỗi kết nối VPN tại văn phòng.',fields:JSON.stringify({client_version:'OpenVPN 2.6',error_message:'AUTH_FAILED'}) };
   const otherStatistics = (await call(apiUrl, '/api/assistant-tools/ticket_statistics', 'b', { category: 'vpn' })).body;
   assert.equal((await call(apiUrl, '/api/assistant-tools/ticket_statistics', 'a', { category: "vpn' OR true --" })).status, 400);
   assert.equal((await call(apiUrl, '/api/assistant-tools/similar_tickets', 'a', { query: 'VPN', sql: 'SELECT * FROM tickets' })).status, 400);
@@ -1763,7 +1764,7 @@ test('#82: conversation reads neither wait for row locks nor persist expired tur
     assert.equal(response.status, 200);
     const detail = await response.json();
     assert.equal(detail.turns[0].status, 'interrupted');
-    assert.deepEqual(detail.turns[0].metadata, { error: 'Phiên trả lời đã bị gián đoạn. Bạn có thể gửi tiếp tin nhắn.' });
+    assert.deepEqual(detail.turns[0].metadata, { error: 'Phiên trả lời đã bị gián đoạn. Bạn có thể gửi tiếp tin nhắn.',phase:'finished' });
   } finally { await holder.query('ROLLBACK'); holder.release(); }
   assert.deepEqual(await snapshot(), before, 'GET preserves all stored fields, including timestamps');
   assert.equal((await sessionRequest('/' + id, 'GET', undefined, 'b')).status, 404);
@@ -1827,6 +1828,7 @@ test('conversation proposals survive reload, require confirmation and cannot exe
     category: 'vpn',
     title: 'Hỗ trợ VPN qua hội thoại',
     description: 'Máy báo AUTH_FAILED khi làm việc từ xa.',
+    fields:JSON.stringify({client_version:'OpenVPN 2.6',error_message:'AUTH_FAILED'}),
   };
   await sessionRequest(
     '/' + id + '/turns/start',
@@ -1931,3 +1933,5 @@ test('#88: after a second resolution the seven-day window counts from the latest
   const reopened = await change('a', { to: 'in_progress', note: 'Broke again today' });
   assert.equal(reopened.status, 200, JSON.stringify(reopened.body));
 });
+
+registerAgentIntegration({admin,call,api:()=>apiUrl,users,tokens,seedState});

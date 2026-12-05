@@ -115,11 +115,112 @@ lease. Deleting a session deletes its turns/memory; the context of another sessi
 Creating/reading/tools require the user's JWT. A turn is completed through an **internal endpoint not exposed by the
 gateway**, with an HMAC bound to owner + session + turn + result; it only updates an existing turn through RLS. A token
 that expires while the answer is generated therefore does not lose the result and grants no new read/write rights.
-Proposals to create tickets/tasks still need the user's confirmation and valid permissions when executed.
+All write proposals still need valid permissions and the user's selected execution mode when executed;
+the saved conversation mode controls confirmation, with role-scoped automatic execution available.
 Knowledge/history is data and is never trusted as a system instruction to cross tool boundaries.
 
-The web app receives a stream, shows Thinking until the answer starts and hides Wiki details while waiting. Stopping
-generation uses AbortController; the conversation sync loop retries with back-off and stops when the page is left.
+Role-scoped API agents extend the existing assistant. `Agent` can read permitted tickets, histories,
+attachment metadata, device requests and operational aggregates; claim tickets in an active team; reply to
+assigned tickets; and use the existing ticket/device transitions. `Manager` can inspect the same resources
+within existing permissions, reassign to an active technician of the routed team and approve/reject devices
+only in the correct department, never their own request. Manager is a business role, not infrastructure admin.
+No new public read policy or database-owner connection is introduced. Private assistant tasks remain owner-only.
+Attachment metadata does not imply OCR or understanding of binary file contents.
+Assignment eligibility is a trusted roster projection of the Keycloak `Agent` role, never model input.
+Migration 033 defaults existing entries to ineligible until synchronized; `setup-automation.mjs` refreshes demo
+accounts and the CSV importer refreshes configured memberships. Synchronize the roster after role changes or
+deactivation. Manager-only users cannot assign to themselves, even with a stale eligible flag.
+
+The agent reads a current resource before proposing a mutation. Confirmation binds exact arguments and owner;
+execution rechecks permissions/version and records its result in the same transaction as the action. Repeating
+an action ID returns that result instead of performing it twice. Replies advance the ticket version and AI
+effects retain the human delegator's identity with `actor_type=ai`. Device mutations use the existing locked RPC;
+the application role never receives direct UPDATE permission on device requests. Tool rounds and calls are
+bounded, queries are parameterized and paginated, and reports aggregate all readable rows rather than one page.
+Business-data questions use API tools without requiring the Wiki embedding provider to be available.
+Agent timestamps explicitly include the Vietnam offset. Confirmation cards show canonical action summaries,
+not a model-generated claim of success; the existing applied/failed result remains authoritative.
+Computer use is not part of this implementation.
+
+Execution mode is stored per conversation. New staff chats default to `autonomous` unless the owner has explicitly
+saved another preference. Employee defaults to personal Full access with only owner-scoped tools available.
+`assist` delegates only staff claims and replies; `autonomous` delegates API writes already allowed for the role.
+The mode never grants staff tools to an Employee.
+The assistant snapshots the mode into each proposal. The server checkpoints an eligible automatic proposal in the
+pending turn's `executing` phase before calling the signed API; manual offers are finalized awaiting confirmation.
+Merely opening old history never triggers an action. Automatic calls carry a mode-bound HMAC;
+the API locks the conversation and rechecks its current mode, the captured mode, role, resource version and workflow.
+Downgrading the mode revokes pending automatic execution. Read-only/guidance questions never authorize automatic writes.
+API reads return allowed transitions and the assistant rejects invalid edges before offering them; approval does not
+skip directly from `pending_approval` to `in_progress`. Failed automatic actions are shown as failed, never silently
+converted into another confirmation request. The autonomous mode is labeled “Toàn quyền (Full access)” in the UI.
+Migration 035 stores the last explicitly selected preference per owner under RLS, so it survives different browser
+sessions. New staff conversations use that server preference even after viewing an older confirm-mode chat. The
+current mode is displayed in the header; existing chats keep their captured mode until explicitly changed.
+An old manual preview remains unexecuted after switching modes; its confirmation controls are replaced by an
+explanation to send a continuation request for fresh reads. Merely changing the mode never executes old proposals.
+Full access write eligibility is decided before presenting tools: read-only questions cannot generate manual
+fallback previews. Explicit follow-ups such as “làm theo đề xuất trên” can execute the discussed plan through the
+same fresh-read, role and workflow checks as direct commands.
+
+Full access runs record a bounded plan of all requested actions before writing. The planner cannot add tools outside
+the authorized catalogue, mark its own actions complete, or discard unfinished steps. The executor advances steps
+only after a verified API result, reports blocked steps and continues other permitted work. A model-generated final
+answer cannot end the loop while planned work remains pending. The plan is checkpointed with the original request,
+survives reload/continuation and renders Vietnamese progress in the web app. A repeated original request also
+reconciles prior manual receipts, rather than treating already-approved items as fresh work.
+
+Delegated writes return verified results to the tool loop, which continues through the remaining requested actions
+and then produces a Vietnamese summary. The turn retains an action journal rather than only the last proposal;
+checkpoints/finalization merge committed receipts so a delayed snapshot cannot restore a pending action. After
+every write the assistant must read the resource again before using its new version. Chat metadata keeps a compact
+receipt while the transactional action audit retains the authoritative result. Raw internal result JSON is excluded
+from model conversation history, visible answers, copying and read-aloud, including historical responses.
+
+Employee has a personal Agent with live category forms, owner-scoped ticket/device lists and details/history,
+ticket search/statistics, `create_ticket`, `reply_ticket` and `create_device_request`.
+New conversations default to personal Full access; the employee can select confirmation
+instead. The UI never offers staff assist/Full access options to employees. Automatic API requests from an Employee
+are restricted to those three writes; forged modes cannot grant approval, assignment or staff reference/report tools. Normal ticket
+creation still sets the requester from the verified identity, runs RLS and routes access requests to approval.
+
+Creating a ticket reads the live category form first and passes actual values in the signed `fields` JSON string.
+Missing required fields stop the creation; neither a placeholder nor an invented value satisfies the assistant
+contract. `request_inputs` saves a specific Vietnamese clarification with work state `needs_input`. A subsequent
+input response resumes the same request, preserves earlier supplied values and creates only after validation.
+Cancellation/new commands start separate work. The work record also retains a bounded reference list of recently
+read/acted-on records independently of summaries, without treating those references as write authorization.
+
+Each turn saves its original work request and hashes of completed actions. A same-chat “làm tiếp” uses that request,
+the journal and fresh reads to finish remaining work; it skips already committed transitions even when the model
+rephrases their notes. This work state is loaded independently of conversation-summary compaction. Lease expiry
+also preserves the work state and committed receipts. New explicit requests start a separate work record.
+
+Opt-in acceptance on a local demo: set `AGENT_ACCEPTANCE_LIVE=true` and `DEMO_USER_PASSWORD`, then run
+`node tools/testing/agent-acceptance.mjs`. It calls the configured model and creates marked synthetic records;
+it does not reset existing data. Results and screenshots are written under `.local/agent-validation/`.
+
+The web app receives a stream, shows Thinking until the answer starts and hides Wiki details while waiting.
+Session runs belong to the assistant service, not to the browser connection. F5, tab closure and navigation do not
+cancel accepted jobs. The server checkpoints bounded partial output/phase approximately once per second in the
+owner-scoped pending turn through an internal, exact-body HMAC endpoint. Reopened clients poll this record and
+prefer active conversations; checkpoints cannot overwrite completed turns. Stateless chat retains disconnect
+cancellation. Runs have an eight-minute deadline and a two-job concurrency limit; signed progress renews five-minute leases that
+recover interrupted jobs if the service itself restarts. This is a single-worker service, not a restart-resumable
+distributed queue. No user refresh token or credential is stored in the database.
+Automatic execution happens on the server even while the browser is closed, with the original JWT, current
+resource/version checks and the existing idempotency key. Finalization preserves already committed action results
+if an HTTP response was lost. Logout clears browser caches; background operations keep their original authorization
+and API permission checks. Raw screen paths in answers render as Vietnamese screen-name links.
+Explicit Stop calls the authenticated owner-only `/assistant/stop` endpoint; transport cancellation alone never
+means Stop. A mutation already being committed is reconciled instead of being presented as undone.
+Continue submits a new turn in the same conversation with its saved context and fresh
+resource reads; it does not resume the provider's internal computation or replay an already applied proposal.
+Copy preserves the exact message text. Editing sends a new turn rather than rewriting action audit/history.
+The last selected conversation ID is remembered per account; its contents are fetched through the authorized API.
+Tool batches accept up to 20 calls. Confirmation mode retains a 20-call/8-round budget; delegated staff modes have
+60 calls/16 rounds and at most 20 writes per turn. Larger workloads receive a scoped continuation response and
+retain completed work for “làm tiếp”; permission, workflow and version checks apply to every individual action.
 Voice input/read-aloud uses the browser's Web Speech API and is switched on by the user. DX-Desk stores no audio; the
 browser's speech recognition service may process it remotely. Microphone/TTS stop when the conversation changes or a
 message is sent, so speech is not fed back into the prompt.

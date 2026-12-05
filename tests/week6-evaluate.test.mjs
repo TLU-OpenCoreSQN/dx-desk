@@ -114,13 +114,17 @@ test('fixtures contain ten core, five extended, two fixed flows and twenty synth
 test('category names/descriptions and routing match actual seed migrations, not invented email mapping', async () => {
   const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
   const sql = (await read('db/migrations/002_reference_data.sql')) + (await read('db/migrations/003_ticket_workflow.sql'));
+  const categoryUpdates = [...(await read('db/migrations/032_hardware_category_name.sql')).matchAll(
+    /SET name = '([^']+)',\s*description = '([^']+)'\s*WHERE code = '([^']+)'/g,
+  )];
   const teamsSql = await read('db/migrations/009_teams_routing_claim.sql');
   const rows = [...sql.matchAll(/\('([0-9a-f-]{36})',\s*'([^']+)',\s*'([^']+)',\s*'([^']+)'/g)];
   for (const category of fixtures.triage.categories) {
     const row = rows.find(value => value[2] === category.code);
     assert.ok(row, category.code);
-    assert.equal(row[3], category.name);
-    assert.equal(row[4], category.description);
+    const update = categoryUpdates.find(value => value[3] === category.code);
+    assert.equal(update?.[1] ?? row[3], category.name);
+    assert.equal(update?.[2] ?? row[4], category.description);
     assert.ok(sql.includes(`('${row[1]}', '${category.team_name}')`));
     assert.ok(teamsSql.includes(`'${category.team}','${category.team_name}'`));
   }

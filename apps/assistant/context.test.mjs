@@ -175,7 +175,7 @@ test('session streams load trusted history, save before done and replay without 
   assert.equal(modelCalls, 1);
 });
 
-test('disconnect saves the partial answer as interrupted so it can be resumed', async (t) => {
+test('explicit Stop after disconnect saves the partial answer as interrupted so it can be resumed', async (t) => {
   let stored;
   const finished = new Promise((resolve) => {
     stored = resolve;
@@ -216,6 +216,9 @@ test('disconnect saves the partial answer as interrupted so it can be resumed', 
   } catch (error) {
     assert.equal(error.name, 'AbortError');
   }
+  assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/assistant/stop`,{
+    method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({session_id:id,request_id:requestId}),
+  })).status,202);
   const result = await finished;
   assert.equal(result.status, 'interrupted');
   assert.equal(result.answer, 'Phần đã trả lời.');
@@ -263,6 +266,9 @@ test('stopping before the first stream event releases the newly started turn', a
   controller.abort();
   await assert.rejects(request, { name: 'AbortError' });
   await closed;
+  assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/assistant/stop`,{
+    method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({session_id:id,request_id:requestId}),
+  })).status,202);
   releaseStart({ turn: { id: requestId }, session: { title: 'VPN' }, history: [] });
   const result = await finished;
   assert.equal(result.status, 'interrupted');

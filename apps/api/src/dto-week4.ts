@@ -42,6 +42,7 @@ export class RosterMember {
   @IsUUID() user_id!: string;
   @IsString() @Length(1, 255) display_name!: string;
   @IsBoolean() active!: boolean;
+  @IsOptional() @IsBoolean() agent_eligible?: boolean;
 }
 export class SyncRoster {
   @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => RosterMember)

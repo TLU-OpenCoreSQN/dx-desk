@@ -197,7 +197,8 @@ try {
       await page.locator('#password').fill(env.DEMO_USER_PASSWORD ?? 'DxDesk@2026');
       await page.locator('#kc-login').click();
       await page.getByRole('button', { name: /Đăng xuất/ }).waitFor();
-      await page.getByRole('link', { name: 'Yêu cầu cấp thiết bị', exact: true }).click();
+      await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Gửi yêu cầu', exact: true }).click();
+      await page.getByRole('link', { name: /Xin cấp thiết bị mới/ }).click();
       const portal = page;
       const opened = portal.waitForEvent('popup');
       await portal.getByRole('link', { name: 'Mở ứng dụng cấp phát (tab mới)', exact: true }).click();
