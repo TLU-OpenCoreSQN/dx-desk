@@ -114,11 +114,14 @@ not conflict with the team's Apache-2.0.
 
 ### 5.2 npm libraries
 
+Counts rechecked on 05/12/2026 against `main` at `25be2ad`, after both front ends added the self-hosted
+fonts `@fontsource/be-vietnam-pro` and `@fontsource/jetbrains-mono` (OFL-1.1) and app 2 added `lucide-react`.
+
 | Lockfile | Packages | License breakdown |
 | --- | --- | --- |
 | `apps/api` | 159 | MIT 136, ISC 9, BSD-3-Clause 5, Apache-2.0 5, 0BSD 1, undeclared 3 (checked: MIT) |
-| `apps/web` | 375 | MIT 338, MPL-2.0 12 (dev), ISC 11, Apache-2.0 7, BSD 4, MIT-0 1, OFL-1.1 1, CC-BY-4.0 1 (dev) |
-| `apps/device-request` | 270 | MIT 236, MPL-2.0 12 (dev), ISC 8, Apache-2.0 7, BSD 4, MIT-0 1, BlueOak-1.0.0 1 (dev), CC-BY-4.0 1 (dev) |
+| `apps/web` | 376 | MIT 338, MPL-2.0 12 (dev), ISC 11, Apache-2.0 7, BSD 4, OFL-1.1 2, MIT-0 1, CC-BY-4.0 1 (dev) |
+| `apps/device-request` | 273 | MIT 236, MPL-2.0 12 (dev), ISC 9, Apache-2.0 7, BSD 4, OFL-1.1 2, MIT-0 1, BlueOak-1.0.0 1 (dev), CC-BY-4.0 1 (dev) |
 | `tools/testing` | 34 | MIT 27, Apache-2.0 3, ISC 3, BSD-3-Clause 1 |
 
 Notes:
@@ -131,7 +134,7 @@ Notes:
 
 ### 5.3 Other files and tools
 
-- Noto Sans (API) and Be Vietnam Pro (web) fonts: OFL-1.1, on the OSI list, with the text in `LICENSES/OFL-1.1.txt`.
+- Noto Sans (API), Be Vietnam Pro and JetBrains Mono (web and app 2) fonts: OFL-1.1, on the OSI list, with the text in `LICENSES/OFL-1.1.txt`.
 - SPDX headers: every tracked file on `main` either has a header or is covered by `REUSE.toml`; CI `reuse lint` is
   green.
 - GitHub Actions: `actions/checkout`, `actions/setup-node`, `actions/upload-artifact` (MIT), `fsfe/reuse-action`.

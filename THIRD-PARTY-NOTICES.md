@@ -5,7 +5,7 @@ network. This repository does not contain, modify or bundle their source code. V
 
 The "OSI" column shows whether the license is on the [OSI list](https://opensource.org/licenses). The full review,
 including items that still need confirmation, is in [docs/ra-soat-giay-phep.md](docs/ra-soat-giay-phep.md).
-A summary of copyright and licensing for the whole project is in [NOTICE](NOTICE).
+A summary of copyright and licensing for the whole project is in [COPYRIGHT.txt](COPYRIGHT.txt).
 
 | Component | Version | License | OSI | Role |
 |---|---|---|---|---|
@@ -112,11 +112,15 @@ Web runtime (`apps/web`) and app 2 (`apps/device-request`):
 - lucide-react 0.453.0: ISC.
 - react-markdown 10.1.0 and remark-gfm 4.0.1: MIT; render Markdown in AI conversations.
 - Be Vietnam Pro font (web interface, 11/2026): SIL Open Font License 1.1, © 2021 The Be Vietnam Pro Project
-  Authors. Self-hosted through the npm package `@fontsource/be-vietnam-pro` 5.3.0 in `apps/web`, not loaded from a
-  CDN. License text: `LICENSES/OFL-1.1.txt`; the web build copies the package LICENSE into
-  `dist/THIRD-PARTY-LICENSES.txt`.
-- App 2 (`apps/device-request`, W5-01) uses only React/React DOM 18.3.1 and keycloak-js 26.2.4, the same versions as
-  the web app, with no new runtime library. Its build also writes `dist/THIRD-PARTY-LICENSES.txt`.
+  Authors. Self-hosted through the npm package `@fontsource/be-vietnam-pro` 5.3.0 in `apps/web` and
+  `apps/device-request`, not loaded from a CDN. License text: `LICENSES/OFL-1.1.txt`; each build copies the package
+  LICENSE into `dist/THIRD-PARTY-LICENSES.txt`.
+- JetBrains Mono font (monospace text): SIL Open Font License 1.1, © 2020 The JetBrains Mono Project Authors.
+  Self-hosted through the npm package `@fontsource/jetbrains-mono` 5.3.0 in `apps/web` and `apps/device-request`.
+  License text: `LICENSES/OFL-1.1.txt`; copied into `dist/THIRD-PARTY-LICENSES.txt` like Be Vietnam Pro.
+- App 2 (`apps/device-request`, W5-01) uses React/React DOM 18.3.1, keycloak-js 26.2.4, lucide-react 0.453.0 and the
+  two self-hosted fonts above, the same versions as the web app; it does not use React Router or the Markdown
+  libraries. Its build also writes `dist/THIRD-PARTY-LICENSES.txt`.
 
 Build and test tools (not included in runtime images):
 
