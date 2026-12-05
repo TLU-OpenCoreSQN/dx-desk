@@ -49,7 +49,7 @@ const SHORTCUTS: Record<string, Shortcut> = {
     group: 'operations',
   },
   '/approvals': {
-    title: 'Phê duyệt phiếu hỗ trợ',
+    title: 'Phê duyệt phiếu',
     text: 'Duyệt hoặc từ chối yêu cầu đang chờ quyết định.',
     group: 'operations',
   },

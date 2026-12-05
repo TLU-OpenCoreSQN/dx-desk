@@ -290,6 +290,17 @@ export async function getMyRequests(
   if (kind) query.set('kind', kind);
   return request<PaginatedResponse<MyRequestItem>>(`/my-requests?${query}`, { method: 'GET' });
 }
+export function getRequests(limit = 25, offset = 0, kind?: MyRequestKind): Promise<PaginatedResponse<MyRequestItem>> {
+  const query = new URLSearchParams({limit:String(limit),offset:String(offset)});
+  if (kind) query.set('kind',kind);
+  return request(`/requests?${query}`, {method:'GET'});
+}
+export function getDeviceApprovals(limit = 25, offset = 0): Promise<PaginatedResponse<DeviceRequest>> {
+  return request(`/device-requests/approvals?limit=${limit}&offset=${offset}`, {method:'GET'});
+}
+export function decideDeviceRequest(id: string, to: 'approved'|'rejected', note: string): Promise<DeviceRequest> {
+  return request(`/device-requests/${encodeURIComponent(id)}/decision`, {method:'POST',body:JSON.stringify({to,note:note.trim() || undefined,expected_status:'pending'})});
+}
 
 /**
  * Create device request endpoint

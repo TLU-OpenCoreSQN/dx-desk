@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
+// SPDX-License-Identifier: Apache-2.0
+//
+// Copyright 2026 TLU-OpenCoreSQN (https://github.com/TLU-OpenCoreSQN/dx-desk)
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { RefreshCw } from 'lucide-react';
+import { decideDeviceRequest, getDeviceApprovals, ApiClientError } from '../../../services/api';
+import type { DeviceRequest } from '../../../types/api';
+import { useAuth } from '../../../contexts/AuthContext';
+import { Button } from '../../../components/common/Button';
+import { Modal } from '../../../components/common/Modal';
+import { fieldClass } from '../../../components/common/FormField';
+import { ErrorMessage } from '../../../components/common/ErrorMessage';
+import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
+import { AccessNotice } from '../../../components/common/AccessNotice';
+
+const LABELS: Record<string,string> = {laptop:'Laptop',monitor:'Màn hình',keyboard:'Bàn phím',mouse:'Chuột',other:'Thiết bị khác'};
+const PAGE_SIZE = 25;
+export function DeviceApprovalsView() {
+  const { roles } = useAuth();
+  const allowed = roles.includes('Manager');
+  const [params,setParams] = useSearchParams();
+  const page = Math.max(1,Number.parseInt(params.get('device_page') || '1',10) || 1);
+  const [items,setItems] = useState<DeviceRequest[]>([]), [total,setTotal] = useState(0);
+  const [loading,setLoading] = useState(true), [error,setError] = useState<unknown>(null);
+  const [decision,setDecision] = useState<{item:DeviceRequest;to:'approved'|'rejected'}|null>(null);
+  const [note,setNote] = useState(''), [busy,setBusy] = useState(false), [notice,setNotice] = useState('');
+  const [mutationError,setMutationError] = useState<unknown>(null);
+  const revision = useRef(0), lock = useRef(false);
+  const load = useCallback(async () => {
+    if (!allowed) return;
+    const current = ++revision.current; setLoading(true); setError(null);
+    try { const result = await getDeviceApprovals(PAGE_SIZE,(page-1)*PAGE_SIZE);
+      if (current === revision.current) {setItems(result.data);setTotal(result.total ?? result.data.length);}
+    } catch(e) {if(current === revision.current) setError(e);}
+    finally {if(current === revision.current) setLoading(false);}
+  },[allowed,page]);
+  useEffect(() => {void load(); return () => {revision.current++;};},[load]);
+  if (!allowed) return <AccessNotice message="Chỉ quản lý được phê duyệt yêu cầu thiết bị." />;
+  const move = (value:number) => setParams(previous => {const next=new URLSearchParams(previous);next.set('device_page',String(value));return next;});
+  const submit = async () => {
+    if (!decision || lock.current || (decision.to === 'rejected' && note.trim().length < 5)) return;
+    lock.current=true;setBusy(true);setMutationError(null);setNotice('');
+    try {
+      await decideDeviceRequest(decision.item.id,decision.to,note);
+      setNotice(decision.to === 'approved' ? 'Đã duyệt yêu cầu thiết bị.' : 'Đã từ chối yêu cầu thiết bị.');
+      setDecision(null);await load();
+    } catch(e) {setMutationError(e);if(e instanceof ApiClientError && e.statusCode === 409) {setDecision(null);await load();}}
+    finally {lock.current=false;setBusy(false);}
+  };
+  return <section className="space-y-4" aria-label="Phê duyệt yêu cầu thiết bị">
+    <header className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="dx-section-title">Yêu cầu cấp thiết bị chờ duyệt</h2>
+      <p className="mt-1 text-sm text-content-muted">Yêu cầu thuộc đơn vị của bạn; không bao gồm yêu cầu do bạn tự gửi.</p></div>
+      <Button variant="secondary" disabled={loading} leftIcon={<RefreshCw size={16}/>} onClick={() => void load()}>Làm mới thiết bị</Button></header>
+    {notice && <p role="status" className="rounded-md bg-status-success-bg p-3 text-sm text-status-success">{notice}</p>}
+    {!!mutationError && !decision && <ErrorMessage error={mutationError} />}
+    {loading ? <LoadingSpinner label="Đang tải yêu cầu thiết bị chờ duyệt…"/> : error ? <ErrorMessage error={error} onRetry={() => void load()}/> : <>
+      <p className="text-sm text-content-muted">{total} yêu cầu chờ duyệt · Trang {page}/{Math.max(1,Math.ceil(total/PAGE_SIZE))}</p>
+      {items.length === 0 && <p className="rounded-lg border border-edge bg-surface p-6 text-sm text-content-muted">Không có yêu cầu thiết bị chờ duyệt.</p>}
+      {items.map(item => <article key={item.id} className="space-y-3 rounded-lg border border-edge bg-surface p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{LABELS[item.device_type]} × {item.quantity}</h3><span className="text-xs text-content-muted">#{item.id.slice(0,8)}</span></div>
+        <p className="whitespace-pre-wrap text-sm">{item.reason}</p>
+        <p className="text-xs text-content-muted">Người gửi: {item.requester_name || 'Nhân viên của đơn vị'} · Đơn vị: {item.department} · Gửi lúc {new Date(item.created_at).toLocaleString('vi-VN')}</p>
+        <div className="flex gap-2"><Button disabled={busy} onClick={() => {setDecision({item,to:'approved'});setNote('');setMutationError(null);}}>Duyệt yêu cầu</Button>
+          <Button disabled={busy} variant="secondary" onClick={() => {setDecision({item,to:'rejected'});setNote('');setMutationError(null);}}>Từ chối</Button></div>
+      </article>)}
+      {(page>1 || page*PAGE_SIZE<total) && <nav aria-label="Phân trang yêu cầu thiết bị chờ duyệt" className="flex gap-3">
+        <Button variant="secondary" disabled={page===1} onClick={() => move(page-1)}>Trang trước</Button>
+        <Button variant="secondary" disabled={page*PAGE_SIZE>=total} onClick={() => move(page+1)}>Trang sau</Button></nav>}
+    </>}
+    <Modal isOpen={!!decision} onClose={() => {if(!busy) setDecision(null);}} closeOnBackdropClick={false}
+      title={decision?.to === 'rejected' ? 'Từ chối yêu cầu thiết bị' : 'Duyệt yêu cầu thiết bị'}
+      footer={<><Button variant="secondary" disabled={busy} onClick={() => setDecision(null)}>Hủy</Button>
+        <Button isLoading={busy} disabled={decision?.to === 'rejected' && note.trim().length<5} onClick={() => void submit()}>Xác nhận quyết định</Button></>}>
+      {decision && <div className="space-y-3"><p className="text-sm">{LABELS[decision.item.device_type]} × {decision.item.quantity} · #{decision.item.id.slice(0,8)}</p>
+        <p className="whitespace-pre-wrap text-sm">{decision.item.reason}</p>
+        <label className="block text-sm font-medium">Lý do / ghi chú{decision.to === 'rejected' && ' (tối thiểu 5 ký tự)'}
+          <textarea maxLength={2000} className={`${fieldClass(false)} mt-1 block min-h-24 w-full`} value={note} onChange={e => setNote(e.target.value)} disabled={busy}/></label>
+        {!!mutationError && <ErrorMessage error={mutationError}/>}</div>}
+    </Modal>
+  </section>;
+}

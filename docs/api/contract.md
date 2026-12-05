@@ -560,7 +560,8 @@ After confirming, the interface reloads the ticket and history to show `ai_sugge
 `GET /api/my-requests` (JWT) backs the **Phiếu của tôi** (my requests) page: support tickets and device requests
 that **the caller submitted**, newest first, in one paginated list. Every role, Agent and Manager included, sees
 only their own items here, even where RLS lets them read more (a Manager's department requests, an Agent's
-queue); those stay on their own pages. The query still runs through `db.asUser`, so RLS applies on top.
+queue). Staff use the **Tất cả / Hỗ trợ / Thiết bị** buttons on `/tickets` for their broader support/device lists. The query
+still runs through `db.asUser`, so RLS applies on top.
 
 - Parameters: `limit` (1..100, default 25), `offset`, `kind=ticket|device` (optional; any other value returns 400).
 - Response: `{ data, total, limit, offset }`; `total` is counted after the `kind` filter.
@@ -568,6 +569,19 @@ queue); those stay on their own pages. The query still runs through `db.asUser`,
   `priority`, `category_name`; device requests carry `device_type`, `quantity` (the other fields are `null`).
   `status` keeps the value of its own state machine (ticket or device request). Details stay on
   `GET /api/tickets/:id` and the device request pages.
+
+`GET /api/requests` accepts the same pagination/type parameters for Agents and Managers and combines their
+permitted ticket/device summaries without the personal requester filter. Both source tables still use RLS;
+ordinary Employees receive 403. This endpoint does not change the personal scope of `/api/my-requests`.
+
+Manager device approval endpoints:
+
+- `GET /api/device-requests/approvals?limit=25&offset=0`: pending requests in the caller's JWT department,
+  excluding their own requests, with `{data,total,limit,offset}` and a requester name from permitted audit events.
+- `POST /api/device-requests/:id/decision`: `{to:"approved"|"rejected",expected_status:"pending",note?:string}`.
+  The existing `transition_device_request` RPC locks the row, checks department/self-approval and writes audit
+  and outbox. Rejection requires a 5–2,000 character reason. An obsolete/concurrent decision returns 409;
+  a different department or role never gains approval rights through this API.
 
 ## 16. Employee CSV import
 

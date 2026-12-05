@@ -33,11 +33,23 @@ app. The interface no longer offers accent colours or UI styles.
 | Role | Main tasks | Where |
 |---|---|---|
 | Employee | Send and follow own tickets, request devices, ask the assistant | **Gửi yêu cầu** (send a request), **Phiếu của tôi** (my requests: tickets and device requests together), **Trợ lý AI** (AI assistant) |
-| Agent | Claim tickets for the team, ask for more information, work on them and record the result; prepare and hand over approved devices | **Danh sách phiếu** (ticket list), **Bảng việc kỹ thuật viên** (agent work queue), **Yêu cầu thiết bị** (device requests) |
-| Manager | Approve requests, follow devices for their department and reports | **Danh sách phiếu**, **Phê duyệt phiếu hỗ trợ** (approvals), **Yêu cầu thiết bị**, **Báo cáo vận hành** (operations report) |
+| Agent | Claim tickets for the team, ask for more information, work on them and record the result; prepare and hand over approved devices | **Danh sách phiếu** (choose support or device requests), **Bảng việc kỹ thuật viên** (agent work queue), **Nhập nhân viên** (employee import) |
+| Manager | Approve requests, follow devices for their department and reports | **Danh sách phiếu** (choose support or device requests), **Phê duyệt phiếu** (approvals), **Nhập nhân viên**, **Báo cáo vận hành** (operations report) |
 
 One person may have several roles. A role does not override data ownership/department; not seeing other people's
 tickets is expected. A 404 page can also mean that you have no read permission.
+
+For staff, **Danh sách phiếu** (`/tickets`) uses the same **Tất cả / Hỗ trợ / Thiết bị** segmented buttons as
+**Phiếu của tôi**. **Tất cả** combines permitted support and device requests in one paginated list. The selection
+is saved in the URL, works after a reload and supports browser Back.
+Existing `/device-requests` links open the device selection for staff. Employees still use the device submission
+form from **Gửi yêu cầu**. **Phiếu của tôi** stays separate because it lists only requests created by you.
+
+Managers use **Phê duyệt phiếu** (`/approvals`) with the same three buttons. **Hỗ trợ** shows tickets waiting
+for access approval. **Thiết bị** shows pending device requests in the Manager's department, excluding the
+Manager's own requests. Read the reason, choose approve or reject, add a reason when rejecting and confirm.
+A concurrent decision reloads the queue rather than applying another decision. Preparation and handover still
+use the existing technician workflow in the device application.
 
 **Nhập nhân viên** (`/nhap-nhan-vien`) accepts the provided UTF-8 CSV template, previews each row before any
 account is changed, then requires confirmation. Technicians may import `Employee` accounts; Managers may import

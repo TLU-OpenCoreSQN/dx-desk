@@ -367,6 +367,41 @@ test('my-requests merges own tickets and device requests, never other people\'s'
   assert.equal((await call(apiUrl, '/api/my-requests?kind=other', 'a')).status, 400);
   assert.equal((await call(apiUrl, '/api/my-requests', null)).status, 401);
 });
+test('staff requests combine permitted ticket/device rows without widening either RLS policy', async () => {
+  assert.equal((await call(apiUrl,'/api/requests','a')).status,403);
+  assert.equal((await call(apiUrl,'/api/requests',null)).status,401);
+  for(const who of ['agent','manager']) {
+    const response=await call(apiUrl,'/api/requests?limit=100',who);
+    assert.equal(response.status,200);
+    const expected=await db.asUser(claims(who),async client=>Number((await client.query(
+      'SELECT (SELECT count(*) FROM public.tickets)+(SELECT count(*) FROM public.device_requests) AS total')).rows[0].total));
+    assert.equal(response.body.total,expected);
+    const devices=await call(apiUrl,'/api/requests?kind=device&limit=100',who);
+    assert.ok(devices.body.data.every(row=>row.kind==='device'));
+  }
+  assert.equal((await call(apiUrl,'/api/requests?kind=invalid','manager')).status,400);
+});
+test('device approval API restricts department and self-approval, records history and rejects stale decisions',async()=>{
+  const body={device_type:'mouse',reason:'Cần chuột cho vị trí làm việc mới',quantity:1};
+  const a=(await call(apiUrl,'/api/device-requests','a',body)).body;
+  const b=(await call(apiUrl,'/api/device-requests','b',body)).body;
+  const own=(await call(apiUrl,'/api/device-requests','manager',body)).body;
+  for(const who of ['a','agent']) assert.equal((await call(apiUrl,'/api/device-requests/approvals',who)).status,403);
+  const pending=await call(apiUrl,'/api/device-requests/approvals?limit=100','manager');
+  assert.equal(pending.status,200);
+  assert.ok(pending.body.data.some(row=>row.id===a.id));
+  assert.ok(!pending.body.data.some(row=>row.id===b.id||row.id===own.id));
+  const decision={to:'approved',expected_status:'pending',note:'Phù hợp nhu cầu công việc.'};
+  assert.equal((await call(apiUrl,`/api/device-requests/${a.id}/decision`,'agent',decision)).status,403);
+  assert.equal((await call(apiUrl,`/api/device-requests/${b.id}/decision`,'manager',decision)).status,404);
+  assert.equal((await call(apiUrl,`/api/device-requests/${own.id}/decision`,'manager',decision)).status,403);
+  const approved=await call(apiUrl,`/api/device-requests/${a.id}/decision`,'manager',decision);
+  assert.equal(approved.status,201);assert.equal(approved.body.status,'approved');assert.equal(approved.body.decided_by,users.manager.sub);
+  assert.equal((await call(apiUrl,`/api/device-requests/${a.id}/decision`,'manager',decision)).status,409);
+  assert.equal((await admin.query("SELECT count(*)::int AS n FROM public.device_request_events WHERE request_id=$1 AND to_status='approved'",[a.id])).rows[0].n,1);
+  const after=(await call(apiUrl,'/api/device-requests/approvals?limit=100','manager')).body;
+  assert.ok(!after.data.some(row=>row.id===a.id));
+});
 test('audit and attachments cannot be forged; other employee cannot read related metadata', async () => {
   const ticket = await create('a', 'Ticket có tệp đính kèm');
   await admin.query(`INSERT INTO public.attachments(ticket_id,uploaded_by,file_name,object_key,content_type,size_bytes)

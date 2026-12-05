@@ -19,7 +19,7 @@ import { lazy } from 'react';
 import { Laptop } from 'lucide-react';
 import type { ModuleManifest } from '../types';
 
-const DeviceRequestPage = lazy(() => import('./pages/DeviceRequestPage').then((m) => ({ default: m.DeviceRequestPage })));
+const DeviceRequestRoute = lazy(() => import('./pages/DeviceRequestRoute').then((m) => ({ default: m.DeviceRequestRoute })));
 
 export const devicesModule: ModuleManifest = {
   id: 'devices',
@@ -27,9 +27,9 @@ export const devicesModule: ModuleManifest = {
   icon: Laptop,
   access: 'authenticated',
   pages: [
-    { path: 'device-requests', component: DeviceRequestPage, access: 'authenticated', title: 'Yêu cầu cấp thiết bị',
+    { path: 'device-requests', component: DeviceRequestRoute, access: 'authenticated', title: 'Yêu cầu cấp thiết bị',
       // Nhân viên vào trang này qua "Gửi yêu cầu" và theo dõi ở "Phiếu của tôi"; menu chỉ dành cho
       // Manager (duyệt theo đơn vị) và Agent (chuẩn bị, bàn giao).
-      nav: { label: 'Yêu cầu thiết bị', icon: Laptop, order: 45, access: 'Agent' } },
+      nav: { label: 'Yêu cầu thiết bị', icon: Laptop, order: 45, access: 'Agent', hiddenWhenModules: ['desk'] } },
   ],
 };

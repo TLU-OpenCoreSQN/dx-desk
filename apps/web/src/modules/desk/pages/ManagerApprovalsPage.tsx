@@ -16,5 +16,24 @@
 // limitations under the License.
 
 import { TicketQueueView } from '../../../components/common/TicketQueueView';
+import { useSearchParams } from 'react-router-dom';
+import { RequestKindTabs, type RequestKindFilter } from '../../../components/common/RequestKindTabs';
+import { useModuleEnabled } from '../../ModuleContext';
+import { DeviceApprovalsView } from '../../devices/pages/DeviceApprovalsView';
 
-export function ManagerApprovalsPage() { return <TicketQueueView approvals />; }
+export function ManagerApprovalsPage() {
+  const [params,setParams] = useSearchParams();
+  const devicesEnabled = useModuleEnabled('devices');
+  const raw = params.get('loai');
+  const kind:RequestKindFilter = devicesEnabled && ['device','thiet-bi'].includes(raw ?? '') ? 'device'
+    : raw === 'ticket' || !devicesEnabled ? 'ticket' : 'all';
+  return <div className="space-y-5"><header><h1 className="dx-page-title">Phê duyệt phiếu</h1>
+    <p className="mt-1 text-sm text-content-muted">Xem nội dung và quyết định các yêu cầu đang chờ duyệt.</p></header>
+    <RequestKindTabs value={kind} devicesEnabled={devicesEnabled} onChange={value => setParams(previous => {
+      const next = new URLSearchParams(previous);if(value === 'all') next.delete('loai');else next.set('loai',value);
+      next.delete('page');next.delete('device_page');next.delete('ticket');return next;
+    })}/>
+    {kind !== 'device' && <TicketQueueView approvals embedded/>}
+    {devicesEnabled && kind !== 'ticket' && <DeviceApprovalsView/>}
+  </div>;
+}

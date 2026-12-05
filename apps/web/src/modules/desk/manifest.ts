@@ -19,7 +19,7 @@ import { lazy } from 'react';
 import { ClipboardList, Headset, Inbox, MessagesSquare, PlusCircle, ShieldCheck, Ticket } from 'lucide-react';
 import type { ModuleManifest } from '../types';
 
-const TicketListPage = lazy(() => import('./pages/TicketListPage').then((m) => ({ default: m.TicketListPage })));
+const RequestManagementPage = lazy(() => import('./pages/RequestManagementPage').then((m) => ({ default: m.RequestManagementPage })));
 const CreateTicketPage = lazy(() => import('./pages/CreateTicketPage').then((m) => ({ default: m.CreateTicketPage })));
 const TicketDetailPage = lazy(() => import('./pages/TicketDetailPage').then((m) => ({ default: m.TicketDetailPage })));
 const WorkQueuePage = lazy(() => import('./pages/WorkQueuePage').then((m) => ({ default: m.WorkQueuePage })));
@@ -39,7 +39,7 @@ export const deskModule: ModuleManifest = {
     // Phiếu hỗ trợ và yêu cầu thiết bị do chính người dùng gửi, trong một danh sách.
     { path: 'phieu-cua-toi', component: MyRequestsPage, access: 'authenticated', nav: { label: 'Phiếu của tôi', icon: Inbox, order: 19 } },
     // Danh sách toàn bộ phiếu theo quyền: chỉ hiện trên menu cho Agent/Manager; Employee dùng "Phiếu của tôi".
-    { path: 'tickets', component: TicketListPage, access: 'authenticated', nav: { label: 'Danh sách phiếu', icon: Ticket, order: 20, access: 'Agent' } },
+    { path: 'tickets', component: RequestManagementPage, access: 'authenticated', nav: { label: 'Danh sách phiếu', icon: Ticket, order: 20, access: 'Agent' } },
     { path: 'tickets/new', component: CreateTicketPage, access: 'authenticated', title: 'Tạo phiếu hỗ trợ' },
     // W6-04: trợ lý AI chỉ hiện khi API bật trợ lý cho người dùng (`assistant_enabled` trong /api/me).
     {
@@ -51,6 +51,6 @@ export const deskModule: ModuleManifest = {
     },
     { path: 'tickets/:id', component: TicketDetailPage, access: 'authenticated', title: 'Chi tiết phiếu' },
     { path: 'work-queue', component: WorkQueuePage, access: 'Agent', nav: { label: 'Bảng việc kỹ thuật viên', icon: ClipboardList, order: 40 } },
-    { path: 'approvals', component: ManagerApprovalsPage, access: 'Manager', nav: { label: 'Phê duyệt phiếu hỗ trợ', icon: ShieldCheck, order: 50 } },
+    { path: 'approvals', component: ManagerApprovalsPage, access: 'Manager', nav: { label: 'Phê duyệt phiếu', icon: ShieldCheck, order: 50 } },
   ],
 };

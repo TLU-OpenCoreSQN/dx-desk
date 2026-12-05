@@ -29,7 +29,7 @@ import { assistantEnabled } from './config';
 import { canImportEmployees } from './employee-import';
 import { deleteObject, putObject } from './seaweedfs';
 import {
-  ALLOWED_CONTENT_TYPES, CreateDeviceRequest, CreateTicket, ListQuery,
+  ALLOWED_CONTENT_TYPES, CreateDeviceRequest, DecideDeviceRequest, CreateTicket, ListQuery,
   MAX_ATTACHMENT_BYTES, MyRequestsQuery, UpdateTicketStatus, UploadAttachment,
 } from './dto';
 import { TransitionViolation, validateTransition } from './state-machine';
@@ -270,24 +270,62 @@ export class DeskController {
    */
   @Get('my-requests')
   myRequests(@Req() request: AuthRequest, @Query() query: MyRequestsQuery) {
+    return this.requestSummaries(request, query, true);
+  }
+  @Get('requests')
+  allRequests(@Req() request: AuthRequest, @Query() query: MyRequestsQuery) {
+    if (!request.claims.realm_access.roles.some(role => ['Agent', 'Manager'].includes(role))) {
+      throw new ForbiddenException('Chức năng này dành cho kỹ thuật viên và quản lý.');
+    }
+    return this.requestSummaries(request, query, false);
+  }
+  private requestSummaries(request: AuthRequest, query: MyRequestsQuery, mine: boolean) {
     return this.db.asUser(request.claims, async client => {
       const items = `(
         SELECT 'ticket'::text AS kind, t.id, t.title, t.status, t.priority, c.name AS category_name,
                NULL::text AS device_type, NULL::integer AS quantity, t.created_at, t.updated_at
         FROM public.tickets t LEFT JOIN public.categories c ON c.id = t.category_id
-        WHERE t.requester_id = $1
+        WHERE ($1::uuid IS NULL OR t.requester_id = $1)
         UNION ALL
         SELECT 'device', d.id, NULL, d.status, NULL, NULL, d.device_type, d.quantity, d.created_at, d.updated_at
         FROM public.device_requests d
-        WHERE d.requester_id = $1
+        WHERE ($1::uuid IS NULL OR d.requester_id = $1)
       ) r WHERE ($2::text IS NULL OR r.kind = $2)`;
-      const values = [request.claims.sub, query.kind ?? null];
+      const values = [mine ? request.claims.sub : null, query.kind ?? null];
       const total = Number((await client.query(`SELECT count(*) AS total FROM ${items}`, values)).rows[0].total);
       const data = (await client.query(
         `SELECT r.* FROM ${items} ORDER BY r.created_at DESC, r.id DESC LIMIT $3 OFFSET $4`,
         [...values, query.limit, query.offset],
       )).rows;
       return { data, total, limit: query.limit, offset: query.offset };
+    });
+  }
+  @Get('device-requests/approvals')
+  deviceApprovals(@Req() request: AuthRequest, @Query() query: ListQuery) {
+    if (!request.claims.realm_access.roles.includes('Manager')) throw new ForbiddenException('Chỉ quản lý được phê duyệt yêu cầu thiết bị.');
+    return this.db.asUser(request.claims, async client => {
+      const where = "d.status='pending' AND d.department=private.department() AND d.requester_id<>private.user_id()";
+      const total = Number((await client.query(`SELECT count(*) AS total FROM public.device_requests d WHERE ${where}`)).rows[0].total);
+      const data = (await client.query(`SELECT d.*, (SELECT nullif(e.actor_name,'') FROM public.device_request_events e
+        WHERE e.request_id=d.id AND e.from_status IS NULL ORDER BY e.created_at,e.id LIMIT 1) AS requester_name
+        FROM public.device_requests d WHERE ${where} ORDER BY d.created_at,d.id LIMIT $1 OFFSET $2`, [query.limit,query.offset])).rows;
+      return {data,total,limit:query.limit,offset:query.offset};
+    });
+  }
+  @Post('device-requests/:id/decision')
+  decideDevice(@Req() request: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: DecideDeviceRequest) {
+    if (!request.claims.realm_access.roles.includes('Manager')) throw new ForbiddenException('Chỉ quản lý được phê duyệt yêu cầu thiết bị.');
+    return this.db.asUser(request.claims, async client => {
+      // authenticated has no direct UPDATE grant; the existing definer RPC owns the row lock.
+      const current = (await client.query('SELECT status FROM public.device_requests WHERE id=$1', [id])).rows[0];
+      if (!current) throw new NotFoundException('Không tìm thấy yêu cầu thiết bị.');
+      if (current.status !== body.expected_status) throw new ConflictException('Yêu cầu vừa được cập nhật. Tải lại danh sách trước khi quyết định.');
+      try {
+        return (await client.query('SELECT * FROM public.transition_device_request($1,$2,$3)', [id,body.to,body.note ?? null])).rows[0];
+      } catch(error) {
+        if ((error as {code?:string}).code === '45011') throw new ConflictException('Yêu cầu vừa được cập nhật. Tải lại danh sách trước khi quyết định.');
+        throw error;
+      }
     });
   }
   @Get('device-requests')

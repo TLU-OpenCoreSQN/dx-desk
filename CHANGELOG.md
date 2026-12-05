@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 - Technicians and Managers can access employee CSV import. Technicians cannot provision a higher role;
   current role scope is checked again at confirmation and existing delegated import administrators retain access.
+- Staff manage support tickets and device requests with shared All/Support/Device segmented filters. Managers
+  use corresponding approval screens with department, self-approval and concurrency checks. Personal requests,
+  existing submission links and optional modules remain supported.
 - #117: the Internet deployment template publishes Metabase over HTTPS for the full profile. Public verification
   checks HSTS/readiness and the signed populated dashboard without logging its URL. Added an idempotent daily-backup
   cron installer for 03:00 Vietnam (UTC/Vietnam system time), preserving unrelated jobs, and an upgrade/acceptance

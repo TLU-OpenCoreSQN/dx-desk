@@ -57,6 +57,7 @@ const devices = ['pending', 'approved', 'preparing', 'handed_over', 'rejected'].
   id: `50000000-0000-4000-8000-00000000000${index + 1}`, requester_id: index % 2 ? other : me, device_type: 'monitor', quantity: 1,
   reason: 'Cần màn hình để đọc tài liệu thiết kế.', status, created_at: iso(-40), department: 'phong-cntt',
 }));
+devices.push({ ...devices[0], id: '50000000-0000-4000-8000-000000000006', requester_id: other, requester_name: 'Nhân viên mẫu' });
 const session = { id: '30000000-0000-4000-8000-000000000001', title: 'Lỗi VPN', created_at: iso(-2), updated_at: iso(-1) };
 const turns = [{ id: '30000000-0000-4000-8000-000000000003', ordinal: '1', question: 'Tôi không kết nối được VPN', status: 'complete', created_at: iso(-2),
   answer: '**Thử các bước sau:**\n\n1. Kiểm tra mạng.\n2. Khởi động lại client.', metadata: { steps: ['Đã tìm bài Wiki'], sources: [{ title: 'Hướng dẫn VPN', url: 'http://localhost:18030/vi/vpn' }],
@@ -76,6 +77,18 @@ function api(path) {
   const ticket = tickets.find(row => path === '/api/tickets/' + row.id);
   if (ticket) return ticket;
   if (path === '/api/tickets') return { data: tickets, limit: 25, offset: 0, total: tickets.length };
+  if (path === '/api/requests' || path === '/api/my-requests') {
+    const mine = row => path !== '/api/my-requests' || row.requester_id === me;
+    const data = [
+      ...tickets.filter(mine).map(row => ({ ...row, kind: 'ticket', category_name: categories[0].name, device_type: null, quantity: null })),
+      ...devices.filter(mine).map(row => ({ ...row, kind: 'device', title: null, priority: null, category_name: null, updated_at: row.created_at })),
+    ].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+    return { data, limit: 25, offset: 0, total: data.length };
+  }
+  if (path === '/api/device-requests/approvals') {
+    const data = devices.filter(row => row.status === 'pending' && row.department === 'phong-cntt' && row.requester_id !== me);
+    return { data, limit: 25, offset: 0, total: data.length };
+  }
   if (path === '/api/device-requests') return { data: devices, limit: 25, offset: 0, total: devices.length };
   return null;
 }
