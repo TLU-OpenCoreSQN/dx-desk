@@ -301,8 +301,8 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
   );
 
   return (
-    <section aria-labelledby="kanban-board-title" className={`rounded-lg border border-edge bg-surface p-4 ${className}`}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-edge pb-3">
+    <section aria-labelledby="kanban-board-title" className={`rounded-lg border border-edge bg-surface p-3 ${className}`}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-2.5">
         <div className="flex flex-wrap items-baseline gap-2">
           <h2 id="kanban-board-title" className="text-sm font-semibold text-content">Kanban luồng việc</h2>
           <span data-numeric className="text-xs text-content-muted">{tickets.length} phiếu trên trang này</span>

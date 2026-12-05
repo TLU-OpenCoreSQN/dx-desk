@@ -21,7 +21,7 @@ import { Menu, LogIn, LogOut, User, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModules } from '../../modules/ModuleContext';
 import { breadcrumbsFor } from '../../modules/registry';
-import { RoleBadge } from '../common/Badge';
+import { ROLE_LABELS, RoleBadge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { ThemeToggle } from '../common/ThemeToggle';
 import { getHealth } from '../../services/api';
@@ -168,16 +168,26 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
           {/* User authentication info */}
           {isAuthenticated ? (
             <div className="flex items-center gap-2">
-              <div className="hidden lg:flex max-w-md items-center gap-2 h-9 px-3 bg-surface border border-edge rounded-md">
+              <div className="hidden lg:flex max-w-xs items-center gap-2 h-9 px-2.5 bg-surface border border-edge rounded-md">
                 <div aria-hidden="true" className="w-6 h-6 rounded-full bg-primary-tint border border-primary-border text-primary-text font-semibold text-xs flex items-center justify-center shrink-0">
                   {username ? username.charAt(0).toUpperCase() : <User className="w-3 h-3" />}
                 </div>
                 <span className="min-w-0 truncate text-xs font-semibold text-content" title={username || 'Người dùng'}>
                   {username || 'Người dùng'}
                 </span>
-                <div className="flex items-center gap-1 shrink-0">
+                <div
+                  className="flex items-center gap-1 shrink-0"
+                  title={roles.length > 0 ? roles.map((r) => ROLE_LABELS[r] ?? r).join(', ') : 'Nhân viên'}
+                >
                   {roles.length > 0 ? (
-                    roles.map((role) => <RoleBadge key={role} role={role} />)
+                    <>
+                      <RoleBadge role={(['Manager', 'Agent', 'Employee'].find((r) => roles.includes(r as typeof roles[number])) ?? roles[0])} />
+                      {roles.length > 1 && (
+                        <span className="rounded-sm border border-edge bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-content-muted">
+                          +{roles.length - 1}
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <span className="text-xs text-content-muted">Nhân viên</span>
                   )}

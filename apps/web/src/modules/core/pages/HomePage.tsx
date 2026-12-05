@@ -69,13 +69,22 @@ const STEPS = [
 ];
 
 function ShortcutGrid({ items }: { items: { to: string; icon: LucideIcon; shortcut: Shortcut }[] }) {
+  const gridCols =
+    items.length === 1
+      ? 'grid-cols-1 max-w-lg'
+      : items.length === 2
+        ? 'sm:grid-cols-2'
+        : items.length === 4
+          ? 'sm:grid-cols-2 xl:grid-cols-4'
+          : 'sm:grid-cols-2 lg:grid-cols-3';
+
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className={`grid gap-3 ${gridCols}`}>
       {items.map(({ to, icon: Icon, shortcut }) => (
         <li key={to} className="min-w-0">
           <Link
             to={to}
-            className="group flex h-full items-start gap-3 rounded-lg border border-edge bg-surface p-4 transition-colors duration-150 hover:border-primary hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+            className="group flex h-full items-start gap-3 rounded-lg border border-edge bg-surface p-3.5 transition-colors duration-150 hover:border-primary hover:bg-state-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary-tint text-primary-text">
               <Icon size={18} aria-hidden="true" />
@@ -83,9 +92,9 @@ function ShortcutGrid({ items }: { items: { to: string; icon: LucideIcon; shortc
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-content group-hover:text-primary-ink">{shortcut.title}</h3>
-                <ArrowRight size={16} aria-hidden="true" className="shrink-0 text-content-subtle group-hover:text-primary-ink" />
+                <ArrowRight size={15} aria-hidden="true" className="shrink-0 text-content-subtle group-hover:text-primary-ink" />
               </div>
-              <p className="mt-1 text-[0.8125rem] leading-relaxed text-content-muted">{shortcut.text}</p>
+              <p className="mt-1 text-[0.8125rem] leading-snug text-content-muted">{shortcut.text}</p>
             </div>
           </Link>
         </li>
@@ -183,13 +192,13 @@ export function HomePage() {
   const canCreate = self.some((item) => item.to === '/gui-yeu-cau');
 
   return (
-    <div className="w-full space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto w-full max-w-[1440px] space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-edge pb-3">
         <div className="min-w-0">
           <h1 id="home-hero-title" className="dx-page-title">
             Xin chào, {username}
           </h1>
-          <p className="mt-1 text-sm text-content-muted">Chọn một chức năng bên dưới để bắt đầu.</p>
+          <p className="mt-0.5 text-sm text-content-muted">Chọn một chức năng bên dưới để bắt đầu.</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Vai trò của bạn">
           {(roles.length > 0 ? roles : ['Employee']).map((role) => (
@@ -200,7 +209,7 @@ export function HomePage() {
 
       {operations.length > 0 && (
         <section aria-labelledby="operations-title">
-          <h2 id="operations-title" className="dx-section-title mb-3">
+          <h2 id="operations-title" className="dx-section-title mb-2.5">
             Công việc vận hành
           </h2>
           <ShortcutGrid items={operations} />
@@ -209,7 +218,7 @@ export function HomePage() {
 
       {self.length > 0 && (
         <section aria-labelledby="quick-actions-title">
-          <h2 id="quick-actions-title" className="dx-section-title mb-3">
+          <h2 id="quick-actions-title" className="dx-section-title mb-2.5">
             Thao tác nhanh
           </h2>
           <ShortcutGrid items={self} />
@@ -217,7 +226,7 @@ export function HomePage() {
       )}
 
       {canCreate && (
-        <p className="flex items-start gap-2.5 rounded-lg border border-edge bg-surface p-4 text-[0.8125rem] leading-relaxed text-content-muted">
+        <p className="flex items-start gap-2.5 rounded-lg border border-edge bg-surface px-4 py-3 text-[0.8125rem] leading-relaxed text-content-muted">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-status-info" aria-hidden="true" />
           <span>
             Sự cố ảnh hưởng nhiều người? Ghi rõ phạm vi ảnh hưởng (bao nhiêu người, dịch vụ nào bị gián đoạn) trong mô

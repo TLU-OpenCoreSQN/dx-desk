@@ -50,11 +50,11 @@ export function ManagerAnalyticsPage() {
   const loading = !state.error && (!state.url || !frameLoaded);
 
   return (
-    <section aria-labelledby="analytics-title" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <section aria-labelledby="analytics-title" className="mx-auto w-full max-w-[1440px] space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-3">
         <div>
           <h1 id="analytics-title" className="dx-page-title">Báo cáo vận hành</h1>
-          <p className="mt-1 text-sm text-content-muted">Tổng hợp tình trạng phiếu, SLA và hoạt động hỗ trợ.</p>
+          <p className="mt-0.5 text-sm text-content-muted">Tổng hợp tình trạng phiếu, SLA và hoạt động hỗ trợ.</p>
         </div>
         <Button variant="secondary" onClick={reload} disabled={loading} leftIcon={<RefreshCw className="h-4 w-4" />}>
           Tải lại báo cáo

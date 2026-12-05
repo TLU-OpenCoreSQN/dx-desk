@@ -333,7 +333,7 @@ export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded =
   const reasonLength = reason.trim().length;
 
   return (
-    <div className="space-y-5 sm:space-y-6 w-full min-w-0">
+    <div className="space-y-3.5 w-full min-w-0">
       {backToSubmit && (
         <Link
           to="/gui-yeu-cau"
@@ -344,48 +344,80 @@ export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded =
         </Link>
       )}
       {/* Page Title & Top Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-edge-subtle">
-        <div className="min-w-0">
-          {embedded ? <h2 className="dx-section-title">Yêu cầu cấp thiết bị</h2> : <h1 className="dx-page-title">Yêu cầu cấp phát thiết bị IT</h1>}
-          <p className="text-xs sm:text-sm text-content-muted mt-1">
-            {embedded ? 'Theo dõi yêu cầu cấp thiết bị trong phạm vi bạn được phép xem.' : 'Gửi đề xuất thiết bị và theo dõi trạng thái các yêu cầu đã gửi.'}
-          </p>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="sr-only">Yêu cầu cấp thiết bị</h2>
+            <p className="text-[0.8125rem] text-content-muted">
+              Theo dõi yêu cầu cấp thiết bị trong phạm vi bạn được phép xem · Tối đa {PAGE_SIZE} yêu cầu/trang
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadRequests(offset)}
+              disabled={isLoading}
+              leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin motion-reduce:animate-none' : ''}`} />}
+            >
+              Làm mới
+            </Button>
+            <Button
+              ref={formTriggerRef}
+              size="sm"
+              onClick={toggleForm}
+              aria-expanded={showForm}
+              aria-controls="device-request-form"
+              leftIcon={showForm ? <X className="h-3.5 w-3.5" /> : <PlusCircle className="h-3.5 w-3.5" />}
+            >
+              {showForm ? 'Đóng biểu mẫu' : 'Gửi yêu cầu mới'}
+            </Button>
+          </div>
         </div>
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-edge-subtle">
+          <div className="min-w-0">
+            <h1 className="dx-page-title">Yêu cầu cấp phát thiết bị IT</h1>
+            <p className="text-xs sm:text-sm text-content-muted mt-0.5">
+              Gửi đề xuất thiết bị và theo dõi trạng thái các yêu cầu đã gửi.
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="secondary"
-            onClick={() => void loadRequests(offset)}
-            disabled={isLoading}
-            leftIcon={<RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin motion-reduce:animate-none' : ''}`} />}
-          >
-            Làm mới
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => void loadRequests(offset)}
+              disabled={isLoading}
+              leftIcon={<RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin motion-reduce:animate-none' : ''}`} />}
+            >
+              Làm mới
+            </Button>
 
-          <Button
-            ref={formTriggerRef}
-            onClick={toggleForm}
-            aria-expanded={showForm}
-            aria-controls="device-request-form"
-            leftIcon={showForm ? <X className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />}
-          >
-            {showForm ? 'Đóng biểu mẫu' : 'Gửi yêu cầu mới'}
-          </Button>
+            <Button
+              ref={formTriggerRef}
+              onClick={toggleForm}
+              aria-expanded={showForm}
+              aria-controls="device-request-form"
+              leftIcon={showForm ? <X className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />}
+            >
+              {showForm ? 'Đóng biểu mẫu' : 'Gửi yêu cầu mới'}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
-      {showDeviceAppLink && <section aria-labelledby="device-workspace-title" className="flex flex-col gap-3 rounded-lg border border-edge bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+      {showDeviceAppLink && <section aria-labelledby="device-workspace-title" className="flex flex-col gap-2 rounded-lg border border-edge bg-surface px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h2 id="device-workspace-title" className="text-sm font-semibold text-content">Không gian cấp phát thiết bị</h2>
-          <p id="device-workspace-description" className="mt-1 text-sm text-content-muted">
+          <h2 id="device-workspace-title" className="text-[0.8125rem] font-semibold text-content">Không gian cấp phát thiết bị</h2>
+          <p id="device-workspace-description" className="text-xs text-content-muted">
             Gửi đề nghị, duyệt, chuẩn bị và bàn giao trong ứng dụng chuyên biệt, dùng chung tài khoản và dữ liệu với DX-Desk.
           </p>
         </div>
         <a href="/thiet-bi/" target="_blank" rel="noopener noreferrer"
           aria-describedby="device-workspace-description"
-          className={`${buttonClass('secondary')} max-w-full shrink-0 self-start text-center sm:self-center`}>
+          className={`${buttonClass('secondary', 'sm')} max-w-full shrink-0 self-start text-center sm:self-center`}>
           Mở ứng dụng cấp phát (tab mới)
-          <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         </a>
       </section>}
 
@@ -633,12 +665,15 @@ export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded =
 
       {/* Requests List */}
       <section aria-labelledby="device-request-list-title" aria-busy={isLoading} className="min-w-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-          <h2 id="device-request-list-title" className="dx-section-title">
-            {embedded ? 'Danh sách yêu cầu thiết bị' : 'Danh sách yêu cầu đã gửi'}
-          </h2>
-          <span className="text-xs text-content-muted">Tối đa {PAGE_SIZE} yêu cầu mỗi trang</span>
-        </div>
+        {!embedded && (
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
+            <h2 id="device-request-list-title" className="dx-section-title">
+              Danh sách yêu cầu đã gửi
+            </h2>
+            <span className="text-xs text-content-muted">Tối đa {PAGE_SIZE} yêu cầu mỗi trang</span>
+          </div>
+        )}
+        {embedded && <h2 id="device-request-list-title" className="sr-only">Danh sách yêu cầu thiết bị</h2>}
 
         {isLoading ? (
           <RequestListSkeleton />
@@ -681,53 +716,49 @@ export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded =
               <ErrorMessage error={handoverError} title="Không lấy được biên bản bàn giao" />
             </div>
           )}
-          <ul className="space-y-3">
+          <ul className="space-y-2.5">
             {requests.map((req) => {
               const meta = DEVICE_META[req.device_type] ?? DEVICE_META.other;
               const Icon = meta.icon;
               return (
                 <li key={req.id}>
-                  <article className="flex items-start gap-4 rounded-lg border border-edge bg-surface p-4 sm:p-5">
+                  <article className="flex items-start gap-3 rounded-lg border border-edge bg-surface p-3.5 sm:p-4">
                     <span
-                      className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 ${meta.tint}`}
+                      className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${meta.tint}`}
                       aria-hidden="true"
                     >
-                      <Icon className={`w-5 h-5 ${meta.iconColor}`} aria-hidden="true" />
+                      <Icon className={`w-4 h-4 ${meta.iconColor}`} aria-hidden="true" />
                     </span>
 
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
-                        <div className="min-w-0">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
                           <h3 className="text-sm font-semibold text-content leading-snug">
                             {deviceRequestLabel(req)}
                           </h3>
                           {/* Mã ngắn như mã phiếu; mã đầy đủ chỉ ở thuộc tính title để sao chép khi cần. */}
-                          <p className="mt-0.5 text-xs text-content-muted">
-                            Mã yêu cầu{' '}
+                          <span className="text-xs text-content-muted">
                             <span data-numeric title={req.id} className="font-mono">#{req.id.slice(0, 8)}</span>
-                          </p>
+                          </span>
                         </div>
-                        <StatusBadge status={req.status} />
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-content-muted">
+                          <span className="inline-flex items-center gap-1">
+                            <Package className="w-3.5 h-3.5 text-content-subtle" aria-hidden="true" />
+                            <span>SL: <strong className="text-content font-semibold">{req.quantity}</strong></span>
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5 text-content-subtle" aria-hidden="true" />
+                            <span>{formatDate(req.created_at)}</span>
+                          </span>
+                          <StatusBadge status={req.status} />
+                        </div>
                       </div>
 
-                      <p className="text-[0.8125rem] text-content-muted leading-relaxed line-clamp-2 break-words">
+                      <p className="text-[0.8125rem] text-content-muted leading-snug line-clamp-2 break-words">
                         {req.reason}
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-content-muted">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-content-subtle" aria-hidden="true" />
-                          <span>{formatDate(req.created_at)}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <Package className="w-3.5 h-3.5 text-content-subtle" aria-hidden="true" />
-                          <span>
-                            Số lượng: <strong className="text-content font-semibold">{req.quantity}</strong>
-                          </span>
-                        </span>
-                      </div>
-
-                      <div className="pt-2">
+                      <div className="pt-1">
                         <DeviceWorkflowStepper
                           request={req}
                           handoverUrl={handoverLinks[req.id]}

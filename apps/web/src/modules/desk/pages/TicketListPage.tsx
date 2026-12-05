@@ -276,11 +276,11 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       <DataTableHead>
         <Th width="w-24">Mã</Th>
         <Th>Tiêu đề</Th>
-        <Th width="w-32">Ưu tiên</Th>
+        <Th width="w-28">Ưu tiên</Th>
         <Th width="w-40">Trạng thái</Th>
         <Th width="w-40">Phụ trách</Th>
-        <Th width="w-48">Hạn SLA</Th>
-        <Th width="w-28" align="right">Cập nhật</Th>
+        <Th width="w-44">Hạn SLA</Th>
+        <Th width="w-36" align="right">Cập nhật</Th>
       </DataTableHead>
       <DataTableBody>
         {rows.map(({ ticket, sla, risk }) => {
@@ -320,9 +320,8 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                 <SlaRemaining snapshot={sla} risk={risk} />
               </td>
               <td className={`${cellClass({ align: 'right' })} order-7 @3xl:order-none`}>
-                <time dateTime={ticket.updated_at || ticket.created_at} title={updated.full} className="block tabular-nums text-xs text-content-muted">
-                  <span className="block whitespace-nowrap">{updated.date}</span>
-                  <span className="block whitespace-nowrap">{updated.time}</span>
+                <time dateTime={ticket.updated_at || ticket.created_at} title={updated.full} className="tabular-nums text-xs text-content-muted whitespace-nowrap">
+                  {updated.date} · {updated.time}
                 </time>
               </td>
             </tr>
@@ -385,41 +384,69 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   }
 
   return (
-    <div className="w-full space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          {embedded ? <h2 className="dx-section-title">Báo lỗi / Hỗ trợ</h2> : <h1 className="dx-page-title">Danh sách phiếu yêu cầu IT</h1>}
-          <p className="mt-1 text-sm text-content-muted">
-            {isStaff ? 'Toàn bộ phiếu bạn có quyền xem.' : 'Các phiếu bạn đã gửi.'} Tìm kiếm và bộ lọc áp dụng cho mọi trang.
-          </p>
+    <div className={embedded ? 'w-full space-y-3' : 'mx-auto w-full max-w-[1440px] space-y-3'}>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="sr-only">Báo lỗi / Hỗ trợ</h2>
+            <p className="sr-only">
+              {isStaff ? 'Toàn bộ phiếu bạn có quyền xem.' : 'Các phiếu bạn đã gửi.'} Tìm kiếm và bộ lọc áp dụng cho mọi trang.
+            </p>
+            <p aria-live="polite" className="text-[0.8125rem] text-content-muted">{resultSummary}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {viewToggle}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void reload()}
+              disabled={isLoading}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            >
+              Làm mới
+            </Button>
+            <Link to="/tickets/new" className={`${buttonClass('primary', 'sm')} gap-1.5`}>
+              <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              Tạo phiếu mới
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {viewToggle}
-          <Button
-            variant="secondary"
-            onClick={() => void reload()}
-            disabled={isLoading}
-            leftIcon={<RefreshCw className="h-4 w-4" />}
-          >
-            Làm mới
-          </Button>
-          <Link to="/tickets/new" className={`${buttonClass('primary')} gap-2`}>
-            <PlusCircle className="h-4 w-4" aria-hidden="true" />
-            Tạo phiếu mới
-          </Link>
-        </div>
-      </header>
+      ) : (
+        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-3">
+          <div className="min-w-0">
+            <h1 className="dx-page-title">Danh sách phiếu yêu cầu IT</h1>
+            <p className="mt-0.5 text-sm text-content-muted">
+              {isStaff ? 'Toàn bộ phiếu bạn có quyền xem.' : 'Các phiếu bạn đã gửi.'} Tìm kiếm và bộ lọc áp dụng cho mọi trang.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {viewToggle}
+            <Button
+              variant="secondary"
+              onClick={() => void reload()}
+              disabled={isLoading}
+              leftIcon={<RefreshCw className="h-4 w-4" />}
+            >
+              Làm mới
+            </Button>
+            <Link to="/tickets/new" className={`${buttonClass('primary')} gap-2`}>
+              <PlusCircle className="h-4 w-4" aria-hidden="true" />
+              Tạo phiếu mới
+            </Link>
+          </div>
+        </header>
+      )}
 
-      <section aria-label="Tìm kiếm và lọc phiếu" className="flex flex-wrap items-end gap-3">
-        <label htmlFor="ticket-search" className="min-w-0 flex-1 basis-64 text-[0.8125rem] font-medium text-content">
-          Tìm phiếu
-          <span className="relative mt-1 block">
+      <section aria-label="Tìm kiếm và lọc phiếu" className="flex flex-wrap items-center gap-2 rounded-lg border border-edge bg-surface p-2.5">
+        <label htmlFor="ticket-search" className="min-w-0 flex-1 basis-56">
+          <span className="sr-only">Tìm phiếu</span>
+          <span className="relative block">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" aria-hidden="true" />
             <input
               id="ticket-search"
               type="search"
               aria-label="Tìm phiếu"
-              placeholder="Tiêu đề, mô tả, mã phiếu, người phụ trách…"
+              placeholder="Tìm tiêu đề, mô tả, mã phiếu, người phụ trách…"
               value={searchInput}
               onChange={(e) => {
                 setSearchInput(e.target.value);
@@ -429,50 +456,54 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             />
           </span>
         </label>
-        <label htmlFor="ticket-filter-priority" className="w-[calc(50%-6px)] text-[0.8125rem] font-medium text-content sm:w-44">
-          Mức ưu tiên
+        <label htmlFor="ticket-filter-priority" className="w-[calc(50%-4px)] sm:w-40">
+          <span className="sr-only">Mức ưu tiên</span>
           <select
             id="ticket-filter-priority"
             aria-label="Mức ưu tiên"
+            title="Mức ưu tiên"
             value={filterPriority}
             onChange={(e) => updateSearchParams({ priority: e.target.value, page: undefined })}
-            className={`${fieldClass(false)} mt-1 block`}
+            className={`${fieldClass(false)} block`}
           >
             {PRIORITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
-        <label htmlFor="ticket-filter-status" className="w-[calc(50%-6px)] text-[0.8125rem] font-medium text-content sm:w-48">
-          Trạng thái
+        <label htmlFor="ticket-filter-status" className="w-[calc(50%-4px)] sm:w-44">
+          <span className="sr-only">Trạng thái</span>
           <select
             id="ticket-filter-status"
             aria-label="Trạng thái"
+            title="Trạng thái"
             value={filterStatus}
             onChange={(e) => updateSearchParams({ status: e.target.value, page: undefined })}
-            className={`${fieldClass(false)} mt-1 block`}
+            className={`${fieldClass(false)} block`}
           >
             {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
-        <label htmlFor="ticket-sort" className="w-[calc(50%-6px)] text-[0.8125rem] font-medium text-content sm:w-48">
-          Sắp xếp
+        <label htmlFor="ticket-sort" className="w-[calc(50%-4px)] sm:w-44">
+          <span className="sr-only">Sắp xếp</span>
           <select
             id="ticket-sort"
+            aria-label="Sắp xếp"
+            title="Sắp xếp"
             value={sortParam}
             onChange={(e) => updateSearchParams({ sort: e.target.value, page: undefined })}
-            className={`${fieldClass(false)} mt-1 block`}
+            className={`${fieldClass(false)} block`}
           >
             <option value="newest">Mới tạo trước</option>
             <option value="sla">Hạn SLA gần nhất</option>
           </select>
         </label>
         {hasActiveFilters && (
-          <Button variant="ghost" onClick={resetFilters}>
+          <Button variant="ghost" size="sm" onClick={resetFilters}>
             Bỏ lọc
           </Button>
         )}
       </section>
 
-      <p aria-live="polite" className="text-[0.8125rem] text-content-muted">{resultSummary}</p>
+      {!embedded && <p aria-live="polite" className="text-[0.8125rem] text-content-muted">{resultSummary}</p>}
 
       {body}
 

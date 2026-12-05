@@ -139,39 +139,64 @@ export function EmployeeImportPage() {
   };
   const invalid = job?.rows.filter(row => row.action === 'error').length || 0;
   const valid = (job?.rows.length || 0) - invalid;
-  return <div className="space-y-6">
-    <header className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="dx-page-title flex items-center gap-2"><Users size={24} /> Nhập nhân viên</h1><p className="mt-1 text-sm text-content-muted">Chọn CSV → kiểm tra từng người → xác nhận nhập → xem kết quả chi tiết.</p></div>
-      <Button variant="secondary" leftIcon={<Download size={16} />} onClick={() => downloadCsv('\uFEFF' + TEMPLATE, 'nhan-vien.mau.csv')}>Tải file mẫu</Button></header>
-    {error && <p role="alert" className="rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-status-danger">{error}</p>}
-    {pollError && <p role="alert" className="rounded-md border border-status-warning-border bg-status-warning-bg p-3 text-status-warning">{pollError}</p>}
-    {!jobId && <section className="space-y-4 rounded-lg border border-edge bg-surface p-5">
-      <h2 className="dx-section-title">1. Chọn danh sách nhân viên</h2>
-      <p className="text-sm text-content-muted">CSV UTF-8, tối đa 1 MiB và 500 nhân viên. Các cột: tài khoản, họ tên, email, vai trò, nhóm xử lý; đơn vị là tùy chọn. Dùng đúng tên cột trong file mẫu.</p>
-      <label className="block text-sm font-medium">File CSV<input ref={input} type="file" accept=".csv,text/csv" disabled={busy} className="mt-2 block w-full rounded-md border border-edge p-3" onChange={e => { setFile(e.target.files?.[0] || null); setError(''); }} /></label>
-      <p className="text-xs text-content-muted">Employee: nhân viên · Agent: kỹ thuật viên · Manager: quản lý. Nhiều nhóm cách nhau bằng dấu chấm phẩy. Không nhập mật khẩu trong file.</p>
-      {roles?.includes('Agent') && !roles.includes('Manager') && <p className="text-sm text-content-muted">Kỹ thuật viên được nhập tài khoản nhân viên (Employee). Nhờ quản lý nhập tài khoản có vai trò Agent hoặc Manager.</p>}
-      <Button onClick={() => void preview()} disabled={!file} isLoading={busy} leftIcon={<FileUp size={16} />}>Kiểm tra và xem trước</Button>
-    </section>}
-    {loadingJob && <p role="status">Đang tải lần nhập…</p>}
-    {job && <section className="space-y-4 rounded-lg border border-edge bg-surface p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="dx-section-title break-all">{job.file_name}</h2><p className="mt-1 text-sm text-content-muted" role="status">{JOB_LABELS[job.state]} · {job.summary.total} nhân viên{job.state === 'running' ? ` · Đã xử lý ${job.summary.total - job.summary.pending}/${job.summary.total}` : ''}</p></div>
-        <Button variant="secondary" disabled={busy} leftIcon={<RefreshCw size={16} />} onClick={() => setRefresh(n => n + 1)}>Đọc lại kết quả</Button></div>
-      {processing && <p className="rounded-md bg-primary-tint p-3 text-sm text-primary-text">Hệ thống đang xử lý. Bạn có thể tải lại trang để tiếp tục xem tiến độ; không cần gửi lại tệp.</p>}
-      {job.state === 'ready' && <>
-        <p className="text-sm">{valid} dòng hợp lệ · {invalid} dòng lỗi. Chưa tạo hay thay đổi tài khoản.</p>
-        <div className="max-h-[45vh] space-y-3 overflow-y-auto">{job.rows.map(row => <PersonResult key={row.line} row={row} preview />)}</div>
-        <p className="rounded-md bg-status-warning-bg p-3 text-sm text-status-warning">Khi xác nhận, tài khoản mới được tạo và gửi email đặt mật khẩu (liên kết có hiệu lực 24 giờ). Keycloak cần cấu hình SMTP. Tài khoản đã có chỉ được bổ sung thông tin còn thiếu, không tự thay email hoặc vai trò.</p>
-        {invalid > 0 && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={skipInvalid} disabled={busy} onChange={e => setSkipInvalid(e.target.checked)} className="mt-1" />Tôi đồng ý bỏ qua {invalid} dòng lỗi và chỉ nhập {valid} dòng hợp lệ.</label>}
-        <Button onClick={() => void confirm()} isLoading={busy} disabled={!valid || (invalid > 0 && !skipInvalid) || Boolean(pollError)}>Xác nhận nhập {valid} nhân viên và gửi email kích hoạt</Button>
-      </>}
-      {TERMINAL.has(job.state) && <><p className="text-sm">Thành công: {job.summary.success} · Một phần: {job.summary.partial} · Thất bại: {job.summary.failed} · Bỏ qua: {job.summary.skipped} · Chưa xác định: {job.summary.unknown}</p><Button onClick={() => setOpen(true)}>Xem kết quả chi tiết</Button></>}
-      {!processing && !busy && <Button variant="secondary" className="ml-0 sm:ml-2" onClick={reset}>Chọn file mới</Button>}
-    </section>}
+  return <div className="mx-auto w-full max-w-[1440px] space-y-4">
+    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-3">
+      <div>
+        <h1 className="dx-page-title flex items-center gap-2"><Users size={22} /> Nhập nhân viên</h1>
+        <p className="mt-0.5 text-sm text-content-muted">Chọn CSV → kiểm tra từng người → xác nhận nhập → xem kết quả chi tiết.</p>
+      </div>
+      <Button variant="secondary" size="sm" leftIcon={<Download size={15} />} onClick={() => downloadCsv('\uFEFF' + TEMPLATE, 'nhan-vien.mau.csv')}>Tải file mẫu</Button>
+    </header>
+    {error && <p role="alert" className="rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-sm text-status-danger">{error}</p>}
+    {pollError && <p role="alert" className="rounded-md border border-status-warning-border bg-status-warning-bg p-3 text-sm text-status-warning">{pollError}</p>}
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,1fr)]">
+      <div className="min-w-0 space-y-4">
+        {!jobId && <section className="rounded-lg border border-edge bg-surface p-4">
+          <div className="mb-3">
+            <h2 className="dx-section-title">1. Chọn danh sách nhân viên</h2>
+            <p className="mt-0.5 text-sm text-content-muted">Tải CSV lên để kiểm tra từng người trước khi xác nhận nhập.</p>
+          </div>
+          <div className="rounded-md border border-dashed border-edge-strong bg-background p-4">
+            <label className="block text-sm font-medium">File CSV<input ref={input} type="file" accept=".csv,text/csv" disabled={busy} className="mt-2 block min-h-11 w-full min-w-0 rounded-md border border-edge bg-surface p-2.5 text-sm" onChange={e => { setFile(e.target.files?.[0] || null); setError(''); }} /></label>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <Button className="w-full sm:w-auto" onClick={() => void preview()} disabled={!file} isLoading={busy} leftIcon={<FileUp size={16} />}>Kiểm tra và xem trước</Button>
+              {file && <span className="text-xs text-content-muted truncate max-w-xs">{file.name}</span>}
+            </div>
+          </div>
+        </section>}
+        {loadingJob && <p role="status" className="rounded-lg border border-edge bg-surface p-4 text-sm text-content-muted">Đang tải lần nhập…</p>}
+        {job && <section className="space-y-3.5 rounded-lg border border-edge bg-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge-subtle pb-3"><div><h2 className="dx-section-title break-all">{job.file_name}</h2><p className="mt-0.5 text-xs sm:text-sm text-content-muted" role="status">{JOB_LABELS[job.state]} · {job.summary.total} nhân viên{job.state === 'running' ? ` · Đã xử lý ${job.summary.total - job.summary.pending}/${job.summary.total}` : ''}</p></div>
+            <Button variant="secondary" size="sm" disabled={busy} leftIcon={<RefreshCw size={15} />} onClick={() => setRefresh(n => n + 1)}>Đọc lại kết quả</Button></div>
+          {processing && <p className="rounded-md bg-primary-tint p-3 text-sm text-primary-text">Hệ thống đang xử lý. Bạn có thể tải lại trang để tiếp tục xem tiến độ; không cần gửi lại tệp.</p>}
+          {job.state === 'ready' && <>
+            <p className="text-sm font-medium">{valid} dòng hợp lệ · {invalid} dòng lỗi. <span className="font-normal text-content-muted">Chưa tạo hay thay đổi tài khoản.</span></p>
+            <div className="max-h-[45vh] space-y-2.5 overflow-y-auto">{job.rows.map(row => <PersonResult key={row.line} row={row} preview />)}</div>
+            <p className="rounded-md bg-status-warning-bg p-3 text-xs leading-relaxed text-status-warning">Khi xác nhận, tài khoản mới được tạo và gửi email đặt mật khẩu (liên kết có hiệu lực 24 giờ). Keycloak cần cấu hình SMTP. Tài khoản đã có chỉ được bổ sung thông tin còn thiếu, không tự thay email hoặc vai trò.</p>
+            {invalid > 0 && <label className="flex min-h-11 items-start gap-2 py-1 text-sm"><input type="checkbox" checked={skipInvalid} disabled={busy} onChange={e => setSkipInvalid(e.target.checked)} className="mt-1" />Tôi đồng ý bỏ qua {invalid} dòng lỗi và chỉ nhập {valid} dòng hợp lệ.</label>}
+            <Button onClick={() => void confirm()} isLoading={busy} disabled={!valid || (invalid > 0 && !skipInvalid) || Boolean(pollError)}>Xác nhận nhập {valid} nhân viên và gửi email kích hoạt</Button>
+          </>}
+          {TERMINAL.has(job.state) && <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm">Thành công: <strong>{job.summary.success}</strong> · Một phần: <strong>{job.summary.partial}</strong> · Thất bại: <strong>{job.summary.failed}</strong> · Bỏ qua: <strong>{job.summary.skipped}</strong> · Chưa xác định: <strong>{job.summary.unknown}</strong></p><Button size="sm" onClick={() => setOpen(true)}>Xem kết quả chi tiết</Button></div>}
+          {!processing && !busy && <div><Button variant="secondary" size="sm" onClick={reset}>Chọn file mới</Button></div>}
+        </section>}
+      </div>
+      <div className="min-w-0 space-y-4">
+        <section className="rounded-lg border border-edge bg-surface p-4 text-sm">
+          <h2 className="text-sm font-semibold text-content">Hướng dẫn tệp CSV</h2>
+          <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-content-muted">CSV UTF-8, tối đa 1 MiB và 500 nhân viên. Các cột: tài khoản, họ tên, email, vai trò, nhóm xử lý; đơn vị là tùy chọn. Dùng đúng tên cột trong file mẫu.</p>
+          <p className="mt-2 text-xs leading-relaxed text-content-muted">Employee: nhân viên · Agent: kỹ thuật viên · Manager: quản lý. Nhiều nhóm cách nhau bằng dấu chấm phẩy. Không nhập mật khẩu trong file.</p>
+          {roles?.includes('Agent') && !roles.includes('Manager') && <p className="mt-2 rounded-md bg-surface-muted p-2.5 text-xs text-content-muted">Kỹ thuật viên được nhập tài khoản nhân viên (Employee). Nhờ quản lý nhập tài khoản có vai trò Agent hoặc Manager.</p>}
+        </section>
+        <section className="space-y-2.5 rounded-lg border border-edge bg-surface p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-content">Các lần nhập gần đây của bạn</h2>
+            <span className="text-xs text-content-muted">Tối đa 20 lần</span>
+          </div>
+          {history.length === 0 && <p className="text-[0.8125rem] text-content-muted">Chưa có lần nhập nào để hiển thị.</p>}
+          {history.length > 0 && <ul className="divide-y divide-edge rounded-md border border-edge bg-background">{history.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5"><div className="min-w-0"><p className="break-all text-[0.8125rem] font-medium">{item.file_name}</p><p className="text-xs text-content-muted">{new Date(item.created_at).toLocaleString('vi-VN')} · {JOB_LABELS[item.state]} · {item.summary.total} người</p></div><Button variant="secondary" size="sm" disabled={busy || Boolean(processing)} onClick={() => selectJob(item.id)}>Xem lần nhập</Button></li>)}</ul>}
+        </section>
+      </div>
+    </div>
     {job && <ImportResultModal job={job} open={open} onClose={() => setOpen(false)} />}
-    <section className="space-y-3"><h2 className="dx-section-title">Các lần nhập gần đây của bạn</h2>
-      <p className="text-xs text-content-muted">Lưu trên hệ thống, tối đa 20 lần gần đây hiển thị tại đây.</p>
-      {history.length === 0 && <p className="text-sm text-content-muted">Chưa có lần nhập nào để hiển thị.</p>}
-      <ul className="divide-y divide-edge rounded-lg border border-edge bg-surface">{history.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3"><div className="min-w-0"><p className="break-all text-sm font-medium">{item.file_name}</p><p className="text-xs text-content-muted">{new Date(item.created_at).toLocaleString('vi-VN')} · {JOB_LABELS[item.state]} · {item.summary.total} người</p></div><Button variant="secondary" size="sm" disabled={busy || Boolean(processing)} onClick={() => selectJob(item.id)}>Xem lần nhập</Button></li>)}</ul>
-    </section>
   </div>;
 }

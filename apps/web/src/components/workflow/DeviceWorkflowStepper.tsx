@@ -77,10 +77,10 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
   return (
     <section
       aria-label="Tiến trình cấp phát thiết bị"
-      className={`rounded-lg border border-edge bg-surface p-4 sm:p-5 ${className}`}
+      className={`rounded-md border border-edge-subtle bg-background p-3 sm:px-4 sm:py-3 ${className}`}
     >
       {/* Header Info */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle pb-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-primary-ink">
             Tiến trình cấp phát
@@ -89,7 +89,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
             #{request.id.slice(0, 8)}
           </span>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-1.5 text-xs">
           <span className="text-content-muted">Phòng ban:</span>
           <span className="font-semibold text-content">{request.department || 'Chung'}</span>
         </div>
@@ -98,7 +98,7 @@ export const DeviceWorkflowStepper: React.FC<DeviceWorkflowStepperProps> = ({
       {/* 4-Stage Stepper Track (if not rejected) */}
       {!isRejected && (
         <ol
-          className="relative mt-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-start sm:gap-0"
+          className="relative mt-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-start sm:gap-0"
           role="list"
         >
           {DEVICE_STEPS.map((step, index) => {

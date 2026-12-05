@@ -62,7 +62,7 @@ export const Layout: React.FC = () => {
         <Sidebar isOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
 
         <main
-          className="dx-main flex-1 min-w-0 p-4 sm:p-6 lg:p-8 focus-visible:outline-none"
+          className="dx-main flex-1 min-w-0 p-3 sm:p-4 lg:px-6 lg:py-4 focus-visible:outline-none"
           id="main-content"
           tabIndex={-1}
         >
