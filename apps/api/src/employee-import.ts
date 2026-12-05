@@ -17,7 +17,7 @@
 
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Header, HttpCode, Injectable, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { IsArray, IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, MaxLength, Matches } from 'class-validator';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { AuthRequest, JwtGuard, type UserClaims } from './auth';
 import { Database } from './database';
@@ -214,6 +214,8 @@ export class UpdateEmployee {
   @IsArray() @IsString({ each: true }) teams!: string[];
   @IsBoolean() enabled!: boolean;
 }
+/** Mật khẩu mặc định khi quản trị đặt lại; người dùng bị buộc đổi ngay ở lần đăng nhập kế tiếp. */
+export const DEFAULT_RESET_PASSWORD = 'DESK@2026';
 export class SetTemporaryPassword {
   @IsOptional() @IsString() @Length(12, 128) password?: string;
 }
@@ -289,6 +291,13 @@ export class EmployeeImportService {
       return publicJob(job);
     } catch (error) { await this.release(client); throw error; }
   }
+  /** Báo cho Admin khi một lần nhập đã tạo tài khoản mới; lỗi thông báo không làm hỏng lần nhập. */
+  private async notifyImported(job: ImportJob) {
+    const created = job.report.rows.filter(row => row.action === 'create' && row.status === 'success').length;
+    if (!created) return;
+    try { await this.db.pool.query('SELECT private.notify_admins($1,$2,$3)', [`Đã nhập ${created} tài khoản nhân viên mới`, job.file_name, job.owner_id]); }
+    catch { console.error('Account notification failed', { id: job.id }); }
+  }
   async listEmployees(admin: AdminCall, query = ''): Promise<{ data: EmployeeRecord[]; teams: { id: string; name: string; active: boolean }[] }> {
     const users = await admin('/users?max=1000&search=' + encodeURIComponent(query.trim()));
     const teams: Team[] = (await this.db.pool.query('SELECT private.employee_import_teams() AS teams')).rows[0].teams;
@@ -308,7 +317,7 @@ export class EmployeeImportService {
     if (!record) throw new NotFoundException('Không tìm thấy nhân viên.');
     return record;
   }
-  async updateEmployee(admin: AdminCall, id: string, body: UpdateEmployee) {
+  async updateEmployee(admin: AdminCall, id: string, body: UpdateEmployee, actor?: string) {
     const user = await admin('/users/' + encodeURIComponent(id));
     const roles = await admin(`/users/${encodeURIComponent(id)}/role-mappings/realm`);
     const current = roles.filter((r: any) => csvCore.ROLES.includes(r.name));
@@ -318,6 +327,10 @@ export class EmployeeImportService {
     if (current.some((r: any) => r.name !== body.role)) await admin(`/users/${encodeURIComponent(id)}/role-mappings/realm`, 'DELETE', current);
     if (!current.some((r: any) => r.name === body.role)) await admin(`/users/${encodeURIComponent(id)}/role-mappings/realm`, 'POST', [role]);
     await this.db.pool.query('SELECT private.employee_import_roster($1,$2,$3::uuid[],$4::boolean)', [id, body.fullName, body.teams, body.role === 'Agent']);
+    if (current.some((r: any) => r.name !== body.role) || !current.length) {
+      try { await this.db.pool.query('SELECT private.notify_admins($1,$2,$3)', [`Vai trò tài khoản được đổi thành ${body.role}`, user.username, actor ?? null]); }
+      catch { console.error('Account notification failed', { id }); }
+    }
     return this.getEmployee(admin, id);
   }
   async disableEmployee(admin: AdminCall, id: string) {
@@ -326,8 +339,13 @@ export class EmployeeImportService {
     return this.getEmployee(admin, id);
   }
   async setTemporaryPassword(admin: AdminCall, id: string, requested?: string) {
-    const password = requested || randomBytes(12).toString('base64url');
-    if (!/^[\x21-\x7e]{12,128}$/.test(password)) throw new BadRequestException('Mật khẩu tạm phải dài 12-128 ký tự ASCII không khoảng trắng.');
+    const password = requested || DEFAULT_RESET_PASSWORD;
+    if (requested && !/^[\x21-\x7e]{12,128}$/.test(password)) throw new BadRequestException('Mật khẩu tạm phải dài 12-128 ký tự ASCII không khoảng trắng.');
+    const user = await admin('/users/' + encodeURIComponent(id));
+    // Quản trị viên đã xác nhận người dùng nên bỏ bước xác minh email (môi trường chưa có SMTP sẽ kẹt ở đó);
+    // vẫn bắt đổi mật khẩu ở lần đăng nhập tới.
+    await admin('/users/' + encodeURIComponent(id), 'PUT', { ...user, emailVerified: true,
+      requiredActions: [...new Set([...(user.requiredActions ?? []).filter((a: string) => a !== 'VERIFY_EMAIL'), 'UPDATE_PASSWORD'])] });
     await admin(`/users/${encodeURIComponent(id)}/reset-password`, 'PUT', { type: 'password', value: password, temporary: true });
     return { password };
   }
@@ -349,6 +367,7 @@ export class EmployeeImportService {
       }
       job.state = apply ? 'completed' : 'ready';
       await this.save(client, job);
+      if (apply) await this.notifyImported(job);
     } catch {
       // Leave persisted intent intact if storage is unavailable; GET reconciles after the lock is released.
       console.error('Employee import interrupted', { id: job.id });
@@ -382,7 +401,7 @@ export class EmployeeImportController {
   @Get('employees/:id') @Header('Cache-Control', 'no-store')
   employee(@Req() request: AuthRequest, @Param('id') id: string) { this.owner(request); return this.imports.getEmployee(this.admin(), id); }
   @Patch('employees/:id') @Header('Cache-Control', 'no-store')
-  async updateEmployee(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: UpdateEmployee) { this.owner(request); this.write(request); await this.guardTarget(request, id, body.role); return this.imports.updateEmployee(this.admin(), id, body); }
+  async updateEmployee(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: UpdateEmployee) { this.owner(request); this.write(request); await this.guardTarget(request, id, body.role); return this.imports.updateEmployee(this.admin(), id, body, request.claims.sub); }
   @Delete('employees/:id') @Header('Cache-Control', 'no-store')
   async disableEmployee(@Req() request: AuthRequest, @Param('id') id: string) { this.owner(request); this.write(request); await this.guardTarget(request, id, undefined, true); return this.imports.disableEmployee(this.admin(), id); }
   @Post('employees/:id/temporary-password') @Header('Cache-Control', 'no-store')

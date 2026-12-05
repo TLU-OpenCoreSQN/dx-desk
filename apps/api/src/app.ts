@@ -41,6 +41,7 @@ import { AgentReadController } from './agent-tools';
 import { TicketAiSuggestionController } from './ticket-ai-suggestion';
 import { AssistantSessionsController, InternalAssistantSessionsController } from './assistant-sessions';
 import { EmployeeImportController, EmployeeImportService } from './employee-import';
+import { NotificationsController } from './notifications';
 
 @Catch()
 class Errors implements ExceptionFilter {
@@ -73,7 +74,7 @@ class Errors implements ExceptionFilter {
   controllers: [HealthController, DeskController, AttachmentsController, AttachmentLinksController, AttachmentContentController,
     WorkQueueController, AutomationController, KnowledgeController, AnalyticsController,
     DeviceHandoverController, DeviceHandoverContentController, LinkedDataController, AgentReadController, AssistantToolsController, TicketAiSuggestionController,
-    AssistantSessionsController, InternalAssistantSessionsController, EmployeeImportController],
+    AssistantSessionsController, InternalAssistantSessionsController, EmployeeImportController, NotificationsController],
   providers: [Database, JwtGuard, AutomationGuard, OutboxDispatcher, EmployeeImportService, AnalyticsAnalysisService],
 })
 export class AppModule {}

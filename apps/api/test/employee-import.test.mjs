@@ -163,3 +163,13 @@ test('Admin role: only Admin may grant Admin; Manager/employee-import cannot esc
   assert.deepEqual([...importRolesFor(claims(['Employee', 'employee-import']))].sort(), ['Agent', 'Employee', 'Manager']);
   assert.deepEqual([...importRolesFor(claims(['Agent']))], ['Employee']);
 });
+
+test('notification list query validates group and clamps paging', async () => {
+  const { NotificationListQuery, NOTIFICATION_GROUPS } = await import('../dist/notifications.js');
+  const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
+  const ok = await pipe.transform({ group: 'sla', unread: '1', limit: '10' }, { type: 'query', metatype: NotificationListQuery });
+  assert.equal(ok.group, 'sla'); assert.equal(ok.unread, true); assert.equal(ok.limit, 10);
+  await assert.rejects(pipe.transform({ group: 'nope' }, { type: 'query', metatype: NotificationListQuery }));
+  await assert.rejects(pipe.transform({ limit: '1000' }, { type: 'query', metatype: NotificationListQuery }));
+  assert.deepEqual(Object.keys(NOTIFICATION_GROUPS), ['ticket', 'sla', 'device', 'account']);
+});

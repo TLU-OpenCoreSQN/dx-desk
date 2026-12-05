@@ -23,10 +23,11 @@ import { EmployeeImportPage, ImportResultModal } from '../modules/core/pages/Emp
 import * as api from '../modules/core/employeeImportApi';
 import type { EmployeeImportJob, EmployeeRow } from '../modules/core/employeeImportApi';
 
-const auth = vi.hoisted(() => ({ profile: { employee_import_enabled: true } }));
+const auth = vi.hoisted(() => ({ profile: { employee_import_enabled: true }, roles: [] as string[] }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../modules/core/employeeImportApi', async importOriginal => ({
   ...await importOriginal<typeof api>(), previewEmployees: vi.fn(), confirmEmployees: vi.fn(), getEmployeeImport: vi.fn(), listEmployeeImports: vi.fn(),
+  listEmployees: vi.fn(), setTemporaryPassword: vi.fn(), disableEmployee: vi.fn(),
 }));
 const row = (status: EmployeeRow['status'], line: number): EmployeeRow => ({
   line, username: `nv.${line}`, fullName: `Nhân viên ${line}`, email: `nv${line}@example.com`, role: 'Employee', department: 'phong-it', teams: [],
@@ -41,7 +42,7 @@ const result: EmployeeImportJob = {
 };
 const preview: EmployeeImportJob = { ...result, state: 'ready', rows: [row('pending', 2), row('failed', 4)], summary: { total: 2, success: 0, partial: 0, failed: 1, skipped: 0, unknown: 0, pending: 1 } };
 beforeEach(() => {
-  vi.clearAllMocks(); auth.profile.employee_import_enabled = true;
+  vi.clearAllMocks(); auth.profile.employee_import_enabled = true; auth.roles = [];
   vi.mocked(api.listEmployeeImports).mockResolvedValue({ data: [] });
   vi.mocked(api.getEmployeeImport).mockResolvedValue(result);
 });
@@ -115,5 +116,29 @@ describe('Employee import results', () => {
     fireEvent.click(button); fireEvent.click(button);
     await waitFor(() => expect(api.previewEmployees).toHaveBeenCalledTimes(1));
     expect(button).toBeDisabled();
+  });
+
+  it('resets a password through an in-app dialog and shows the default password once confirmed', async () => {
+    const user = userEvent.setup(); auth.roles = ['Manager'];
+    const employee = { id: 'u1', username: 'nv.thu1', fullName: 'Van Thu', email: 'nv.thu1@example.com', department: 'phong-it', role: 'Employee', teams: [], enabled: true };
+    vi.mocked(api.listEmployees).mockResolvedValue({ data: [employee], teams: [] });
+    vi.mocked(api.setTemporaryPassword).mockResolvedValue({ password: 'DESK@2026' });
+    render(<MemoryRouter><EmployeeImportPage /></MemoryRouter>);
+    await user.click(await screen.findByRole('button', { name: 'Đặt lại mật khẩu cho nv.thu1' }));
+    const confirm = within(await screen.findByRole('dialog', { name: /Đặt lại mật khẩu/ }));
+    expect(confirm.getByText('nv.thu1@example.com')).toBeInTheDocument();
+    expect(api.setTemporaryPassword).not.toHaveBeenCalled();
+    await user.click(confirm.getByRole('button', { name: 'Đặt lại mật khẩu' }));
+    expect(await screen.findByLabelText('Mật khẩu mặc định')).toHaveTextContent('DESK@2026');
+    expect(api.setTemporaryPassword).toHaveBeenCalledWith('u1');
+  });
+  it('asks for confirmation before disabling and does nothing when cancelled', async () => {
+    const user = userEvent.setup(); auth.roles = ['Manager'];
+    const employee = { id: 'u2', username: 'nv.b', fullName: 'B', email: 'b@example.com', department: 'x', role: 'Employee', teams: [], enabled: true };
+    vi.mocked(api.listEmployees).mockResolvedValue({ data: [employee], teams: [] });
+    render(<MemoryRouter><EmployeeImportPage /></MemoryRouter>);
+    await user.click(await screen.findByRole('button', { name: 'Vô hiệu hóa nv.b' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /Vô hiệu hóa tài khoản/ })).getByRole('button', { name: 'Hủy' }));
+    expect(api.disableEmployee).not.toHaveBeenCalled();
   });
 });

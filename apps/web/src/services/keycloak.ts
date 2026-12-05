@@ -114,6 +114,11 @@ export async function login(): Promise<void> {
   });
 }
 
+/** Mở màn hình đổi mật khẩu của Keycloak; xong sẽ quay lại trang hiện tại. */
+export async function changePassword(): Promise<void> {
+  await keycloak.login({ action: 'UPDATE_PASSWORD', redirectUri: window.location.href });
+}
+
 export async function logout(): Promise<void> {
   const url = keycloak.createLogoutUrl({
     redirectUri: window.location.origin,

@@ -17,14 +17,16 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, LogIn, LogOut, User, ChevronRight } from 'lucide-react';
+import { Menu, LogIn, LogOut, User, ChevronRight, KeyRound } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModules } from '../../modules/ModuleContext';
 import { breadcrumbsFor } from '../../modules/registry';
 import { ROLE_LABELS, RoleBadge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { ThemeToggle } from '../common/ThemeToggle';
+import { NotificationBell } from './NotificationBell';
 import { getHealth } from '../../services/api';
+import { changePassword } from '../../services/keycloak';
 import { HealthResponse } from '../../types/api';
 
 interface HeaderProps {
@@ -164,6 +166,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
 
           {/* Có cả khi chưa đăng nhập: trang chủ công khai và danh mục dữ liệu cũng theo chế độ tối. */}
           <ThemeToggle />
+          {isAuthenticated && <NotificationBell />}
 
           {/* User authentication info */}
           {isAuthenticated ? (
@@ -194,6 +197,16 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobileNav, isMobileNavOp
                 </div>
               </div>
 
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void changePassword()}
+                title="Đổi mật khẩu"
+                aria-label="Đổi mật khẩu"
+                leftIcon={<KeyRound className="w-4 h-4" />}
+              >
+                <span className="hidden 2xl:inline">Đổi mật khẩu</span>
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"

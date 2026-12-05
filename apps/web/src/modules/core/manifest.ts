@@ -20,6 +20,7 @@ import { Home, LayoutDashboard, Users } from 'lucide-react';
 import type { ModuleManifest } from '../types';
 
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const EmployeeImportPage = lazy(() => import('./pages/EmployeeImportPage').then(m => ({ default: m.EmployeeImportPage })));
 
 export const coreModule: ModuleManifest = {
@@ -30,6 +31,7 @@ export const coreModule: ModuleManifest = {
   required: true,
   pages: [
     { path: '', component: HomePage, access: 'public', nav: { label: 'Trang chủ', icon: Home, order: 0 } },
+    { path: 'thong-bao', component: NotificationsPage, access: 'authenticated', title: 'Thông báo' },
     { path: 'nhap-nhan-vien', component: EmployeeImportPage, access: 'authenticated', when: profile => profile?.employee_import_enabled === true,
       nav: { label: 'Nhập nhân viên', icon: Users, order: 60 } },
   ],
