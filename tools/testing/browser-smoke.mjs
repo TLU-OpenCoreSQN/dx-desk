@@ -79,9 +79,8 @@ try {
       await page.goto(origin);
       await page.getByRole('navigation', { name: 'Điều hướng chính' }).waitFor({ timeout: 12000 });
       assert.equal(await page.getByText('Đang tải cấu hình module...').count(), 0);
-      // The public catalogue no longer has a sidebar item after the navigation
-      // consolidation. Exercise its public route while module config is stalled.
-      await page.goto(origin+'/du-lieu');
+      // The public catalogue remains reachable after navigation consolidation removed its sidebar entry.
+      await page.goto(origin + '/du-lieu');
       await page.getByRole('heading', { name: 'Danh mục dữ liệu DX-Desk' }).waitFor();
       await page.screenshot({ path: resolve(reportDir, 'web-config-header-timeout.png'), fullPage: true });
     } finally {

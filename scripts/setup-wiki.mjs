@@ -22,6 +22,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { knowledgePaths } from '../apps/assistant/knowledge.mjs';
+import { keycloakAdminUrl } from './accounts.mjs';
 
 export const WIKI_STRATEGY_KEY = 'keycloak';
 export const WIKI_CLIENT_ID = 'wikijs';
@@ -118,7 +119,7 @@ export function wikiClient(env) {
 /** Tạo/cập nhật client `wikijs` trong realm bằng admin API (realm import chỉ chạy lần đầu). */
 export async function setupWikiClient(env) {
   if (!wikiEnabled(env)) return;
-  const base = env.KEYCLOAK_PUBLIC_URL;
+  const base = keycloakAdminUrl(env);
   const token = await json(base + '/realms/master/protocol/openid-connect/token', { method: 'POST', body: new URLSearchParams({
     client_id: 'admin-cli', grant_type: 'password', username: env.KEYCLOAK_ADMIN, password: env.KEYCLOAK_ADMIN_PASSWORD,
   }) });

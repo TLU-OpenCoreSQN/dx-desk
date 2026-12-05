@@ -89,7 +89,11 @@ the server checks them once more when ordering.
 - [x] Change the ADR status to **Decided** and update the ADR table.
 - [ ] Update issue #36 once the VPS rental and domain steps are confirmed.
 - [ ] Rent the VPS (recheck the price when ordering), with working SSH key access — deadline 16/11 so W6-06 can start.
-- [ ] Choose the domain and issue HTTPS (W6-06).
+- [x] Server: a Google Cloud VM (asia-southeast1, e2-standard-4: 4 vCPU / 16 GB, 50 GB disk, Ubuntu 24.04) paid from
+  the free-trial credit instead of BizFly, so no team cost; static IP, only 22/80/443 open (W6-06).
+- [x] Domain `nvquyen.id.vn` (team member's `.id.vn`): `desk.`, `sso.`, `wiki.` subdomains; HTTPS by Caddy (W6-06).
+- [x] Public bootstrap: realm without demo accounts, one test account per role, Admin API only on loopback,
+  `public-smoke.mjs` ([van-hanh.md §3.7](../van-hanh.md#37-deploying-the-internet-version-w6-06)).
 
 ## Sources
 

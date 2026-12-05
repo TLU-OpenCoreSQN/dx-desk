@@ -31,7 +31,7 @@ function publicEnv() {
   const env = Object.assign({}, example, { DXDESK_DEPLOYMENT: 'public' });
   for (const key of Object.keys(env)) {
     if (isSecretKey(key) && env[key]) env[key] = 'unique-production-credential-' + key.toLowerCase();
-    if (['KEYCLOAK_PUBLIC_URL', 'WEB_KEYCLOAK_URL', 'WIKI_PUBLIC_URL', 'METABASE_PUBLIC_URL'].includes(key)) env[key] = 'https://service.example.org';
+    if (['KEYCLOAK_PUBLIC_URL', 'WEB_KEYCLOAK_URL', 'DXDESK_PUBLIC_URL', 'WIKI_PUBLIC_URL', 'METABASE_PUBLIC_URL'].includes(key)) env[key] = 'https://service.example.org';
   }
   return env;
 }
@@ -65,7 +65,7 @@ test('all static secrets must be present, nonempty and non-whitespace in public'
   }
 });
 test('local browser URLs require loopback; public external URLs require HTTPS', () => {
-  for (const key of ['KEYCLOAK_PUBLIC_URL', 'WEB_KEYCLOAK_URL', 'WIKI_PUBLIC_URL', 'METABASE_PUBLIC_URL']) {
+  for (const key of ['KEYCLOAK_PUBLIC_URL', 'WEB_KEYCLOAK_URL', 'DXDESK_PUBLIC_URL', 'WIKI_PUBLIC_URL', 'METABASE_PUBLIC_URL']) {
     for (const value of ['https://remote.example.org', 'http://localhost.evil.example']) {
       assert.throws(() => checkSecrets(Object.assign({}, example, { [key]: value }), example), new RegExp(key));
     }
@@ -76,6 +76,14 @@ test('local browser URLs require loopback; public external URLs require HTTPS', 
     for (const value of ['http://localhost:8080', 'http://127.0.0.1:8080', 'http://[::1]:8080']) {
       assert.doesNotThrow(() => checkSecrets(Object.assign({}, example, { [key]: value }), example));
     }
+  }
+});
+test('DXDESK_PUBLIC_URL defaults to APISIX only in local; public requires it', () => {
+  assert.equal(example.DXDESK_PUBLIC_URL, '');
+  assert.doesNotThrow(() => checkSecrets({ ...example, APISIX_PORT: '19080' }, example));
+  for (const value of [undefined, '']) {
+    const env = publicEnv(); env.DXDESK_PUBLIC_URL = value;
+    assert.throws(() => checkSecrets(env, example), /DXDESK_PUBLIC_URL: invalid browser URL/);
   }
 });
 test('Wiki and Metabase URL validation follows active profiles including shell selection', () => {
@@ -161,7 +169,7 @@ async function snapshot(dir, prefix = '') {
 const generatedOverrideScenarios = generatedSecrets.flatMap(key => ['', ' \t '].map(value => ({
   name: `${key} ${value ? 'whitespace' : 'empty'} shell override`, key, value,
 })));
-for (const scenario of ['invalid public', 'valid public blocked', 'shell secret override', 'shell URL override', 'shell deployment override', 'shell profile override', 'file wildcard', 'shell wildcard', ...generatedOverrideScenarios.map(item => item.name)]) {
+for (const scenario of ['invalid public', 'public without desk URL', 'shell secret override', 'shell URL override', 'shell deployment override', 'shell profile override', 'file wildcard', 'shell wildcard', ...generatedOverrideScenarios.map(item => item.name)]) {
   test(`isolated up: ${scenario} stops before Docker or any file change`, async () => {
     const dir = await mkdtemp(resolve(tmpdir(), 'dxdesk-preflight-'));
     try {
@@ -172,6 +180,7 @@ for (const scenario of ['invalid public', 'valid public blocked', 'shell secret 
       // Minimal OS environment only; no developer secrets or Node preload options.
       for (const key of ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'HOME']) if (process.env[key]) shell[key] = process.env[key];
       if (scenario === 'invalid public') env = Object.assign({}, example, { DXDESK_DEPLOYMENT: 'public' });
+      if (scenario === 'public without desk URL') env.DXDESK_PUBLIC_URL = '';
       if (scenario === 'shell secret override') shell.POSTGRES_PASSWORD = 'private_CHANGE_ME';
       if (scenario === 'shell URL override') { env = Object.assign({}, example); shell.WEB_KEYCLOAK_URL = 'https://remote.example.org'; }
       if (scenario === 'shell deployment override') { env = Object.assign({}, example); shell.DXDESK_DEPLOYMENT = 'public'; }
@@ -195,7 +204,8 @@ require('node:module').syncBuiltinESMExports();\n`);
       const result = spawnSync(process.execPath, ['--require', preload, resolve(dir, 'scripts/dxdesk.mjs'), 'up'], { cwd: dir, env: shell, encoding: 'utf8', timeout: 15000 });
       assert.ifError(result.error);
       assert.equal(result.status, 1);
-      assert.match(result.stderr, scenario === 'valid public blocked' ? /Public deployment is blocked.*NOT deploy-ready/ : /Secret preflight failed/);
+      assert.match(result.stderr, /Secret preflight failed/);
+      if (scenario === 'public without desk URL') assert.match(result.stderr, /DXDESK_PUBLIC_URL/);
       if (generatedOverride) assert.ok(result.stderr.includes(`${generatedOverride.key}: empty shell override of generated secret is forbidden`));
       if (scenario.includes('wildcard')) assert.match(result.stderr, /COMPOSE_PROFILES: wildcard is unsupported by bootstrap/);
       assert.deepEqual(await snapshot(dir), before, 'no .env, generated file, or Docker marker changes');

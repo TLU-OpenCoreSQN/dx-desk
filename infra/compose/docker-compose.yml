@@ -102,9 +102,11 @@ services:
       - "127.0.0.1:${KEYCLOAK_PORT}:8080"
     healthcheck:
       # Image Keycloak không có curl: gọi /health/ready (cổng quản lý 9000) bằng /dev/tcp của bash.
+      # Xét mã HTTP (200 = sẵn sàng, 503 = chưa), không grep "UP": check con "Graceful Shutdown" báo UP cả
+      # khi Keycloak chưa khởi tạo xong, làm `--wait` qua sớm và bootstrap nhận 503 (W6-06, chế độ start).
       test:
         - "CMD-SHELL"
-        - "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"
+        - "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"
       interval: 10s
       timeout: 5s
       retries: 30

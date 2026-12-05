@@ -26,11 +26,54 @@ import {
   backupMain, backupName, databasePlan, formatBytes, MANIFEST, requiredBytes, restoreMain, retentionPlan,
   validateManifest, validateRestorePlan, verifyBackup,
 } from '../scripts/backup.mjs';
+import { backupCronSchedule, renderBackupCrontab, installBackupCron } from '../scripts/backup-cron.mjs';
 
 const ENV = { POSTGRES_USER: 'dxdesk', POSTGRES_DB: 'dxdesk', KEYCLOAK_DB: 'keycloak', N8N_DB: 'n8n' };
 const sha = text => createHash('sha256').update(text).digest('hex');
 const manifest = files => ({ format: 1, created_at: '2026-11-28T07:49:43.405Z', files });
 const mainDb = { name: 'postgres-dxdesk.dump', kind: 'database', service: 'postgres', user: 'dxdesk', database: 'dxdesk', sha256: sha('a') };
+
+const cronOptions = { root: '/home/dxdesk/dx-desk', log: '/home/dxdesk/backup.log', timeZone: 'Etc/UTC' };
+test('daily backup is 03:00 Vietnam in UTC or Vietnam system time, never a guessed zone', () => {
+  assert.equal(backupCronSchedule('Etc/UTC'), '0 20 * * *');
+  assert.equal(backupCronSchedule('Asia/Ho_Chi_Minh'), '0 3 * * *');
+  assert.equal(backupCronSchedule('Asia/Saigon'), '0 3 * * *');
+  assert.throws(() => backupCronSchedule('Europe/London'), /Múi giờ/);
+});
+test('cron installation preserves existing jobs, is idempotent and refuses unmanaged duplicates', () => {
+  const original = 'MAILTO=ops@example.org\n15 1 * * * /usr/bin/true\n';
+  const first = renderBackupCrontab(original, cronOptions);
+  assert.ok(first.startsWith(original));
+  assert.match(first, /0 20 \* \* \* .*scripts\/dxdesk.mjs backup/);
+  assert.equal(renderBackupCrontab(first, cronOptions), first);
+  assert.equal(first.split('scripts/dxdesk.mjs backup').length - 1, 1);
+  assert.throws(() => renderBackupCrontab('0 20 * * * cd ~/dx-desk && node scripts/dxdesk.mjs backup', cronOptions), /ngoài khối/);
+  assert.throws(() => renderBackupCrontab(first.replace(/# END[^\n]+/, ''), cronOptions), /thiếu dòng kết thúc/);
+  assert.throws(() => renderBackupCrontab('CRON_TZ=Asia/Tokyo\n', cronOptions), /TZ\/CRON_TZ/);
+});
+test('cron paths are shell quoted and reject cron metacharacters/newlines', () => {
+  assert.ok(renderBackupCrontab('', { ...cronOptions, root: "/home/dxdesk/team's desk" }).includes("'\\''"));
+  for (const root of ['/home/dxdesk/a%bad', '/home/dxdesk/a\nbad', '../dx-desk'])
+    assert.throws(() => renderBackupCrontab('', { ...cronOptions, root }), /Đường dẫn/);
+});
+test('cron preview makes no writes; install checks the saved crontab; read errors do not overwrite', () => {
+  let saved = '', writes = 0;
+  const run = (cmd, args, options) => {
+    if (cmd === 'timedatectl') return { status: 0, stdout: 'Etc/UTC\n' };
+    if (args[0] === '-') { saved = options.input; writes++; return { status: 0 }; }
+    return { status: 0, stdout: saved };
+  };
+  installBackupCron({ ...cronOptions, run }); assert.equal(writes, 0);
+  installBackupCron({ ...cronOptions, run, install: true }); assert.equal(writes, 1);
+  assert.equal(saved, renderBackupCrontab('', cronOptions));
+  assert.throws(() => installBackupCron({ ...cronOptions, install: true, run: (cmd, args) => cmd === 'timedatectl'
+    ? { status: 0, stdout: 'Etc/UTC' } : { status: 2, stderr: 'Permission denied' } }), /Không đọc được crontab/);
+  let calls = 0;
+  installBackupCron({ ...cronOptions, run: cmd => {
+    calls++; return cmd === 'timedatectl' ? { status: 0, stdout: 'UTC' } : { status: 1, stderr: 'no crontab for dxdesk' };
+  } });
+  assert.equal(calls, 2, 'a missing crontab is a valid empty preview, not a write');
+});
 
 test('databasePlan chỉ lấy CSDL của dịch vụ đang chạy, luôn cần PostgreSQL chính', () => {
   const light = databasePlan(ENV, new Set(['postgres', 'mattermost-db', 'wiki-db', 'seaweedfs']));

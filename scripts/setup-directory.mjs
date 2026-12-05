@@ -19,16 +19,15 @@
 // PostgreSQL xác định quản lý trực tiếp (migration 018). Realm JSON chỉ được nhập khi volume
 // Keycloak còn trống, nên script này đưa realm đang chạy về cùng cấu hình. Chạy lặp an toàn:
 // không ghi đè đơn vị quản trị viên đã gán, không in mật khẩu hay token.
+import { DEMO_ACCOUNTS, isPublic, keycloakAdminUrl, rosterAccounts, webPublicUrl } from './accounts.mjs';
 
 export const DEPARTMENT_ATTRIBUTE = 'department';
 export const DEPARTMENT_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$';
 /** Client cấp token mà PostgREST/API chấp nhận cho người dùng cuối. */
 export const DEPARTMENT_CLIENTS = ['dxdesk-web', 'dxdesk-device'];
+const departmentsOf = accounts => Object.fromEntries(Object.entries(accounts).map(([username, account]) => [username, account.department]));
 /** Đơn vị giả lập của tài khoản demo; employee.b ở đơn vị khác để thấy phạm vi của Manager. */
-export const DEMO_DEPARTMENTS = {
-  'employee.a': 'phong-hanh-chinh', 'manager.1': 'phong-hanh-chinh', 'employee.b': 'phong-ke-toan',
-  'agent.1': 'phong-cntt', 'agent.2': 'phong-cntt',
-};
+export const DEMO_DEPARTMENTS = Object.freeze(departmentsOf(DEMO_ACCOUNTS));
 
 /** Chỉ quản trị viên sửa được: người dùng tự đổi đơn vị là tự chọn người duyệt cho mình. */
 export const departmentProfileAttribute = {
@@ -48,12 +47,14 @@ export const DEVICE_CLIENT_ID = 'dxdesk-device';
  * audience và claim vai trò CSDL như dxdesk-web để APISIX và PostgREST chấp nhận, nên RLS áp dụng y hệt.
  */
 export function deviceClient(env = {}) {
-  const gateway = 'http://localhost:' + (env.APISIX_PORT || '9080');
+  const gateway = webPublicUrl(env);
+  // Cổng Vite dev chỉ có ở máy phát triển, không thêm vào realm của bản Internet.
+  const dev = isPublic(env) ? [] : ['http://localhost:5174/thiet-bi/*'];
   return {
     clientId: DEVICE_CLIENT_ID, name: 'DX-Desk xin cấp thiết bị (ứng dụng 2)', enabled: true, protocol: 'openid-connect',
     publicClient: true, standardFlowEnabled: true, directAccessGrantsEnabled: false, implicitFlowEnabled: false,
     serviceAccountsEnabled: false,
-    redirectUris: [gateway + '/thiet-bi/*', 'http://localhost:5174/thiet-bi/*'], webOrigins: ['+'],
+    redirectUris: [gateway + '/thiet-bi/*', ...dev], webOrigins: ['+'],
     attributes: { 'pkce.code.challenge.method': 'S256', 'post.logout.redirect.uris': gateway + '/*' },
     protocolMappers: [
       { name: 'api-audience', protocol: 'openid-connect', protocolMapper: 'oidc-audience-mapper',
@@ -82,7 +83,7 @@ export async function json(url, options = {}) {
 }
 
 export async function adminApi(env) {
-  const base = env.KEYCLOAK_PUBLIC_URL;
+  const base = keycloakAdminUrl(env);
   const token = await json(base + '/realms/master/protocol/openid-connect/token', { method: 'POST', body: new URLSearchParams({
     client_id: 'admin-cli', grant_type: 'password', username: env.KEYCLOAK_ADMIN, password: env.KEYCLOAK_ADMIN_PASSWORD,
   }) });
@@ -126,7 +127,7 @@ export async function setupDepartments(env, clients = DEPARTMENT_CLIENTS) {
   }
 
   let assigned = 0;
-  for (const [username, department] of Object.entries(DEMO_DEPARTMENTS)) {
+  for (const [username, department] of Object.entries(departmentsOf(rosterAccounts(env)))) {
     const [user] = await admin('/users?exact=true&username=' + encodeURIComponent(username));
     if (!user || user.attributes?.[DEPARTMENT_ATTRIBUTE]?.[0]) continue;
     await admin('/users/' + user.id, 'PUT', { ...user, attributes: { ...user.attributes, [DEPARTMENT_ATTRIBUTE]: [department] } });
