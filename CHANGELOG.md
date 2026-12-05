@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Changed
+- Operational reports add on-demand AI interpretation for Managers: trends, evidence-linked observations and
+  improvement suggestions. SQL remains the source of every displayed metric, including completed-week deltas.
+  Only aggregates reach the configured chat gateway; no ticket text or employee identities are shared. Provider
+  failures leave the SQL/Metabase dashboard usable. Migration 039 exposes a guarded, read-only Manager snapshot.
 - Technicians and Managers can access employee CSV import. Technicians cannot provision a higher role;
   current role scope is checked again at confirmation and existing delegated import administrators retain access.
 - Staff manage support tickets and device requests with shared All/Support/Device segmented filters. Managers

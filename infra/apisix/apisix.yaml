@@ -148,6 +148,20 @@ routes:
       type: roundrobin
       nodes:
         "api:3000": 1
+  # Analysis is bounded by the API's 120s provider deadline; the normal API
+  # upstream timeout is too short for a non-streaming model response.
+  - id: analytics-analysis
+    uri: /api/analytics/analysis
+    methods: [POST]
+    priority: 35
+    plugins:
+      openid-connect: *verify-jwt
+      limit-req: *probe-limit
+    upstream:
+      type: roundrobin
+      timeout: { connect: 5, send: 10, read: 135 }
+      nodes:
+        "api:3000": 1
   - id: assistant-chat
     uris: ["/api/assistant/chat", "/api/assistant/confirm", "/api/assistant/stop"]
     methods: [POST]

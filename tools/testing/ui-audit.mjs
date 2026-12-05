@@ -63,7 +63,19 @@ const turns = [{ id: '30000000-0000-4000-8000-000000000003', ordinal: '1', quest
   answer: '**Thử các bước sau:**\n\n1. Kiểm tra mạng.\n2. Khởi động lại client.', metadata: { steps: ['Đã tìm bài Wiki'], sources: [{ title: 'Hướng dẫn VPN', url: 'http://localhost:18030/vi/vpn' }],
     proposal: { id: '30000000-0000-4000-8000-000000000002', label: 'Tạo phiếu hỗ trợ', status: 'pending', fields: { title: 'Lỗi VPN', description: 'Hết thời gian chờ.', category: 'vpn' }, expires_at: iso(1) } } }];
 
+const analyticsSummary={id:'ui-sql',generated_at:iso(0),scope:'system',contains_synthetic:true,analysis_available:true,
+ comparison:{latest_week:'2026-11-23',previous_week:'2026-11-16',latest_tickets:50,previous_tickets:40,change:10,change_percent:25},
+ facts:[{id:'tickets.open',label:'Phiếu đang mở',value:50,unit:'phiếu'},
+ {id:'volume.change_percent',label:'Thay đổi số phiếu giữa hai tuần hoàn chỉnh',value:25,unit:'%'},
+ {id:'team.0.unclaimed',label:'Nhóm hỗ trợ thiết bị và mạng nội bộ: phiếu chờ nhận',value:12,unit:'phiếu'}]};
+const analyticsAnalysis={snapshot:analyticsSummary,status:'complete',cached:false,generated_at:iso(0),analysis:{
+ summary:{text:'Cần chú ý hàng chờ để tránh kéo dài thời gian tiếp nhận.',evidence_ids:['tickets.open','team.0.unclaimed']},
+ trends:[{title:'Lưu lượng phiếu đang tăng',text:'Lượng phiếu tăng so với tuần hoàn chỉnh liền trước; cần theo dõi thêm trước khi kết luận nguyên nhân.',evidence_ids:['volume.change_percent']}],
+ recommendations:[{title:'Ưu tiên tiếp nhận phiếu',text:'Rà lại phân công và năng lực trực của nhóm hỗ trợ, sau đó kiểm tra hàng chờ chưa có người nhận.',priority:'high',evidence_ids:['team.0.unclaimed']}]}};
 function api(path) {
+  if (path === '/api/analytics/summary') return analyticsSummary;
+  if (path === '/api/analytics/analysis') return analyticsAnalysis;
+  if (path === '/api/analytics/embed') return {url:'about:blank'};
   if (path === '/api/health') return { status: 'ok', service: 'dx-desk-api', version: '0.5.0' };
   if (path === '/api/me') return { id: me, username: 'manager.fixture', roles: ['Manager', 'Agent', 'Employee'], assistant_enabled: true };
   if (path === '/api/categories') return { data: categories };
@@ -195,6 +207,11 @@ try {
         await page.goto(origin + path);
         await page.waitForLoadState('networkidle');
         await page.getByRole('heading').first().waitFor({ timeout: 15000 });
+        if (label === 'analytics') {
+          await page.getByRole('button',{name:'Phân tích số liệu'}).click();
+          await page.getByRole('heading',{name:'Nhận định tổng quan'}).waitFor();
+          await page.getByText('Số liệu làm căn cứ',{exact:true}).click();
+        }
         await page.evaluate(([dark]) => document.documentElement.classList.toggle('dark', dark), [mode === 'dark']);
         await page.waitForTimeout(150);
         await page.screenshot({ path: resolve(reportDir, `${label}-${mode}-${size}.png`), fullPage: true });

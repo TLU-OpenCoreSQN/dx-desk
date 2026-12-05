@@ -512,6 +512,47 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /analytics/summary:
+    get:
+      operationId: managerAnalyticsSummary
+      description: Manager/full only. SQL aggregates for the whole system, eight completed Vietnam weeks; no ticket contents or employee identities.
+      responses:
+        "200":
+          description: Server-calculated SQL snapshot (no model call)
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsSnapshot" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /analytics/analysis:
+    post:
+      operationId: managerAnalyticsAnalysis
+      description: Manager/full only. Reads fresh SQL; client metrics/prompt are never used. Read-only AI observations and improvement proposals, with SQL evidence. Empty data makes no model call. Cache/coalescing and quotas are per API process.
+      responses:
+        "200":
+          description: Validated analysis (or insufficient_data) and its authoritative snapshot
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [snapshot, analysis, generated_at, status, cached]
+                properties:
+                  snapshot: { $ref: "#/components/schemas/AnalyticsSnapshot" }
+                  analysis:
+                    allOf: [{ $ref: "#/components/schemas/AnalyticsAnalysis" }]
+                    nullable: true
+                  generated_at: { type: string, format: date-time }
+                  status: { type: string, enum: [complete, insufficient_data] }
+                  cached: { type: boolean }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /analytics/embed:
     get:
       operationId: managerAnalyticsEmbed
@@ -1428,6 +1469,97 @@ components:
                   - { type: string }
                   - { type: array, items: { type: string } }
   schemas:
+    AnalyticsFact:
+      type: object
+      required: [id, label, value, unit, meaning]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        value: { type: number, nullable: true }
+        unit: { type: string }
+        meaning: { type: string }
+    AnalyticsSnapshot:
+      type: object
+      required: [id, generated_at, scope, contains_synthetic, comparison, current_week_start, facts, weekly, analysis_available]
+      properties:
+        id: { type: string, description: SHA-256 of the SQL data excluding its timestamp }
+        generated_at: { type: string, format: date-time }
+        scope: { type: string, enum: [system] }
+        contains_synthetic: { type: boolean }
+        analysis_available: { type: boolean }
+        current_week_start: { type: string, format: date }
+        comparison:
+          type: object
+          required: [latest_week, previous_week, latest_tickets, previous_tickets, change, change_percent]
+          properties:
+            latest_week: { type: string, format: date }
+            previous_week: { type: string, format: date }
+            latest_tickets: { type: integer }
+            previous_tickets: { type: integer }
+            change: { type: integer }
+            change_percent: { type: number, nullable: true }
+        facts:
+          type: array
+          items: { $ref: "#/components/schemas/AnalyticsFact" }
+        weekly:
+          type: array
+          minItems: 8
+          maxItems: 8
+          items:
+            type: object
+            properties:
+              week_start: { type: string, format: date }
+              tickets: { type: integer }
+              steps: { type: integer }
+              human_steps: { type: integer }
+              system_steps: { type: integer }
+              ai_steps: { type: integer }
+              manual_percent: { type: number, nullable: true }
+              self_service: { type: integer }
+    AnalyticsEvidence:
+      type: array
+      minItems: 1
+      maxItems: 8
+      uniqueItems: true
+      items: { type: string, description: An existing non-null SQL fact ID }
+    AnalyticsAnalysis:
+      type: object
+      additionalProperties: false
+      required: [summary, trends, recommendations]
+      properties:
+        summary:
+          type: object
+          additionalProperties: false
+          required: [text, evidence_ids]
+          properties:
+            text: { type: string, maxLength: 700 }
+            evidence_ids: { $ref: "#/components/schemas/AnalyticsEvidence" }
+        trends:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: "#/components/schemas/AnalyticsObservation" }
+        recommendations:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [title, text, evidence_ids, priority]
+            properties:
+              title: { type: string, maxLength: 120 }
+              text: { type: string, maxLength: 600 }
+              evidence_ids: { $ref: "#/components/schemas/AnalyticsEvidence" }
+              priority: { type: string, enum: [high, medium, low] }
+    AnalyticsObservation:
+      type: object
+      additionalProperties: false
+      required: [title, text, evidence_ids]
+      properties:
+        title: { type: string, maxLength: 120 }
+        text: { type: string, maxLength: 600 }
+        evidence_ids: { $ref: "#/components/schemas/AnalyticsEvidence" }
     AssistantSession:
       type: object
       required: [id, title, created_at, updated_at]

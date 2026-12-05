@@ -362,6 +362,44 @@ signed for one dashboard, valid for 5 minutes, with `Cache-Control: no-store`.
 Unauthenticated calls get 401; Employees and Agents get 403. The API returns 503 when Metabase is not configured
 in the `full` profile.
 
+### AI interpretation of SQL reports
+
+Full-profile Managers can call `GET /api/analytics/summary` and `POST /api/analytics/analysis`.
+Both require a Manager JWT (401 without authentication, 403 for Employee/Agent) and return
+`Cache-Control: no-store`. The scope is **the whole system**, matching the existing Metabase dashboard,
+not the manager's department. Migration 039 exposes only aggregates through a Manager-guarded, fixed-search-path
+security-definer RPC; it does not grant reporting view/table access to authenticated users.
+
+The summary contains an immutable data fingerprint, SQL timestamp, synthetic-data flag, eight completed weeks
+in Asia/Ho_Chi_Minh and named numeric facts. SQL computes the last completed week versus its predecessor,
+including absolute/percentage changes. A zero baseline yields a null percentage, never infinity. Current-week
+activity stays out of that comparison. Existing overview, first-resolution hours, historical SLA breaches and
+status-change-only automation definitions are preserved. Top categories/teams and up to twenty-four device/status
+groups are included; these are a current snapshot, not a measured time trend.
+
+Analysis takes **no client metrics or custom prompt**: the API obtains a fresh snapshot itself. Only aggregate
+numbers, canonical meanings and evidence IDs go to the configured OpenAI-compatible chat gateway. Ticket text,
+request fields, user identities, category labels and team labels are not sent. It uses the existing
+`AI_API_BASE_URL`, `AI_API_KEY` and `ASSISTANT_CHAT_MODEL`, without embeddings or new dependencies.
+The response contains `snapshot`, `analysis`, `generated_at`, `status` and `cached`.
+The analysis has a summary, trends and prioritized recommendations, each referencing non-null SQL facts.
+Qualitative text is validated without numeric literals; the UI inserts exact numbers from the referenced facts.
+The API completes a missing previous-week automation citation from non-null SQL facts when the text claims a change; it never fabricates a baseline. Each item has at most eight evidence facts.
+Evidence validates the source of the numbers, not a guarantee that every qualitative interpretation is correct.
+Managers should review the suggestions. The model cannot execute custom SQL, workflows or ticket actions.
+
+Empty ticket/device data returns `insufficient_data` without calling the provider. Invalid configuration,
+authentication, timeout or invalid model output yields a safe 503; the SQL/Metabase reports remain available.
+Provider output is bounded and validated; one format repair is allowed within a shared two-minute timeout.
+The dedicated authenticated gateway route allows one hundred and thirty-five seconds for this response; other API routes retain
+their existing timeouts. The web allows one hundred and forty-five seconds, covering SQL and the model deadline.
+Identical snapshots share in-flight work and reuse successful results for two minutes. Each API process permits
+two concurrent analyses and four new analyses per manager per minute (429 on excess); cache hits are free of
+additional provider calls. These limits/cache are local to the API process, not a distributed quota.
+The web requests analysis only on demand and displays the analysis time. SQL snapshot timestamps and
+synthetic-data flags remain available in the API response.
+Reloading the report fetches new SQL data and clears the old AI result.
+
 ## 12. Device requests and approval flow (W5-02, migration 018)
 
 The **direct manager** is a user with the `Manager` role whose JWT claim `department` matches the request's

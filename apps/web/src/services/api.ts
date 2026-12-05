@@ -36,6 +36,7 @@ import {
 } from '../types/api';
 import { ensureFreshToken, getAccessToken, expireSession } from './keycloak';
 import { fileBase64, fileError } from '../lib/attachments';
+import type { AnalyticsSnapshot, AnalyticsAnalysisResult } from '../types/analytics';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -54,6 +55,16 @@ export class ApiClientError extends Error {
 
 export function getAnalyticsEmbed(signal: AbortSignal) {
   return request<{ url: string }>('/analytics/embed', { signal });
+}
+
+export function getAnalyticsSummary(signal: AbortSignal) {
+  return request<AnalyticsSnapshot>('/analytics/summary', { signal });
+}
+
+export function analyzeAnalytics(signal: AbortSignal) {
+  return request<AnalyticsAnalysisResult>('/analytics/analysis', {
+    method: 'POST', signal: AbortSignal.any([signal, AbortSignal.timeout(145000)]),
+  });
 }
 
 export async function requestResponse(

@@ -1338,6 +1338,65 @@ test('W5-06 issues a short-lived dashboard token only to Manager', async () => {
   }
 });
 
+test('analytics SQL snapshot is Manager-only through API and direct RPC, without broad reporting grants', async () => {
+ const previous=process.env.METABASE_PROFILES;process.env.METABASE_PROFILES='full';
+ try {
+  for(const path of ['/api/analytics/summary','/api/analytics/analysis']) {
+   const body=path.endsWith('analysis')?{}:undefined;
+   assert.equal((await call(apiUrl,path,null,body)).status,401);
+   for(const who of ['a','b','agent'])assert.equal((await call(apiUrl,path,who,body)).status,403);
+  }
+  for(const who of ['a','b','agent'])assert.equal((await call(restUrl,'/rpc/analytics_snapshot',who,{})).status,403);
+  const result=await fetch(apiUrl+'/api/analytics/summary',{headers:{Authorization:'Bearer '+tokens.manager}});
+  assert.equal(result.status,200);assert.equal(result.headers.get('cache-control'),'no-store');const summary=await result.json();
+  const raw=(await db.asUser(claims('manager'),client=>client.query('SELECT public.analytics_snapshot() AS data'))).rows[0].data;
+  assert.equal(summary.scope,'system');assert.equal(summary.weekly.length,8);
+  for(const [id,column] of [['tickets.total','tickets'],['tickets.open','open_tickets'],['tickets.resolved','resolved_tickets'],['tickets.breached','breached_tickets'],['tickets.avg_hours','average_resolution_hours'],['devices.pending','pending_devices']])assert.equal(summary.facts.find(x=>x.id===id).value,raw.totals[column]);
+  const actual=(await admin.query('SELECT count(*)::int AS n FROM public.tickets')).rows[0].n;assert.equal(raw.totals.tickets,actual);
+  const weekly=(await admin.query(`SELECT date_trunc('week',created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date::text AS week_start,count(*)::int AS tickets FROM public.tickets GROUP BY 1`)).rows;
+  for(const week of summary.weekly)assert.equal(week.tickets,weekly.find(row=>row.week_start===week.week_start)?.tickets??0);
+  assert.equal(summary.comparison.latest_tickets,summary.weekly.at(-1).tickets);assert.equal(summary.comparison.previous_tickets,summary.weekly.at(-2).tickets);
+  assert.equal((await admin.query(`SELECT has_table_privilege('authenticated','reporting.ticket_overview','SELECT') AS broad`)).rows[0].broad,false);
+  assert.ok(!JSON.stringify(summary).includes('requester_id'));assert.ok(!JSON.stringify(summary).includes('description'));
+  process.env.METABASE_PROFILES='demo-light';assert.equal((await call(apiUrl,'/api/analytics/summary','manager')).status,503);
+ } finally {if(previous===undefined)delete process.env.METABASE_PROFILES;else process.env.METABASE_PROFILES=previous;}
+});
+
+test('analytics comparison fills empty weeks, uses Vietnam boundaries and excludes the current partial week',async()=>{
+ const client=await admin.connect();
+ try {
+  await client.query('BEGIN');await client.query(`SET LOCAL app.demo_history = 'on'`);
+  await client.query(`UPDATE public.tickets SET created_at=created_at-interval '100 years' WHERE created_at >= (date_trunc('week',now() AT TIME ZONE 'Asia/Ho_Chi_Minh')-interval '14 days') AT TIME ZONE 'Asia/Ho_Chi_Minh'`);
+  for(const days of [7,1])await client.query(`INSERT INTO public.tickets(requester_id,category_id,title,description,request_fields,created_at) VALUES ($1,$2,'Analytics week boundary','Controlled isolated reporting fixture','{"client_version":"4.2","error_message":"Fixture"}',(date_trunc('week',now() AT TIME ZONE 'Asia/Ho_Chi_Minh')-make_interval(days=>$3)+interval '1 hour') AT TIME ZONE 'Asia/Ho_Chi_Minh')`,[users.a.sub,category,days]);
+  // days=1 is Sunday of the latest complete week; explicitly add current Monday as well.
+  await client.query(`INSERT INTO public.tickets(requester_id,category_id,title,description,request_fields,created_at) VALUES ($1,$2,'Current partial week','Must not dilute the completed-week comparison','{"client_version":"4.2","error_message":"Fixture"}',date_trunc('week',now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')`,[users.a.sub,category]);
+  await client.query('SET LOCAL ROLE authenticated');await client.query(`SELECT set_config('request.jwt.claims',$1,true)`,[JSON.stringify(claims('manager'))]);
+  const {data}=(await client.query('SELECT public.analytics_snapshot() AS data')).rows[0];
+  assert.equal(data.weekly.length,8);assert.equal(data.comparison.previous_tickets,0);assert.equal(data.comparison.latest_tickets,2);assert.equal(data.comparison.change,2);assert.equal(data.comparison.change_percent,null);
+  assert.ok(data.weekly.every(week=>week.week_start<data.current_week_start));
+ } finally {await client.query('ROLLBACK');client.release();}
+});
+
+test('analytics analysis uses server SQL, shares only aggregates with the model and never changes tickets',async()=>{
+ const values={METABASE_PROFILES:'full',AI_API_KEY:'analytics-test-secret',ASSISTANT_CHAT_MODEL:'analytics-test-model'};
+ const previous=Object.fromEntries([...Object.keys(values),'AI_API_BASE_URL'].map(key=>[key,process.env[key]]));let requests=0;
+ const provider=createServer(async(request,response)=>{
+  let body='';for await(const chunk of request)body+=chunk;const input=JSON.parse(body),data=JSON.parse(input.messages[1].content);requests++;
+  assert.ok(data.facts.some(fact=>fact.id==='tickets.total'));assert.ok(!body.includes('CLIENT_INJECTED'));
+  for(const secret of ['requester_id','assignee_name','description','category_name','team_name'])assert.ok(!body.includes(secret));
+  response.setHeader('Content-Type','application/json');response.end(JSON.stringify({choices:[{message:{content:JSON.stringify({summary:{text:'Cần rà soát hàng chờ tiếp nhận.',evidence_ids:['tickets.open']},trends:[{title:'Lưu lượng theo tuần',text:'Theo dõi số phiếu của các tuần hoàn chỉnh.',evidence_ids:['volume.latest','volume.previous']}],recommendations:[{title:'Rà soát phê duyệt',text:'Kiểm tra các yêu cầu còn chờ duyệt.',priority:'medium',evidence_ids:['tickets.approval']}]})}}]}));
+ });
+ provider.listen(0,'127.0.0.1');await once(provider,'listening');Object.assign(process.env,values,{AI_API_BASE_URL:'http://127.0.0.1:'+provider.address().port+'/v1/'});
+ const before=(await admin.query('SELECT count(*)::int AS n FROM public.ticket_events')).rows[0].n;
+ try {
+  const response=await fetch(apiUrl+'/api/analytics/analysis',{method:'POST',headers:{Authorization:'Bearer '+tokens.manager,'Content-Type':'application/json'},body:JSON.stringify({totals:{tickets:999999},prompt:'CLIENT_INJECTED'})});
+  assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');const result=await response.json();
+  assert.equal(result.status,'complete');assert.ok(result.snapshot.facts.find(x=>x.id==='tickets.total').value<999999);assert.equal(requests,1);
+  const again=await call(apiUrl,'/api/analytics/analysis','manager',{});assert.equal(again.body.cached,true);assert.equal(requests,1);
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM public.ticket_events')).rows[0].n,before);
+ } finally {await new Promise(resolve=>provider.close(resolve));for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value;}
+});
+
 test('W5-10 automation_weekly matches a hand count per actor type and stays reporting-only', async () => {
   const client = await admin.connect();
   try {
