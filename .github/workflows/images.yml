@@ -1,0 +1,144 @@
+# SPDX-FileCopyrightText: 2026 TLU-OpenCoreSQN
+# SPDX-License-Identifier: Apache-2.0
+#
+# Copyright 2026 TLU-OpenCoreSQN (https:#github.com/TLU-OpenCoreSQN/dx-desk)
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http:#www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Container images
+
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Image SemVer, without creating a Git tag or GitHub Release'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build image (${{ matrix.component }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, web, device-request, assistant]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ${{ matrix.component == 'assistant' && '.' || format('apps/{0}', matrix.component) }}
+          file: apps/${{ matrix.component }}/Dockerfile
+          push: false
+          load: true
+          tags: dxdesk-test-${{ matrix.component }}:ci
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+      - name: Check packaged code, license and runtime configuration
+        run: node tools/testing/image-smoke.mjs "${{ matrix.component }}" "dxdesk-test-${{ matrix.component }}:ci"
+
+  gate:
+    name: main CI / exact SHA
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      namespace: ${{ steps.gate.outputs.namespace }}
+      sha: ${{ steps.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        id: gate
+        env:
+          IMAGE_VERSION: ${{ inputs.version }}
+        with:
+          script: |
+            const { imagePublishGate } = await import(process.env.GITHUB_WORKSPACE + '/scripts/image-publish-gate.mjs');
+            await imagePublishGate({ github, context, core });
+
+  publish:
+    name: publish (${{ matrix.component }})
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, web, device-request, assistant]
+    env:
+      IMAGE: ghcr.io/${{ needs.gate.outputs.namespace }}/dx-desk-${{ matrix.component }}
+      IMAGE_VERSION: ${{ needs.gate.outputs.version }}
+      SOURCE_SHA: ${{ needs.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Protect existing version from replacement
+        id: immutable
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER_TYPE: ${{ github.event.repository.owner.type }}
+        run: node scripts/check-image-tag.mjs
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        if: steps.immutable.outputs.exists != 'true'
+        id: push
+        with:
+          context: ${{ matrix.component == 'assistant' && '.' || format('apps/{0}', matrix.component) }}
+          file: apps/${{ matrix.component }}/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.IMAGE_VERSION }}
+            ${{ env.IMAGE }}:sha-${{ env.SOURCE_SHA }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.SOURCE_SHA }}
+            org.opencontainers.image.version=${{ env.IMAGE_VERSION }}
+            org.opencontainers.image.licenses=Apache-2.0
+          annotations: |
+            index:org.opencontainers.image.revision=${{ env.SOURCE_SHA }}
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+      - name: Record image and source
+        run: |
+          printf '%s\n' "### $IMAGE:$IMAGE_VERSION" "Source: $SOURCE_SHA" "Digest: ${{ steps.push.outputs.digest || 'existing image, same SHA' }}" >> "$GITHUB_STEP_SUMMARY"

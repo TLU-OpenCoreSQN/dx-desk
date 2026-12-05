@@ -82,6 +82,14 @@ Docker Engine on Windows/macOS and is not required.
 
 The licenses of the pinned versions must be reviewed again before every release.
 
+## Application images
+
+The four team images include a full Apache-2.0 `LICENSE` for the team code. API runtime dependencies retain
+their own licenses in `node_modules`; both SPAs ship `THIRD-PARTY-LICENSES.txt` with the compiled assets. The
+Agent/Wiki-index image uses Node built-in modules and contains no separate npm dependency tree. Upstream
+services, including n8n, retain their original licenses and are pulled separately. Model API credentials and
+weights are not part of the images. See [container packaging](docs/container-images.md).
+
 ## npm libraries
 
 The web app and the API use npm libraries in addition to the Docker services above. Exact versions, transitive

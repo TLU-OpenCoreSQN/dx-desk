@@ -33,6 +33,7 @@ import { setupEmployeeImport } from './setup-employee-import.mjs';
 import { prepareWiki, setupWiki, setupWikiClient, wikiEnabled, wikiIndexEnabled } from './setup-wiki.mjs';
 import { configureMetabaseReader, metabaseEnabled, prepareMetabase, setupMetabase } from './setup-metabase.mjs';
 import { validateWorkflowDirectory } from '../infra/n8n/validate-workflows.mjs';
+import { imageVersion } from './image-version.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const action = process.argv[2] ?? 'help';
@@ -84,10 +85,21 @@ catch { throw new Error('Thiếu .env. Sao chép .env.example thành .env trư�
 // Shell wins over .env, as in Compose and the preflight. Kept in memory only: no bootstrap step
 // writes DXDESK_DEPLOYMENT back to .env.
 if (process.env.DXDESK_DEPLOYMENT !== undefined) env.DXDESK_DEPLOYMENT = process.env.DXDESK_DEPLOYMENT;
+for (const name of ['DXDESK_IMAGE_TAG', 'DXDESK_IMAGE_NAMESPACE']) {
+  if (process.env[name] !== undefined) env[name] = process.env[name];
+}
+const imageTag = env.DXDESK_IMAGE_TAG?.trim();
+if (imageTag && !/^sha-[0-9a-f]{40}$/.test(imageTag) && imageVersion(imageTag) !== imageTag) {
+  throw new Error('DXDESK_IMAGE_TAG dùng phiên bản không có tiền tố v, hoặc sha-<40 ký tự>.');
+}
+if (env.DXDESK_IMAGE_NAMESPACE && !/^[a-z0-9][a-z0-9._-]*$/.test(env.DXDESK_IMAGE_NAMESPACE)) {
+  throw new Error('DXDESK_IMAGE_NAMESPACE không hợp lệ.');
+}
 // W6-06: the public overlay swaps Keycloak to production mode with the public realm. Every
 // command (up, down, ps, …) uses the same file set so Compose sees one consistent project.
 const base = ['compose', '--env-file', resolve(root, '.env'), '-f', resolve(root, 'infra/compose/docker-compose.yml'),
-  ...(isPublic(env) ? ['-f', resolve(root, 'infra/compose/compose-public.yml')] : [])];
+  ...(isPublic(env) ? ['-f', resolve(root, 'infra/compose/compose-public.yml')] : []),
+  ...(imageTag ? ['-f', resolve(root, 'infra/compose/compose-images.yml')] : [])];
 function compose(...args) {
   const result = spawnSync('docker', [...base, ...args], { cwd: root, stdio: 'inherit', windowsHide: true });
   if (result.error) throw new Error(`Docker chưa sẵn sàng: ${result.error.message}`);
@@ -174,12 +186,7 @@ if (action === 'up') {
   // must not read that intermediate state or keep stale in-memory webhooks.
   // Stop it before importer/publisher run, then let Compose start it afterwards.
   compose('stop', 'n8n');
-  compose('up', '-d', '--build', '--wait');
-  if (wikiIndexEnabled(env)) {
-    // These Node services mount source files, so an existing process must reload its modules after a pull.
-    compose('restart', 'wiki-index', 'assistant');
-    compose('up', '-d', '--wait', 'assistant');
-  }
+  compose('up', '-d', imageTag ? '--no-build' : '--build', '--wait');
   // PostgREST may still hold the old signing keys when the realm was recreated.
   compose('restart', 'postgrest');
   compose('up', '-d', '--wait', 'postgrest');

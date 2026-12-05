@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- Package the role-scoped AI Agent and Wiki indexer in an application image with a default topic policy;
+  configurable topics remain editable through a configuration mount, without mounting application source.
+  Added versioned GHCR builds for API, portal, device app and Agent, with exact-main-SHA CI gating, immutable
+  version checks, OCI source labels, SBOM and provenance. PRs build/smoke-test without publishing. Manual
+  image versions and future version tags do not create GitHub Releases. Existing CI actions are pinned by SHA.
+- Reusable frontend images load public OIDC settings at container start. The optional image Compose overlay
+  and runner support published versions/full SHA tags while retaining source builds by default, including
+  backup/restore configuration. Images ship the team license and existing dependency notices. README and
+  installation docs describe build/publication, package visibility and the distribution architecture.
+
 - CI acceptance now checks the complete set of 14 RLS-protected domain tables. Migration 043 adds the
   missing FORCE RLS setting to notifications and per-user read receipts without changing migration 042.
   Real PostgreSQL/PostgREST tests cover notification recipients, departments, expiry and read ownership.

@@ -30,14 +30,14 @@ jobs:
     name: reuse lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: fsfe/reuse-action@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: fsfe/reuse-action@ef1dfe28dda4d13f5d580f0444eb27dda9746e9b # v5
 
   compose-config:
     name: docker compose config
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Kiểm tra cú pháp Compose
         run: |
           cp .env.example .env
@@ -52,12 +52,16 @@ jobs:
             echo "Không được ghim phiên bản bằng latest" >&2
             exit 1
           fi
+      - name: Cấu hình image và hợp đồng phiên bản
+        run: |
+          DXDESK_IMAGE_TAG=0.0.0-ci docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/compose-images.yml --profile full config -q
+          node --test scripts/image-*.test.mjs
 
   apisix-config:
     name: kiểm tra apisix.yaml
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Nạp apisix.yaml bằng image APISIX
         run: sh scripts/check-apisix.sh
       - name: JWT, rate limit, body limit trên gateway thật
@@ -67,9 +71,9 @@ jobs:
     name: shellcheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Kiểm tra script
-        run: shellcheck scripts/*.sh infra/postgres/init/*.sh
+        run: shellcheck scripts/*.sh infra/postgres/init/*.sh apps/web/docker-entrypoint.sh apps/device-request/docker-entrypoint.sh
 
   apps:
     name: build và test ứng dụng
@@ -79,8 +83,8 @@ jobs:
       matrix:
         app: [web, api, device-request]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           cache: npm
@@ -98,8 +102,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           cache: npm
@@ -120,7 +124,7 @@ jobs:
           sudo apt-get install -y postgresql-client
           node tools/testing/migration-test.mjs
       - run: npm run check --prefix tools/testing
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: week2-database-evidence
@@ -131,8 +135,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - run: npm ci --prefix apps/web
@@ -144,7 +148,7 @@ jobs:
         run: |
           npm ci --prefix apps/device-request
           npm run ui-audit --prefix tools/testing
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: week2-browser-evidence
@@ -155,8 +159,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Khởi chạy từ máy sạch
@@ -228,7 +232,7 @@ jobs:
       - name: Nhật ký khi lỗi
         if: failure()
         run: docker compose --env-file .env -f infra/compose/docker-compose.yml logs --tail=100
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: week2-stack-evidence
@@ -250,8 +254,8 @@ jobs:
       matrix:
         profile: [full, demo-light]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Cài mới, ghi SHA/host/thời gian và kiểm hồ sơ
@@ -268,7 +272,7 @@ jobs:
       - name: Nhật ký khi lỗi
         if: failure()
         run: docker compose --env-file .env -f infra/compose/docker-compose.yml logs --tail=80
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: clean-install-${{ matrix.profile }}
@@ -283,8 +287,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
       - run: npm ci --prefix apps/api
@@ -301,8 +305,8 @@ jobs:
     env:
       TN04_PROJECT: dxdesk-tn04-${{ matrix.app }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Khởi chạy PoC cô lập theo edition đã chốt
@@ -312,7 +316,7 @@ jobs:
       - name: Nhật ký khi lỗi
         if: failure()
         run: docker compose -p "$TN04_PROJECT" -f infra/compose/tn04.yml --profile ${{ matrix.app }} logs --tail=80
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: tn04-${{ matrix.app }}
