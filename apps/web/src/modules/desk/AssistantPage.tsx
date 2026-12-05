@@ -15,7 +15,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Check,
@@ -37,6 +37,9 @@ import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { ApiClientError } from '../../services/api';
 import { AssistantTurn } from './AssistantTurn';
+import { useAuth } from '../../contexts/AuthContext';
+import { AgentModeSelector,agentModeLabel } from './AgentModeSelector';
+import { assistantRuntime } from './assistantRuntime';
 import { useAssistantVoice } from './useAssistantVoice';
 import {
   createAssistantSession,
@@ -45,37 +48,31 @@ import {
   getAssistantSession,
   listAssistantSessions,
   renameAssistantSession,
-  streamAssistant,
-  type AssistantEvent,
+  setAssistantMode,
+  stopAssistantTurn,
   type AssistantSession,
   type AssistantTurn as Turn,
+  type AgentMode,
 } from './assistantApi';
 
 const iconButton =
   'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-content-muted hover:bg-surface-muted hover:text-content focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40';
 
-function applyEvent(turn: Turn, event: AssistantEvent): Turn {
-  switch (event.type) {
-    case 'delta':
-      return { ...turn, answer: turn.answer + event.text };
-    case 'step':
-      return { ...turn, metadata: { ...turn.metadata, steps: [...turn.metadata.steps, event.label] } };
-    case 'sources':
-      return { ...turn, metadata: { ...turn.metadata, sources: event.items } };
-    case 'proposal':
-      return { ...turn, metadata: { ...turn.metadata, proposal: event } };
-    case 'done':
-      return { ...turn, status: 'complete' };
-    default:
-      return turn;
-  }
-}
-
 export function AssistantPage() {
+  const {roles,profile,username}=useAuth();
+  const owner=profile?.id??username??'current-account';
+  const runtime=useMemo(()=>assistantRuntime(owner),[owner]);
+  const run=useSyncExternalStore(runtime.subscribe,runtime.getSnapshot);
+  const lastChatKey='dxdesk:assistant:last-chat:'+owner;
+  const isStaff=roles.some(role=>['Agent','Manager'].includes(role));
+  const [draftMode,setDraftMode]=useState<AgentMode|null>(null);
   const inputId = useId();
   const [params, setParams] = useSearchParams();
   const routeSession = params.get('chat');
-  const [selected, setSelected] = useState(routeSession);
+  const [selected, setSelected] = useState(()=>{
+    try{return routeSession||localStorage.getItem(lastChatKey);}catch{return routeSession;}
+  });
+  const restoreLatest=useRef(!routeSession);
   const selection = useRef(selected);
   selection.current = selected;
   const skipInitialLoad = useRef<string | null>(null);
@@ -86,24 +83,32 @@ export function AssistantPage() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [loadingTurns, setLoadingTurns] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [localBusy, setBusy] = useState(false);
+  const busy=localBusy||Boolean(run?.running);
   const [preparing, setPreparing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const confirmingAction=confirming||Boolean(run?.running&&run.confirming)||turns.some(turn=>turn.status==='pending'&&turn.metadata.phase==='executing');
+  const [stopping,setStopping]=useState(false);
   const [mutating, setMutating] = useState(false);
   const [error, setError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [removing, setRemoving] = useState<AssistantSession | null>(null);
+  const [editingPrompt,setEditingPrompt]=useState<string|null>(null);
+  const previousDraft=useRef('');
   const stream = useRef<AbortController | null>(null);
   const creation = useRef<AbortController | null>(null);
+  const mounted=useRef(true);
   const listRevision = useRef(0);
   const turnRevision = useRef(0);
   const scroll = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const question = drafts[selected ?? 'new'] ?? '';
   const session = sessions.find((item) => item.id === selected);
+  const mode=selected ? session?.agent_mode ?? 'autonomous' : draftMode??'autonomous';
   const remotePending = turns.some((turn) => turn.status === 'pending');
+  const resumable=turns.at(-1)?.status==='interrupted'?turns.at(-1):undefined;
   const updateDraft = useCallback((text: string) => {
     setDrafts((items) => ({ ...items, [selection.current ?? 'new']: text }));
   }, []);
@@ -111,7 +116,8 @@ export function AssistantPage() {
     disabled: busy || mutating || remotePending || loadingTurns });
   const listening = voice.inputPhase === 'connecting' || voice.inputPhase === 'listening';
 
-  useEffect(() => setSelected(routeSession), [routeSession]);
+  useEffect(() => {if(routeSession)setSelected(routeSession);}, [routeSession]);
+  useEffect(()=>{try{if(selected)localStorage.setItem(lastChatKey,selected);else localStorage.removeItem(lastChatKey);}catch{/* Storage may be disabled. */}},[selected,lastChatKey]);
 
   function selectConversation(id: string | null) {
     selection.current = id;
@@ -125,23 +131,32 @@ export function AssistantPage() {
     if (revision !== listRevision.current) return;
     setSessions(response.data);
     setMoreSessions(response.has_more);
+    if(response.default_agent_mode)setDraftMode(response.default_agent_mode);
+    return response;
   }, []);
 
   useEffect(() => {
-    let mounted = true;
+    let alive = true;
+    mounted.current=true;
     refreshSessions()
+      .then(response=>{
+        if(alive&&restoreLatest.current&&response){
+          restoreLatest.current=false;
+          const localRun=runtime.getSnapshot();
+          const latest=(localRun?.running?localRun.sessionId:undefined)??response.data.find(item=>item.active_turn_id)?.id??selection.current??response.data[0]?.id;
+          if(latest&&latest!==selection.current)selectConversation(latest);
+        }
+      })
       .catch((failure) => {
-        if (mounted) setError(failure.message);
+        if (alive) setError(failure.message);
       })
       .finally(() => {
-        if (mounted) setLoading(false);
+        if (alive) setLoading(false);
       });
     return () => {
-      mounted = false;
+      alive = false;
+      mounted.current=false;
       listRevision.current++;
-      stream.current?.abort();
-      stream.current = null;
-      creation.current?.abort();
     };
   }, [refreshSessions]);
 
@@ -151,15 +166,13 @@ export function AssistantPage() {
       return;
     }
     turnRevision.current++;
-    creation.current?.abort();
-    stream.current?.abort();
-    stream.current = null;
     setBusy(false);
     setConfirming(false);
     setTurns([]);
     setMoreTurns(false);
     setError('');
     setSidebarOpen(false);
+    setEditingPrompt(null);
     follow.current = true;
     if (!selected) {
       setLoadingTurns(false);
@@ -170,20 +183,40 @@ export function AssistantPage() {
     getAssistantSession(selected, request.signal)
       .then((detail) => {
         if (request.signal.aborted) return;
-        setTurns(detail.turns);
+        const active=runtime.getSnapshot();
+        setTurns(active?.running&&active.sessionId===selected?[...detail.turns.filter(turn=>turn.id!==active.turn.id),active.turn]:detail.turns);
         setMoreTurns(detail.has_more);
         setSessions((items) =>
-          items.some((item) => item.id === detail.session.id) ? items : [detail.session, ...items],
+          items.some((item) => item.id === detail.session.id) ? items.map(item=>item.id===detail.session.id?{...item,...detail.session}:item) : [detail.session, ...items],
         );
       })
       .catch((failure) => {
-        if (!request.signal.aborted) setError(failure.message);
+        if (!request.signal.aborted) {
+          setError(failure.message);
+          if(failure instanceof ApiClientError&&failure.statusCode===404){
+            try{localStorage.removeItem(lastChatKey);}catch{/* Storage may be disabled. */}
+          }
+        }
       })
       .finally(() => {
         if (!request.signal.aborted) setLoadingTurns(false);
       });
     return () => request.abort();
   }, [selected]);
+
+  useEffect(()=>{
+    if(!run||run.sessionId!==selected)return;
+    setTurns(items=>{
+      const source=run.detail?.turns??items;
+      if(run.unsaved)return source.filter(turn=>turn.id!==run.turn.id);
+      return source.some(turn=>turn.id===run.turn.id)?source.map(turn=>turn.id===run.turn.id?run.turn:turn):[...source,run.turn];
+    });
+    if(run.detail)setMoreTurns(run.detail.has_more);
+    if(run.title)setSessions(items=>items.map(item=>item.id===selected?{...item,title:run.title!}:item));
+    if(run.error)setError(run.error);
+    if(run.unsaved)setDrafts(items=>({...items,[run.sessionId]:items[run.sessionId]||run.unsaved!}));
+    if(!run.running)void refreshSessions().catch(()=>undefined);
+  },[run,selected,refreshSessions]);
 
   useEffect(() => {
     if (!selected || busy || !remotePending) return;
@@ -224,9 +257,9 @@ export function AssistantPage() {
     };
   }, [selected, busy, remotePending]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [turns, busy]);
+  }, [turns, busy, loadingTurns]);
 
   function update(id: string, change: (turn: Turn) => Turn) {
     setTurns((items) => items.map((turn) => (turn.id === id ? change(turn) : turn)));
@@ -238,7 +271,7 @@ export function AssistantPage() {
     setMutating(true);
     setError('');
     try {
-      const created = await createAssistantSession();
+      const created = await createAssistantSession(undefined,draftMode??undefined);
       setSessions((items) => [created, ...items]);
       if (selection.current === previous) selectConversation(created.id);
     } catch (failure) {
@@ -250,104 +283,83 @@ export function AssistantPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const text = question.trim();
-    if (!text || stream.current || remotePending || mutating || loadingTurns) return;
+    await sendQuestion(question.trim());
+  }
+
+  async function sendQuestion(text: string) {
+    if (!text || busy || stream.current || remotePending || mutating || loadingTurns) return;
     voice.stopAll();
     let id = selected;
     if (!id) {
       const request = new AbortController();
       creation.current = request;
+      runtime.trackPreparation(request);
       setPreparing(true);
       setMutating(true);
       try {
-        const created = await createAssistantSession(request.signal);
+        const created = await createAssistantSession(request.signal,mode);
         if (request.signal.aborted) return;
         setSessions((items) => [created, ...items]);
-        if (selection.current !== null) {
-          setDrafts((items) => ({ ...items, [created.id]: text }));
-          return;
-        }
         id = created.id;
-        skipInitialLoad.current = id;
-        selection.current = id;
-        selectConversation(id);
+        try{localStorage.setItem(lastChatKey,id);}catch{/* Storage may be disabled. */}
+        if(mounted.current&&selection.current===null){
+          skipInitialLoad.current = id;
+          selectConversation(id);
+        }
       } catch (failure) {
         if (!request.signal.aborted) setError((failure as Error).message);
         return;
       } finally {
         if (creation.current === request) creation.current = null;
+        runtime.trackPreparation(null);
         setPreparing(false);
         setMutating(false);
       }
     }
-    const request = new AbortController();
-    const requestId = crypto.randomUUID();
-    const revision = ++turnRevision.current;
-    stream.current = request;
-    setBusy(true);
     setError('');
+    setEditingPrompt(null);
     setSidebarOpen(false);
     setDrafts((items) => ({ ...items, [id]: '', ...(selected ? {} : { new: '' }) }));
     follow.current = true;
-    setTurns((items) => [
-      ...items,
-      {
-        id: requestId,
-        question: text,
-        answer: '',
-        status: 'pending',
-        created_at: new Date().toISOString(),
-        metadata: { steps: [], sources: [] },
-      },
-    ]);
-    let sendFailure: string | undefined;
-    try {
-      await streamAssistant(
-        text,
-        request.signal,
-        (event) => {
-          if (selection.current !== id) return;
-          if (event.type === 'turn' && event.title)
-            setSessions((items) =>
-              items.map((item) => (item.id === id ? { ...item, title: event.title! } : item)),
-            );
-          update(requestId, (turn) => applyEvent(turn, event));
-        },
-        { session_id: id, request_id: requestId },
-      );
-    } catch (failure) {
-      sendFailure = (failure as Error).message;
-      if (selection.current === id)
-        update(requestId, (turn) => ({
-          ...turn,
-          status: request.signal.aborted ? 'interrupted' : 'error',
-          metadata: {
-            ...turn.metadata,
-            ...(!request.signal.aborted ? { error: (failure as Error).message } : {}),
-          },
-        }));
-    } finally {
-      if (stream.current === request) {
-        stream.current = null;
-        setBusy(false);
-        if (selection.current === id) {
-          try {
-            const detail = await getAssistantSession(id);
-            if (selection.current === id && turnRevision.current === revision) {
-              setTurns(detail.turns);
-              setMoreTurns(detail.has_more);
-              if (sendFailure && !detail.turns.some((turn) => turn.id === requestId)) {
-                setDrafts((items) => ({ ...items, [id]: items[id] || text }));
-                if (!request.signal.aborted) setError(sendFailure);
-              }
-            }
-          } catch (failure) {
-            if (selection.current === id) setError((failure as Error).message);
-          }
-        }
-        refreshSessions().catch(() => undefined);
+    ++turnRevision.current;
+    await runtime.start(id,text);
+  }
+
+  function editPrompt(turn:Turn) {
+    if(busy||mutating||remotePending)return;
+    previousDraft.current=question;
+    setEditingPrompt(turn.id);
+    updateDraft(turn.question);
+    requestAnimationFrame(()=>document.getElementById(inputId)?.focus());
+  }
+
+  async function stopReply(){
+    if(stopping)return;
+    if(preparing){creation.current?.abort();return;}
+    setStopping(true);
+    try{
+      if(run?.running)await runtime.stop();
+      else{
+        const pending=turns.find(turn=>turn.status==='pending');
+        if(!selected||!pending)return;
+        await stopAssistantTurn(selected,pending.id);
+        const detail=await getAssistantSession(selected);
+        if(selection.current===selected)setTurns(detail.turns);
       }
-    }
+    }catch(failure){setError((failure as Error).message);}
+    finally{setStopping(false);}
+  }
+
+  async function changeMode(next:AgentMode) {
+    if(busy || mutating || remotePending)return;
+    const remember=()=>{setDraftMode(next);};
+    if(!selected){remember();return;}
+    const id=selected;
+    setMutating(true);setError('');
+    ++listRevision.current;
+    try { const changed=await setAssistantMode(id,next);setSessions(items=>items.map(item=>item.id===id?changed:item));remember(); }
+    catch(failure){setError((failure as Error).message);}
+    finally {setMutating(false);}
   }
 
   const decide = useCallback(
@@ -437,6 +449,7 @@ export function AssistantPage() {
     setMutating(true);
     try {
       await deleteAssistantSession(removing.id);
+      if(runtime.getSnapshot()?.sessionId===removing.id)runtime.clear();
       if (selection.current === removing.id) {
         stream.current?.abort();
         selection.current = null;
@@ -621,7 +634,7 @@ export function AssistantPage() {
           </button>
           <div className="min-w-0">
             <h1 className="truncate text-base font-semibold">{session?.title ?? 'Trợ lý AI'}</h1>
-            {selected && <p className="text-xs text-content-muted">Trợ lý AI</p>}
+            {selected && <p className="text-xs text-content-muted">{isStaff?'Trợ lý AI':'Agent cá nhân'} · {agentModeLabel(mode,!isStaff)}</p>}
           </div>
         </header>
         {error && (
@@ -629,6 +642,9 @@ export function AssistantPage() {
             {error}
           </Alert>
         )}
+        {run?.running&&run.sessionId!==selected&&<p role="status" className="mx-4 mt-3 text-xs text-content-muted">
+          Agent vẫn đang xử lý cuộc trò chuyện khác. <button type="button" className="text-primary-ink underline" onClick={()=>selectConversation(run.sessionId)}>Mở cuộc trò chuyện đang chạy</button>
+        </p>}
         <div
           ref={scroll}
           onScroll={() => {
@@ -676,6 +692,8 @@ export function AssistantPage() {
                       playbackPhase={voice.playback.id === turn.id ? voice.playback.phase : 'idle'}
                       onToggleRead={voice.togglePlayback}
                       onStopRead={voice.stopPlayback}
+                      onEdit={editPrompt}
+                      currentMode={mode}
                     />
                   ))}
                 </ol>
@@ -688,6 +706,10 @@ export function AssistantPage() {
             onSubmit={(event) => void submit(event)}
             className="mx-auto max-w-3xl rounded-lg border border-edge bg-background p-3 focus-within:border-primary"
           >
+            {editingPrompt&&<div className="mb-2 flex items-center justify-between gap-2 text-xs text-content-muted">
+              <span>Sửa và gửi lại tin nhắn</span>
+              <button type="button" aria-label="Hủy sửa tin nhắn" className={iconButton} onClick={()=>{setEditingPrompt(null);updateDraft(previousDraft.current);}}><X size={15}/></button>
+            </div>}
             <label htmlFor={inputId} className="sr-only">
               Câu hỏi hỗ trợ IT
             </label>
@@ -709,6 +731,7 @@ export function AssistantPage() {
               className="max-h-48 min-h-14 w-full resize-y bg-transparent text-sm leading-6 outline-none"
             />
             <div className="mb-2 flex flex-wrap items-center gap-2 border-b border-edge/60 pb-2">
+              <AgentModeSelector personal={!isStaff} value={mode} disabled={busy || preparing || mutating || remotePending || loadingTurns} onChange={next=>void changeMode(next)} />
               <button type="button"
                 aria-label={listening ? 'Tạm dừng micro' : voice.inputPhase === 'paused' ? 'Tiếp tục nhập giọng nói' : 'Nhập bằng giọng nói'}
                 aria-pressed={listening}
@@ -728,15 +751,15 @@ export function AssistantPage() {
             {voice.error && <p role="alert" className="mb-2 text-xs text-status-danger">{voice.error}</p>}
             <div className="flex items-center justify-between gap-3">
               <p role="status" className="text-xs text-content-muted">
-                {confirming
-                  ? 'Đang xác nhận hành động…'
+                {confirmingAction
+                  ? 'Đang thực hiện hành động…'
                   : busy || preparing
                     ? turns.at(-1)?.answer ? 'Đang trả lời…' : 'Thinking…'
                     : remotePending
                       ? 'Thinking…'
                       : ''}
               </p>
-              {confirming ? (
+              {confirmingAction ? (
                 <button
                   disabled
                   aria-label="Đang xác nhận hành động"
@@ -744,19 +767,24 @@ export function AssistantPage() {
                 >
                   <LoaderCircle size={17} className="animate-spin" />
                 </button>
-              ) : busy || preparing ? (
+              ) : busy || preparing || remotePending ? (
                 <button
                   type="button"
-                  aria-label="Dừng trả lời"
-                  onClick={() => { stream.current?.abort(); creation.current?.abort(); }}
+                  aria-label={stopping?'Đang dừng trả lời':'Dừng trả lời'}
+                  disabled={stopping}
+                  onClick={() => void stopReply()}
                   className="flex h-10 w-10 items-center justify-center rounded-lg bg-content text-surface"
                 >
                   <Square size={16} />
                 </button>
+              ) : resumable&&!question.trim()&&!editingPrompt ? (
+                <button type="button" aria-label="Tiếp tục trả lời" title="Tiếp tục yêu cầu đã dừng" disabled={mutating||remotePending||loadingTurns}
+                  onClick={()=>void sendQuestion('Tiếp tục '+resumable.question.replace(/^Tiếp tục\s+/i,''))}
+                  className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-white disabled:opacity-40"><Play size={17}/></button>
               ) : (
                 <button
                   aria-label="Gửi câu hỏi"
-                  disabled={!question.trim() || mutating || remotePending || loadingTurns}
+                  disabled={!question.trim() || busy || mutating || remotePending || loadingTurns}
                   className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-white disabled:opacity-40"
                 >
                   <Send size={17} />

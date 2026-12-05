@@ -312,7 +312,7 @@ export const TicketListPage: React.FC = () => {
                     {ticket.assignee_name || 'Kỹ thuật viên đã nhận'}
                   </p>
                 ) : (
-                  <p className="truncate text-[0.8125rem] text-content-muted">Chưa phân công</p>
+                  <p className="truncate text-[0.8125rem] text-content-muted">Chưa có người nhận</p>
                 )}
                 {ticket.team_name && <p className="truncate text-xs text-content-muted">{ticket.team_name}</p>}
               </td>

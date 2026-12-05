@@ -157,7 +157,8 @@ export function RequestCard({ request, user, onChanged }: { request: DeviceReque
           {events.map(event => (
             <li key={event.id} className="rounded-md border border-edge bg-surface-muted px-3 py-1.5">
               {formatTime(event.created_at)} - {event.from_status ? STATUS_LABELS[event.to_status] : 'Gửi đề nghị'} -{' '}
-              {event.actor_type === 'user' ? event.actor_name || 'Người dùng' : 'Hệ thống'}
+              {event.actor_type === 'ai' ? `AI (${event.actor_name || 'người xác nhận'})`
+                : event.actor_type === 'user' ? event.actor_name || 'Người dùng' : 'Hệ thống'}
               {event.note ? ` - ${event.note}` : ''}
             </li>
           ))}

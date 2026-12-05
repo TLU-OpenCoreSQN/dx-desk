@@ -140,7 +140,7 @@ routes:
       nodes:
         "api:3000": 1
   - id: assistant-chat
-    uris: ["/api/assistant/chat", "/api/assistant/confirm"]
+    uris: ["/api/assistant/chat", "/api/assistant/confirm", "/api/assistant/stop"]
     methods: [POST]
     priority: 35
     plugins:

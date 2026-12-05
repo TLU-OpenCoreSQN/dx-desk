@@ -58,6 +58,7 @@ function eventSummary(evt: TicketEvent): {
 
   const headings: Record<string, string> = {
     assignment_changed: 'Đã cập nhật phân công',
+    comment_added: 'Đã bổ sung phản hồi',
     routing_unresolved: 'Chưa xác định được nhóm xử lý',
     sla_warning: 'SLA đã sử dụng 80%',
     sla_breached: 'Đã vi phạm SLA',

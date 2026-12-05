@@ -258,7 +258,7 @@ export const TicketKanbanBoard: React.FC<TicketKanbanBoardProps> = ({
 
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-content-muted">
                         <span className="min-w-0 break-words">
-                          {ticket.assignee_name || ticket.team_name || 'Chưa phân công'}
+                          {ticket.assignee_name || ticket.team_name || 'Chưa có người nhận'}
                         </span>
                         <PriorityBadge priority={ticket.priority} />
                       </div>
