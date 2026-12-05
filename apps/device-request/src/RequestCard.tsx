@@ -17,7 +17,7 @@
 
 import { useState } from 'react';
 import { handoverUrl, listEvents, transition } from './rest';
-import { actionsFor, DEVICE_LABELS, formatTime, shortId, STATUS_LABELS, validateNote,
+import { actionsFor, deviceLabel, formatTime, shortId, STATUS_LABELS, validateNote,
   type Action, type CurrentUser, type DeviceRequest, type DeviceRequestEvent, type DeviceStatus } from './workflow';
 import { DeviceWorkflowStepper } from './DeviceWorkflowStepper';
 import { alertClass, buttonClass, fieldClass } from './ui';
@@ -106,7 +106,7 @@ export function RequestCard({ request, user, onChanged }: { request: DeviceReque
     <article aria-label={`Đề nghị ${shortId(request.id)}`} className="dx-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-content">{DEVICE_LABELS[request.device_type]} × {request.quantity}</h3>
+          <h3 className="text-sm font-semibold text-content">{deviceLabel(request)} × {request.quantity}</h3>
           <p className="text-xs text-content-muted mt-0.5">
             Mã {shortId(request.id)} · gửi {formatTime(request.created_at)} · đơn vị {request.department}
           </p>

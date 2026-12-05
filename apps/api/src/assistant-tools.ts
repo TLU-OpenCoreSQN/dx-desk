@@ -139,8 +139,11 @@ export class AssistantToolsController {
     const lengths: Record<string, [number, number]> = kind==='create_device_request'?{device_type:[1,20],quantity:[1,2],reason:[10,2000]}:{ title: [5, 150], description: [10, 2000] };
     if (kind === 'create_ticket') lengths.category = [2, 40];
     if(kind==='create_ticket'&&body&&typeof body==='object'&&Object.hasOwn(body,'fields'))lengths.fields=[2,6000];
+    // Tên thiết bị cụ thể: tùy chọn, bắt buộc với loại "other" (migration 040).
+    if(kind==='create_device_request'&&body&&typeof body==='object'&&Object.hasOwn(body,'device_name'))lengths.device_name=[0,120];
     const args = agentAction ? agentWriteArgs(kind,body,request.claims) : limit(body, lengths);
     if(kind==='create_device_request'&&(!['laptop','monitor','keyboard','mouse','other'].includes(args.device_type)||!/^(?:[1-9]|10)$/.test(args.quantity)))throw new BadRequestException('Chọn loại thiết bị hợp lệ và số lượng từ 1 đến 10.');
+    if(kind==='create_device_request'&&args.device_type==='other'&&(args.device_name??'').length<2)throw new BadRequestException('Nhập tên thiết bị cụ thể cho loại Thiết bị khác.');
     if (!id || !UUID.test(id) || (sessionId && !UUID.test(sessionId)) || !actionProof(request.claims.sub, kind, id, proof, args, sessionId,automaticMode)) {
       throw new ForbiddenException('Cần xác nhận hành động qua trợ lý.');
     }
@@ -177,7 +180,7 @@ export class AssistantToolsController {
         await client.query('UPDATE private.assistant_actions SET ticket_id=$2,result=$3::jsonb WHERE id=$1',[id,result.ticket_id,JSON.stringify(result)]);
       } else if(kind==='create_device_request'){
         await client.query("SELECT set_config('app.assistant_action','create_device_request',true)");
-        const record=await createUserDeviceRequest(client,{device_type:args.device_type,quantity:Number(args.quantity),reason:args.reason});
+        const record=await createUserDeviceRequest(client,{device_type:args.device_type,device_name:args.device_name||undefined,quantity:Number(args.quantity),reason:args.reason});
         result={id,ticket_id:null,action:kind,resource_type:'device_request',resource_id:record.id,record};
         await client.query('UPDATE private.assistant_actions SET result=$2::jsonb WHERE id=$1',[id,JSON.stringify(result)]);
       } else if (kind === 'create_task') {

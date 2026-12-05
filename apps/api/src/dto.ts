@@ -16,7 +16,7 @@
 // limitations under the License.
 
 import { Transform } from 'class-transformer';
-import { IsBase64, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
+import { IsBase64, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf } from 'class-validator';
 const Trim = () => Transform(({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value);
 
@@ -56,6 +56,9 @@ export class UpdateTicketStatus {
 }
 export class CreateDeviceRequest {
   @IsIn(['laptop', 'monitor', 'keyboard', 'mouse', 'other']) device_type!: string;
+  // Bắt buộc với "Thiết bị khác" (migration 040); các loại khác bỏ qua trường này.
+  @Trim() @ValidateIf((o: CreateDeviceRequest) => o.device_type === 'other' || o.device_name !== undefined)
+  @IsString() @Length(2, 120) device_name?: string;
   @Trim() @IsString() @Length(10, 2000) reason!: string;
   @IsOptional() @IsInt() @Min(1) @Max(10) quantity?: number;
 }

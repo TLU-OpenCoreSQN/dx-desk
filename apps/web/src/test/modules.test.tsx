@@ -25,7 +25,7 @@ import { Sidebar } from '../components/layout/Sidebar';
 import { canAccess } from '../modules/access';
 import { loadModulesConfig, MODULES_CONFIG_TIMEOUT_MS, parseModulesConfig } from '../modules/config';
 import { ModuleProvider } from '../modules/ModuleContext';
-import { breadcrumbsFor, enabledModules, MODULES, navEntries } from '../modules/registry';
+import { activeNavParent, breadcrumbsFor, enabledModules, MODULES, navEntries } from '../modules/registry';
 import type { ModuleId } from '../modules/types';
 import type { UserRole } from '../types/api';
 
@@ -132,14 +132,27 @@ describe('W6-11: bật tắt module bằng /config/modules.json', () => {
   it('breadcrumb dựng từ trang của module đang bật', () => {
     const all = enabledModules(null);
     const trail = (path: string, mods = all) => breadcrumbsFor(path, mods).map((c) => c.label);
-    expect(trail('/tickets/new')).toEqual(['Trang chủ', 'Danh sách phiếu', 'Tạo phiếu hỗ trợ']);
+    // Hai biểu mẫu mở từ "Gửi yêu cầu" đi theo luồng đó, không theo đường dẫn.
+    expect(trail('/tickets/new')).toEqual(['Trang chủ', 'Gửi yêu cầu', 'Tạo phiếu hỗ trợ']);
     expect(trail('/gui-yeu-cau')).toEqual(['Trang chủ', 'Gửi yêu cầu']);
     expect(trail('/phieu-cua-toi')).toEqual(['Trang chủ', 'Phiếu của tôi']);
-    expect(trail('/device-requests')).toEqual(['Trang chủ', 'Yêu cầu cấp thiết bị']);
+    expect(trail('/device-requests')).toEqual(['Trang chủ', 'Gửi yêu cầu', 'Yêu cầu cấp thiết bị']);
+    expect(trail('/device-requests/')).toEqual(['Trang chủ', 'Gửi yêu cầu', 'Yêu cầu cấp thiết bị']);
+    // Tắt module desk: không có "Gửi yêu cầu", trang thiết bị đứng một mình.
+    expect(trail('/device-requests', enabledModules(new Set<ModuleId>(['devices'])))).toEqual(['Trang chủ', 'Yêu cầu cấp thiết bị']);
     expect(trail('/tickets/abc-123')).toEqual(['Trang chủ', 'Danh sách phiếu', 'Chi tiết phiếu']);
     expect(trail('/bao-cao')).toEqual(['Trang chủ', 'Báo cáo vận hành']);
     expect(trail('/du-lieu')).toEqual(['Trang chủ', 'Danh mục dữ liệu']);
     expect(trail('/device-requests', enabledModules(new Set<ModuleId>(['desk'])))).toEqual(['Trang chủ']);
+  });
+
+  it('Sidebar bôi "Gửi yêu cầu" khi đang ở biểu mẫu mở từ đó', () => {
+    const all = enabledModules(null);
+    expect(activeNavParent('/tickets/new', all)).toBe('/gui-yeu-cau');
+    expect(activeNavParent('/device-requests', all)).toBe('/gui-yeu-cau');
+    expect(activeNavParent('/tickets', all)).toBeNull();
+    expect(activeNavParent('/tickets/abc-123', all)).toBeNull();
+    expect(activeNavParent('/device-requests', enabledModules(new Set<ModuleId>(['devices'])))).toBeNull();
   });
 
   it('module lõi luôn bật kể cả khi không có trong danh sách', () => {

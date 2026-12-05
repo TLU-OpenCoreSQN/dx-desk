@@ -72,7 +72,7 @@ export function DeviceApprovalsView() {
       <p className="text-sm text-content-muted">{total} yêu cầu chờ duyệt · Trang {page}/{Math.max(1,Math.ceil(total/PAGE_SIZE))}</p>
       {items.length === 0 && <p className="rounded-lg border border-edge bg-surface p-6 text-sm text-content-muted">Không có yêu cầu thiết bị chờ duyệt.</p>}
       {items.map(item => <article key={item.id} className="space-y-3 rounded-lg border border-edge bg-surface p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{LABELS[item.device_type]} × {item.quantity}</h3><span className="text-xs text-content-muted">#{item.id.slice(0,8)}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{LABELS[item.device_type]}{item.device_name ? `: ${item.device_name}` : ''} × {item.quantity}</h3><span className="text-xs text-content-muted">#{item.id.slice(0,8)}</span></div>
         <p className="whitespace-pre-wrap text-sm">{item.reason}</p>
         <p className="text-xs text-content-muted">Người gửi: {item.requester_name || 'Nhân viên của đơn vị'} · Đơn vị: {item.department} · Gửi lúc {new Date(item.created_at).toLocaleString('vi-VN')}</p>
         <div className="flex gap-2"><Button disabled={busy} onClick={() => {setDecision({item,to:'approved'});setNote('');setMutationError(null);}}>Duyệt yêu cầu</Button>
@@ -86,7 +86,7 @@ export function DeviceApprovalsView() {
       title={decision?.to === 'rejected' ? 'Từ chối yêu cầu thiết bị' : 'Duyệt yêu cầu thiết bị'}
       footer={<><Button variant="secondary" disabled={busy} onClick={() => setDecision(null)}>Hủy</Button>
         <Button isLoading={busy} disabled={decision?.to === 'rejected' && note.trim().length<5} onClick={() => void submit()}>Xác nhận quyết định</Button></>}>
-      {decision && <div className="space-y-3"><p className="text-sm">{LABELS[decision.item.device_type]} × {decision.item.quantity} · #{decision.item.id.slice(0,8)}</p>
+      {decision && <div className="space-y-3"><p className="text-sm">{LABELS[decision.item.device_type]}{decision.item.device_name ? `: ${decision.item.device_name}` : ''} × {decision.item.quantity} · #{decision.item.id.slice(0,8)}</p>
         <p className="whitespace-pre-wrap text-sm">{decision.item.reason}</p>
         <label className="block text-sm font-medium">Lý do / ghi chú{decision.to === 'rejected' && ' (tối thiểu 5 ký tự)'}
           <textarea maxLength={2000} className={`${fieldClass(false)} mt-1 block min-h-24 w-full`} value={note} onChange={e => setNote(e.target.value)} disabled={busy}/></label>

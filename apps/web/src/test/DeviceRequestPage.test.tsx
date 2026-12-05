@@ -121,6 +121,58 @@ describe('DeviceRequestPage Component', () => {
     });
   });
 
+  it('links back to "Gửi yêu cầu" unless embedded in the staff list', async () => {
+    vi.spyOn(apiService, 'getDeviceRequests').mockResolvedValue(emptyPage);
+    const view = renderComponent();
+    expect(screen.getByRole('link', { name: 'Về Gửi yêu cầu' })).toHaveAttribute('href', '/gui-yeu-cau');
+    await waitFor(() => expect(apiService.getDeviceRequests).toHaveBeenCalled());
+    view.unmount();
+    render(<MemoryRouter><DeviceRequestPage embedded /></MemoryRouter>);
+    expect(screen.queryByRole('link', { name: 'Về Gửi yêu cầu' })).not.toBeInTheDocument();
+    await waitFor(() => expect(apiService.getDeviceRequests).toHaveBeenCalledTimes(2));
+  });
+
+  it('asks for a specific device name only for "Thiết bị khác" and sends it', async () => {
+    vi.spyOn(apiService, 'getDeviceRequests').mockResolvedValue(emptyPage);
+    const createSpy = vi.spyOn(apiService, 'createDeviceRequest').mockResolvedValue({
+      id: 'dreq-other-1', requester_id: 'emp-1', device_type: 'other', device_name: 'Máy chiếu mini',
+      reason: 'Cần trình chiếu khi họp với khách hàng tại phòng nhỏ.', quantity: 1, status: 'pending',
+      created_at: '2026-10-21T02:00:00Z',
+    });
+    render(
+      <MemoryRouter initialEntries={['/device-requests?tao=1']}>
+        <DeviceRequestPage />
+      </MemoryRouter>
+    );
+    expect(screen.queryByLabelText(/Tên thiết bị cụ thể/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Thiết bị khác/i }));
+    const nameInput = screen.getByLabelText(/Tên thiết bị cụ thể/i);
+    fireEvent.change(screen.getByLabelText(/Lý do đề xuất/i), {
+      target: { value: 'Cần trình chiếu khi họp với khách hàng tại phòng nhỏ.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi yêu cầu thiết bị/i }));
+    expect(await screen.findByText('Nhập tên thiết bị cụ thể (tối thiểu 2 ký tự).')).toBeInTheDocument();
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(createSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(nameInput, { target: { value: '  Máy chiếu mini  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Gửi yêu cầu thiết bị/i }));
+    await waitFor(() => expect(createSpy).toHaveBeenCalledWith({
+      device_type: 'other',
+      device_name: 'Máy chiếu mini',
+      reason: 'Cần trình chiếu khi họp với khách hàng tại phòng nhỏ.',
+      quantity: 1,
+    }));
+  });
+
+  it('shows the specific name of an "other" device in the list', async () => {
+    vi.spyOn(apiService, 'getDeviceRequests').mockResolvedValue({
+      data: [{ ...mockDeviceRequests[0], device_type: 'other', device_name: 'Tai nghe chống ồn' }], limit: 25, offset: 0,
+    });
+    renderComponent();
+    expect(await screen.findByRole('heading', { name: 'Thiết bị khác (Other): Tai nghe chống ồn' })).toBeInTheDocument();
+  });
+
   it('keeps previous-page navigation available on an empty last page', async () => {
     const rows = Array.from({ length: 25 }, (_, i) => ({ ...mockDeviceRequests[0], id: `device-${i}` }));
     const request = vi.spyOn(apiService, 'getDeviceRequests').mockImplementation(async (_limit, offset) => ({

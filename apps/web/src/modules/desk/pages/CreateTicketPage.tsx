@@ -426,13 +426,14 @@ export const CreateTicketPage: React.FC = () => {
   return (
     <div className="w-full space-y-5">
       {/* Top Header */}
-      {/* Luôn về danh sách: trang có thể được mở trực tiếp, không có lịch sử để quay lại. */}
+      {/* Về bước trước của luồng ("Gửi yêu cầu"), khớp breadcrumb; không dùng navigate(-1) vì trang có thể
+          được mở trực tiếp. Hủy và gửi xong vẫn về danh sách theo vai trò. */}
       <Link
-        to={listHome.to}
+        to="/gui-yeu-cau"
         className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-1 text-[0.8125rem] font-medium text-content-muted transition-colors duration-150 hover:text-primary-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        {listHome.label}
+        Về Gửi yêu cầu
       </Link>
 
       <div>

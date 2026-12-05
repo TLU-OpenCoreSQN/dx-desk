@@ -155,7 +155,8 @@ edition in use has no free OIDC SSO by default.
 ## 5. Device requests and handover records
 
 1. To ask for a new or additional device, choose **Gửi yêu cầu** → **Xin cấp thiết bị mới** (request a new device);
-   the form opens directly inside the portal. Choose the type and quantity and write a reason. Your requests also
+   the form opens directly inside the portal. Choose the type and quantity and write a reason; for
+   **Thiết bị khác (Other)** also type the specific device (for example a mini projector). Your requests also
    appear in **Phiếu của tôi**. Employees do everything here and are not sent to a separate application.
    Managers and IT see the requests they handle under **Danh sách phiếu** → **Thiết bị**. Only they get the
    **Mở ứng dụng cấp phát (tab mới)** button, which opens the dedicated workspace `/thiet-bi/` (app 2) with the

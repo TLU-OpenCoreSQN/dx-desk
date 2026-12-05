@@ -35,7 +35,7 @@ import { DOWNLOAD_TTL_SECONDS } from './downloads';
 import { putObject, seaweedfsEndpoint } from './seaweedfs';
 
 export interface HandoverData {
-  id: string; device_type: string; quantity: number; department: string;
+  id: string; device_type: string; device_name?: string | null; quantity: number; department: string;
   created_at: string; decided_at: string | null; handed_over_at: string | null; handover_key: string | null;
   requester_name: string | null; approver_name: string | null; handed_over_by_name: string | null;
 }
@@ -60,7 +60,7 @@ export function handoverFields(data: HandoverData): [string, string][] {
     ['Mã đề nghị', `${handoverCode(data.id)} (${data.id})`],
     ['Đơn vị', data.department],
     ['Người nhận', data.requester_name ?? UNKNOWN],
-    ['Loại thiết bị', DEVICES[data.device_type] ?? data.device_type],
+    ['Loại thiết bị', (DEVICES[data.device_type] ?? data.device_type) + (data.device_name ? `: ${data.device_name}` : '')],
     ['Số lượng', String(data.quantity)],
     ['Người duyệt', data.approver_name ?? UNKNOWN],
     ['Thời điểm duyệt', time(data.decided_at)],

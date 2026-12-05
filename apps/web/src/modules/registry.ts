@@ -57,11 +57,34 @@ export interface Breadcrumb {
 /** Breadcrumb của một đường dẫn, dựng từ trang của các module đang bật: mỗi đoạn tiền tố
  *  khớp một trang có tên (mục menu hoặc `title`) thành một mắt xích. Trang tĩnh ưu tiên
  *  hơn trang có tham số (`/tickets/new` trước `/tickets/:id`). */
-export function breadcrumbsFor(pathname: string, modules: readonly ModuleManifest[]): Breadcrumb[] {
-  const pages = modules
+function namedPages(modules: readonly ModuleManifest[]): ModulePage[] {
+  return modules
     .flatMap((m) => m.pages)
     .filter((page) => page.path !== '' && (page.nav || page.title))
     .sort((a, b) => Number(a.path.includes(':')) - Number(b.path.includes(':')));
+}
+
+/** Trang cha (theo `parent`) của trang đang mở, nếu trang cha thuộc module đang bật. */
+function parentPage(pathname: string, pages: readonly ModulePage[]): { leaf: ModulePage; parent: ModulePage } | null {
+  const path = '/' + pathname.split('/').filter(Boolean).join('/');
+  const leaf = pages.find((p) => matchPath({ path: '/' + p.path, end: true }, path));
+  const parent = leaf?.parent ? pages.find((p) => p.path === leaf.parent) : undefined;
+  return leaf && parent ? { leaf, parent } : null;
+}
+
+/** Đường dẫn mục Sidebar cần bôi khi đang ở trang con theo luồng (ví dụ `/gui-yeu-cau` khi ở `/tickets/new`). */
+export function activeNavParent(pathname: string, modules: readonly ModuleManifest[]): string | null {
+  const found = parentPage(pathname, namedPages(modules));
+  return found ? '/' + found.parent.path : null;
+}
+
+export function breadcrumbsFor(pathname: string, modules: readonly ModuleManifest[]): Breadcrumb[] {
+  const pages = namedPages(modules);
+  const flow = parentPage(pathname, pages);
+  if (flow) {
+    return [...breadcrumbsFor('/' + flow.parent.path, modules),
+      { label: flow.leaf.title ?? flow.leaf.nav!.label, to: '/' + pathname.split('/').filter(Boolean).join('/') }];
+  }
   const crumbs: Breadcrumb[] = [{ label: 'Trang chủ', to: '/' }];
   const segments = pathname.split('/').filter(Boolean);
   for (let i = 1; i <= segments.length; i += 1) {

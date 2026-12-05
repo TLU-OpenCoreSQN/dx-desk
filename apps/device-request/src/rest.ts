@@ -73,9 +73,10 @@ export function listRequests(user: CurrentUser, queue: RequestQueue, page: numbe
   return request('/device_requests?' + params);
 }
 export async function createRequest(input: NewRequest): Promise<DeviceRequest> {
-  // Chỉ ba trường này: người đề nghị, đơn vị và trạng thái do PostgreSQL đặt từ JWT.
+  // Chỉ các trường này: người đề nghị, đơn vị và trạng thái do PostgreSQL đặt từ JWT.
+  const name = input.device_type === 'other' ? input.device_name?.trim() : undefined;
   const rows = await request<DeviceRequest[] | null>('/device_requests',
-    { device_type: input.device_type, reason: input.reason.trim(), quantity: input.quantity });
+    { device_type: input.device_type, ...(name ? { device_name: name } : {}), reason: input.reason.trim(), quantity: input.quantity });
   if (!Array.isArray(rows) || !rows[0]) throw new RestError(500);
   return rows[0];
 }

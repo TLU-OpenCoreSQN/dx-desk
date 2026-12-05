@@ -82,6 +82,16 @@ describe('rest client', () => {
     });
   });
 
+  it('sends the specific name only for "Thiết bị khác"', async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify([sampleRequest]), { status: 201 }));
+    await createRequest({ device_type: 'other', device_name: '  Máy chiếu mini ', reason: 'Cần trình chiếu khi họp', quantity: 1 });
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toEqual({
+      device_type: 'other', device_name: 'Máy chiếu mini', reason: 'Cần trình chiếu khi họp', quantity: 1,
+    });
+    await createRequest({ device_type: 'mouse', device_name: 'bỏ qua', reason: 'Chuột hỏng nút trái', quantity: 1 });
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).not.toHaveProperty('device_name');
+  });
+
   it('guards createRequest against null or empty array responses', async () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 201 }));
     await expect(createRequest({ device_type: 'laptop', reason: 'Cần laptop mới để làm việc', quantity: 1 }))

@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Changed
+- **Thiết bị khác (Other)** device requests now ask for the specific device name (2–120 characters) in the portal
+  form, app 2 and the AI assistant. Migration 040 adds `device_requests.device_name`: required when creating an
+  `other` request, rejected for other types; older unnamed requests keep working. Lists, approvals and the handover
+  PDF show the name.
+- Ticket and device request forms opened from **Gửi yêu cầu** keep that sidebar item highlighted, show the
+  breadcrumb Trang chủ → Gửi yêu cầu → form, and have a **Về Gửi yêu cầu** link. Pages can declare a flow
+  `parent` in their module manifest; it is ignored when the parent's module is disabled.
 - Employees no longer see the **Mở ứng dụng cấp phát (tab mới)** button on the device request page, and the
   assistant no longer points them to `/thiet-bi/`: they submit and follow device requests inside the portal
   (**Gửi yêu cầu**, **Phiếu của tôi**). Agents and Managers keep the button under **Danh sách phiếu** → **Thiết bị**,

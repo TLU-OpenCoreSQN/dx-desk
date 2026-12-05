@@ -38,6 +38,9 @@ test('handover lists the agreed fields in Vietnamese and Vietnam time, without t
   assert.equal(legacy['Người duyệt'], 'Không có thông tin');
   assert.equal(legacy['Thời điểm duyệt'], 'Không có thông tin');
   assert.equal(legacy['Loại thiết bị'], 'tablet');
+  // "Thiết bị khác" in kèm tên cụ thể (migration 040).
+  assert.equal(Object.fromEntries(handoverFields({ ...data, device_type: 'other', device_name: 'Máy chiếu mini' }))['Loại thiết bị'],
+    'Thiết bị khác: Máy chiếu mini');
   assert.equal(handoverKey(id), `device-handover/${id}.pdf`);
   assert.equal(handoverCode(id), 'DX-TB-5A28D48D');
 });

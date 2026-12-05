@@ -22,6 +22,7 @@ import { alertClass, buttonClass, fieldClass as field } from './ui';
 
 export function RequestForm({ onCreated }: { onCreated: (request: DeviceRequest) => void }) {
   const [deviceType, setDeviceType] = useState<DeviceType>('laptop');
+  const [deviceName, setDeviceName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -31,7 +32,7 @@ export function RequestForm({ onCreated }: { onCreated: (request: DeviceRequest)
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const input = { device_type: deviceType, reason, quantity: Number(quantity) };
+    const input = { device_type: deviceType, ...(deviceType === 'other' ? { device_name: deviceName } : {}), reason, quantity: Number(quantity) };
     const found = validateRequest(input);
     setErrors(found);
     setFailure(null);
@@ -42,6 +43,7 @@ export function RequestForm({ onCreated }: { onCreated: (request: DeviceRequest)
       const created = await createRequest(input);
       onCreated(created);
       setReason('');
+      setDeviceName('');
       setQuantity('1');
       setSent(created.id);
     } catch (error) {
@@ -59,6 +61,13 @@ export function RequestForm({ onCreated }: { onCreated: (request: DeviceRequest)
           {Object.entries(DEVICE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </div>
+      {deviceType === 'other' && <div>
+        <label htmlFor="device-name" className="text-sm font-medium">Tên thiết bị cụ thể</label>
+        <input id="device-name" type="text" required maxLength={120} value={deviceName} onChange={event => setDeviceName(event.target.value)}
+          placeholder="Ví dụ: máy chiếu mini, tai nghe chống ồn."
+          aria-invalid={!!errors.device_name} aria-describedby={errors.device_name ? 'device-name-error' : undefined} className={field} />
+        {errors.device_name && <p id="device-name-error" className="mt-1 text-xs text-status-danger">{errors.device_name}</p>}
+      </div>}
       <div>
         <label htmlFor="quantity" className="text-sm font-medium">Số lượng</label>
         <input id="quantity" type="number" min={1} max={10} inputMode="numeric" value={quantity}

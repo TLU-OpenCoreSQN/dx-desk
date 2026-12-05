@@ -39,8 +39,9 @@ import { TICKET_SELECT } from './week4';
 import { likePattern, searchClause, SLA_AT_RISK, SLA_BREACHED, TICKET_ORDER } from './ticket-list';
 
 export async function createUserDeviceRequest(client:PoolClient,body:CreateDeviceRequest){
-  return (await client.query(`INSERT INTO public.device_requests(device_type, reason, quantity)
-    VALUES ($1, $2, $3) RETURNING *`,[body.device_type,body.reason,body.quantity??1])).rows[0];
+  const name = body.device_type === 'other' ? body.device_name?.trim() || null : null;
+  return (await client.query(`INSERT INTO public.device_requests(device_type, device_name, reason, quantity)
+    VALUES ($1, $2, $3, $4) RETURNING *`,[body.device_type,name,body.reason,body.quantity??1])).rows[0];
 }
 
 @Controller('api')
@@ -283,11 +284,11 @@ export class DeskController {
     return this.db.asUser(request.claims, async client => {
       const items = `(
         SELECT 'ticket'::text AS kind, t.id, t.title, t.status, t.priority, c.name AS category_name,
-               NULL::text AS device_type, NULL::integer AS quantity, t.created_at, t.updated_at
+               NULL::text AS device_type, NULL::text AS device_name, NULL::integer AS quantity, t.created_at, t.updated_at
         FROM public.tickets t LEFT JOIN public.categories c ON c.id = t.category_id
         WHERE ($1::uuid IS NULL OR t.requester_id = $1)
         UNION ALL
-        SELECT 'device', d.id, NULL, d.status, NULL, NULL, d.device_type, d.quantity, d.created_at, d.updated_at
+        SELECT 'device', d.id, NULL, d.status, NULL, NULL, d.device_type, d.device_name, d.quantity, d.created_at, d.updated_at
         FROM public.device_requests d
         WHERE ($1::uuid IS NULL OR d.requester_id = $1)
       ) r WHERE ($2::text IS NULL OR r.kind = $2)`;

@@ -61,6 +61,9 @@ test('Employee device creation asks specific missing fields without a proposal o
   assert.equal((await h.execute()).state,'needs_input');assert.equal(h.effects.length,0);assert.match(h.work.input_question,/loại thiết bị.*số lượng.*lý do/);
   assert.ok(!h.events.some(event=>event.type==='proposal'));
   assert.equal(deviceInputQuestion(deviceArgs),null);assert.ok(deviceInputQuestion({...deviceArgs,quantity:'11'}));
+  // "Thiết bị khác" phải có tên cụ thể trước khi gửi.
+  assert.match(deviceInputQuestion({...deviceArgs,device_type:'other'}),/tên thiết bị cụ thể/);
+  assert.equal(deviceInputQuestion({...deviceArgs,device_type:'other',device_name:'Máy chiếu mini'}),null);
 });
 test('an Employee status question cannot trigger a hallucinated reply',async()=>{
   const h=run([{tool_calls:[read()]},{tool_calls:[write()]},{content:'Phiếu vẫn Mới tạo, chưa thay đổi dữ liệu.'}],{question:'Xem trạng thái phiếu của tôi.'});
