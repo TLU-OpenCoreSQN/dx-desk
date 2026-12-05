@@ -518,7 +518,7 @@ function QueueRow({ row, approvals, selected, canClaim, busy, disabled, onPrevie
         <td className={`${cellClass()} order-4 @3xl:order-none`}><StatusBadge status={ticket.status} /></td>
       )}
       {!approvals && <td className={`${cellClass()} order-5 @3xl:order-none`}>
-        <p className={`truncate text-[0.8125rem] ${assignee ? 'font-medium text-content' : 'font-semibold text-status-warning'}`}>{assignee ?? 'Chưa có người nhận'}</p>
+        {assignee && <p className="truncate text-[0.8125rem] font-medium text-content">{assignee}</p>}
         <p className="truncate text-xs text-content-muted">{teamLabel(ticket)}</p>
       </td>}
       <td className={`${cellClass()} order-6 @3xl:order-none`}><SlaRemaining snapshot={sla} risk={risk} /></td>
