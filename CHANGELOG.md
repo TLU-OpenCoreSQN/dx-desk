@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- CI acceptance now checks the complete set of 14 RLS-protected domain tables. Migration 043 adds the
+  missing FORCE RLS setting to notifications and per-user read receipts without changing migration 042.
+  Real PostgreSQL/PostgREST tests cover notification recipients, departments, expiry and read ownership.
+  Browser fixtures include the password-change export and open queue filters before searching; the E2E
+  report utility now carries its source license header.
+
 ### Changed
 - The signed-in home page shows role-scoped work to handle, current-month personal request counts, recent personal
   requests, status notifications and upcoming SLA deadlines. Empty, loading and partial-error states are explicit;

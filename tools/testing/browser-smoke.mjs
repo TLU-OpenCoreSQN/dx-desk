@@ -153,6 +153,7 @@ try {
     export const onSessionLost = f => { listeners.add(f); return () => listeners.delete(f); };
     export const expireSession = () => { token = null; listeners.forEach(f => f()); };
     export const login = async () => {};
+    export const changePassword = async () => {};
     export const logout = async () => expireSession();
     export const parseTokenRoles = () => ['Employee'];
     export const getParsedUsername = () => 'employee.fixture';

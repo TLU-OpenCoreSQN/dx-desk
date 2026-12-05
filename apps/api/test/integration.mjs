@@ -247,12 +247,14 @@ after(async () => {
   await admin.end();
 });
 
-test('TN-02: real database has twelve protected domain tables and reference data', async () => {
+test('TN-02: real database protects every domain table, including notification recipients and reads', async () => {
   const result = await admin.query(`SELECT relname, relrowsecurity, relforcerowsecurity
     FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'`);
-  // W5-08 (migration 012): +knowledge_articles, category_articles, self_service_resolutions.
-  // W5-02 (migration 018): +device_request_events.
-  assert.equal(result.rowCount, 12);
+  assert.deepEqual(result.rows.map(row => row.relname).sort(), [
+    'attachments', 'categories', 'category_articles', 'device_request_events', 'device_requests',
+    'knowledge_articles', 'notification_reads', 'notifications', 'routing_rules',
+    'self_service_resolutions', 'sla_policies', 'teams', 'ticket_events', 'tickets',
+  ].sort());
   assert.ok(result.rows.every(row => row.relrowsecurity && row.relforcerowsecurity));
   // Hợp đồng tuần 3 (migration 003): thêm danh mục access + system-error -> 6 loại active.
   assert.equal((await call(apiUrl, '/api/categories')).body.data.length, 6);
@@ -260,6 +262,29 @@ test('TN-02: real database has twelve protected domain tables and reference data
   const profile = (await call(apiUrl, '/api/me')).body;
   assert.equal(profile.id, users.a.sub);
   assert.equal(profile.assistant_enabled, false);
+});
+
+test('TN-02: notification RLS isolates recipients, departments and per-user read receipts', async () => {
+  const ids = Array.from({ length: 6 }, () => randomUUID());
+  await admin.query(`INSERT INTO public.notifications(id,kind,title,user_id,audience_role,department,actor_id,created_at)
+    VALUES ($1,'ticket_status','For A',$7,NULL,NULL,$8,now()),
+      ($2,'ticket_status','For B',$8,NULL,NULL,$7,now()),
+      ($3,'device_created','For own department',NULL,'Manager',$9,$7,now()),
+      ($4,'device_created','For other department',NULL,'Manager',$10,$7,now()),
+      ($5,'ticket_status','Expired',$7,NULL,NULL,$8,now()-interval '31 days'),
+      ($6,'ticket_status','Own action',$7,NULL,NULL,$7,now())`,
+    [...ids, users.a.sub, users.b.sub, users.manager.department, users.b.department]);
+  const filter = `id=in.(${ids.join(',')})&select=id`;
+  for (const [who, expected] of [['a', [ids[0]]], ['b', [ids[1]]], ['agent', []], ['manager', [ids[2]]]]) {
+    const result = await call(restUrl, `/notifications?${filter}`, who);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body.map(row => row.id), expected, who);
+  }
+  assert.equal((await call(restUrl, '/notification_reads', 'a', { notification_id: ids[0], user_id: users.b.sub })).status, 403);
+  assert.equal((await call(restUrl, '/notification_reads', 'a', { notification_id: ids[1], user_id: users.a.sub })).status, 403);
+  assert.equal((await call(restUrl, '/notification_reads', 'a', { notification_id: ids[0], user_id: users.a.sub })).status, 201);
+  assert.deepEqual((await call(restUrl, `/notification_reads?notification_id=eq.${ids[0]}`, 'b')).body, []);
+  assert.equal((await call(restUrl, `/notification_reads?notification_id=eq.${ids[0]}`, 'a')).body.length, 1);
 });
 test('JWT signature/time/issuer/audience/role validation agrees on API and PostgREST', async () => {
   const other = await generateKeyPair('RS256');
