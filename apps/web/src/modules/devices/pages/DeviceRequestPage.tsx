@@ -145,7 +145,14 @@ const RequestListSkeleton: React.FC = () => (
   </div>
 );
 
-export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+interface DeviceRequestPageProps {
+  embedded?: boolean;
+  /** Liên kết sang ứng dụng 2 (`/thiet-bi/`) chỉ dành cho Agent/Manager xử lý yêu cầu (ADR 0004).
+   *  Nhân viên gửi và theo dõi ngay trong portal, nên mặc định ẩn. */
+  showDeviceAppLink?: boolean;
+}
+
+export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded = false, showDeviceAppLink = false }) => {
   const [requests, setRequests] = useState<DeviceRequest[]>([]);
   const [offset, setOffset] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -323,7 +330,7 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
         </div>
       </div>
 
-      <section aria-labelledby="device-workspace-title" className="flex flex-col gap-3 rounded-lg border border-edge bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+      {showDeviceAppLink && <section aria-labelledby="device-workspace-title" className="flex flex-col gap-3 rounded-lg border border-edge bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h2 id="device-workspace-title" className="text-sm font-semibold text-content">Không gian cấp phát thiết bị</h2>
           <p id="device-workspace-description" className="mt-1 text-sm text-content-muted">
@@ -336,7 +343,7 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
           Mở ứng dụng cấp phát (tab mới)
           <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
         </a>
-      </section>
+      </section>}
 
       {successMessage && (
         <Alert type="success" title="Thành công" onClose={() => setSuccessMessage(null)}>

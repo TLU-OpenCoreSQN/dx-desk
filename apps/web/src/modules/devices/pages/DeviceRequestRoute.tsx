@@ -25,10 +25,11 @@ export function DeviceRequestRoute() {
   const { roles } = useAuth();
   const deskEnabled = useModuleEnabled('desk');
   const [params] = useSearchParams();
-  if (deskEnabled && (roles.includes('Agent') || roles.includes('Manager'))) {
+  const isStaff = roles.includes('Agent') || roles.includes('Manager');
+  if (deskEnabled && isStaff) {
     const next = new URLSearchParams(params);
     next.set('loai', 'thiet-bi');
     return <Navigate to={`/tickets?${next}`} replace />;
   }
-  return <DeviceRequestPage />;
+  return <DeviceRequestPage showDeviceAppLink={isStaff} />;
 }

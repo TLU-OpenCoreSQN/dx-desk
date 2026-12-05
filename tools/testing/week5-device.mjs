@@ -190,7 +190,8 @@ try {
   await check('App 2 reuses the browser SSO session and submits through PostgREST', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
-      let page = await browser.newPage();
+      const context = await browser.newContext();
+      let page = await context.newPage();
       await page.goto(base);
       await page.getByRole('button', { name: 'Đăng nhập hệ thống (SSO)', exact: true }).click();
       await page.locator('#username').fill('employee.a');
@@ -200,10 +201,13 @@ try {
       await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Gửi yêu cầu', exact: true }).click();
       await page.getByRole('link', { name: /Xin cấp thiết bị mới/ }).click();
       const portal = page;
-      const opened = portal.waitForEvent('popup');
-      await portal.getByRole('link', { name: 'Mở ứng dụng cấp phát (tab mới)', exact: true }).click();
-      page = await opened;
+      // Nhân viên gửi đề nghị ngay trong portal: không có nút sang ứng dụng 2 (chỉ Agent/Manager có).
+      await portal.getByRole('heading', { name: 'Đề xuất cấp thiết bị làm việc' }).waitFor();
       assert.equal(new URL(portal.url()).pathname, '/device-requests');
+      assert.equal(await portal.getByRole('link', { name: 'Mở ứng dụng cấp phát (tab mới)', exact: true }).count(), 0);
+      // TN-01: ứng dụng 2 mở trực tiếp trong cùng trình duyệt vẫn dùng lại phiên SSO.
+      page = await context.newPage();
+      await page.goto(base + '/thiet-bi/');
       await page.waitForURL(base + '/thiet-bi/**');
       await page.getByRole('heading', { name: 'Xin cấp thiết bị', exact: true }).waitFor();
       const reason = '[SYNTHETIC W5 browser] Bàn phím thay thế ' + Date.now();

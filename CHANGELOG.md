@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Changed
+- Employees no longer see the **Mở ứng dụng cấp phát (tab mới)** button on the device request page, and the
+  assistant no longer points them to `/thiet-bi/`: they submit and follow device requests inside the portal
+  (**Gửi yêu cầu**, **Phiếu của tôi**). Agents and Managers keep the button under **Danh sách phiếu** → **Thiết bị**,
+  as ADR 0004 describes. App 2 itself, its OIDC client and the TN-01 browser check (now opening `/thiet-bi/`
+  directly) are unchanged.
 - Operational reports add on-demand AI interpretation for Managers: trends, evidence-linked observations and
   improvement suggestions. SQL remains the source of every displayed metric, including completed-week deltas.
   Only aggregates reach the configured chat gateway; no ticket text or employee identities are shared. Provider

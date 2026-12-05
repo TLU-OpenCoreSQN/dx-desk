@@ -29,7 +29,10 @@ const auth = vi.hoisted(() => ({ roles: ['Manager'] as UserRole[] }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../modules/desk/pages/MyRequestsPage', () => ({ MyRequestsPage: () => <p>Tất cả phiếu thử nghiệm</p> }));
 vi.mock('../modules/desk/pages/TicketListPage', () => ({ TicketListPage: () => <p>Danh sách báo lỗi thử nghiệm</p> }));
-vi.mock('../modules/devices/pages/DeviceRequestPage', () => ({ DeviceRequestPage: () => <p>Danh sách thiết bị thử nghiệm</p> }));
+vi.mock('../modules/devices/pages/DeviceRequestPage', () => ({
+  DeviceRequestPage: ({ showDeviceAppLink = false }: { showDeviceAppLink?: boolean }) =>
+    <p data-app-link={String(showDeviceAppLink)}>Danh sách thiết bị thử nghiệm</p>,
+}));
 
 function Navigation() {
   const location = useLocation(), navigate = useNavigate();
@@ -59,7 +62,7 @@ it('switches staff lists, keeps ticket filters and restores the prior choice thr
 });
 it('opens the selected device list directly after a reload', async () => {
   open('/tickets?loai=thiet-bi');
-  expect(await screen.findByText('Danh sách thiết bị thử nghiệm')).toBeInTheDocument();
+  expect(await screen.findByText('Danh sách thiết bị thử nghiệm')).toHaveAttribute('data-app-link', 'true');
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Danh sách phiếu');
 });
 it.each(['Agent', 'Manager'] as const)('preserves old device form links for %s in the combined workspace', async role => {
@@ -70,7 +73,8 @@ it.each(['Agent', 'Manager'] as const)('preserves old device form links for %s i
 it('keeps employee submission links but sends employee staff-list links to the personal list', async () => {
   auth.roles = ['Employee'];
   const view = open('/device-requests?tao=1');
-  expect(await screen.findByText('Danh sách thiết bị thử nghiệm')).toBeInTheDocument();
+  // Nhân viên gửi và theo dõi trong portal, không được dẫn sang ứng dụng 2.
+  expect(await screen.findByText('Danh sách thiết bị thử nghiệm')).toHaveAttribute('data-app-link', 'false');
   expect(screen.queryByRole('group',{name:'Lọc theo loại yêu cầu'})).not.toBeInTheDocument();
   view.unmount(); open('/tickets');
   expect(await screen.findByText('Danh sách cá nhân')).toBeInTheDocument();
@@ -81,7 +85,7 @@ it('does not expose a disabled device module and keeps devices usable when desk 
   expect(screen.queryByRole('button', { name: 'Thiết bị' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Tất cả' })).not.toBeInTheDocument();
   view.unmount(); open('/device-requests', new Set(['devices']));
-  expect(await screen.findByText('Danh sách thiết bị thử nghiệm')).toBeInTheDocument();
+  expect(await screen.findByText('Danh sách thiết bị thử nghiệm')).toHaveAttribute('data-app-link', 'true');
   expect(screen.getByLabelText('Đường dẫn')).toHaveTextContent('/device-requests');
 });
 

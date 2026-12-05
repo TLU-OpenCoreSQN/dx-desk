@@ -155,11 +155,12 @@ edition in use has no free OIDC SSO by default.
 ## 5. Device requests and handover records
 
 1. To ask for a new or additional device, choose **Gửi yêu cầu** → **Xin cấp thiết bị mới** (request a new device);
-   the form opens directly. Your requests also appear in **Phiếu của tôi**. Managers and IT open
-   **Yêu cầu thiết bị** in the sidebar to see the requests they handle. For the dedicated workspace with
-   approval and handover actions, choose **Mở ứng dụng cấp phát (tab mới)**. It opens `/thiet-bi/` in a new tab
-   using the same account and request data; it may pass through the sign-in page. Choose the type and quantity
-   and write a reason. **Về yêu cầu thiết bị** returns to the portal's device page.
+   the form opens directly inside the portal. Choose the type and quantity and write a reason. Your requests also
+   appear in **Phiếu của tôi**. Employees do everything here and are not sent to a separate application.
+   Managers and IT see the requests they handle under **Danh sách phiếu** → **Thiết bị**. Only they get the
+   **Mở ứng dụng cấp phát (tab mới)** button, which opens the dedicated workspace `/thiet-bi/` (app 2) with the
+   approval and handover actions, using the same account and request data; it may pass through the sign-in page.
+   **Về yêu cầu thiết bị** returns to the portal's device page.
 2. Send once and follow the request number and status. The request is tied to the department configured on your
    account.
 3. A Manager of the same department approves, or rejects with a reason. IT prepares and confirms the handover with

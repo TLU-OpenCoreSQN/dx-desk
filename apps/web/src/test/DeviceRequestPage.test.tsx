@@ -69,10 +69,8 @@ describe('DeviceRequestPage Component', () => {
 
     renderComponent();
 
-    const workspace = screen.getByRole('link', { name: 'Mở ứng dụng cấp phát (tab mới)' });
-    expect(workspace).toHaveAttribute('href', '/thiet-bi/');
-    expect(workspace).toHaveAttribute('target', '_blank');
-    expect(workspace).toHaveAttribute('rel', 'noopener noreferrer');
+    // Mặc định (nhân viên): không có lối sang ứng dụng 2.
+    expect(screen.queryByRole('link', { name: 'Mở ứng dụng cấp phát (tab mới)' })).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('Máy tính xách tay (Laptop)')).toBeInTheDocument();
@@ -81,6 +79,21 @@ describe('DeviceRequestPage Component', () => {
       ).toBeInTheDocument();
       expect(screen.getByText('Chờ xử lý')).toBeInTheDocument();
     });
+  });
+
+  it('shows the app 2 workspace link only when asked for staff', async () => {
+    vi.spyOn(apiService, 'getDeviceRequests').mockResolvedValue(emptyPage);
+    render(
+      <MemoryRouter>
+        <DeviceRequestPage showDeviceAppLink />
+      </MemoryRouter>
+    );
+
+    const workspace = screen.getByRole('link', { name: 'Mở ứng dụng cấp phát (tab mới)' });
+    expect(workspace).toHaveAttribute('href', '/thiet-bi/');
+    expect(workspace).toHaveAttribute('target', '_blank');
+    expect(workspace).toHaveAttribute('rel', 'noopener noreferrer');
+    await waitFor(() => expect(apiService.getDeviceRequests).toHaveBeenCalled());
   });
 
   it('validates minimum reason length and integer quantity', async () => {
