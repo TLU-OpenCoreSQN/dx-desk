@@ -18,6 +18,7 @@ The product returns fixed Vietnamese error messages; they are quoted verbatim be
 12. [Device requests and approval flow (W5-02, migration 018)](#12-device-requests-and-approval-flow-w5-02-migration-018)
 13. [Device handover records (W5-03, migration 019)](#13-device-handover-records-w5-03-migration-019)
 14. [Desk assistant (W6-03)](#14-desk-assistant-w6-03)
+15. [My requests: tickets and device requests together](#15-my-requests-tickets-and-device-requests-together)
 
 ## 1. Server-side ticket search and filters (unreleased)
 
@@ -553,3 +554,17 @@ extracted from the ticket, and the priority they can set is limited to `low`, `n
 attributes are updated only on confirmation.
 After confirming, the interface reloads the ticket and history to show `ai_suggestion_applied` with the
 `actor_type` written by the backend.
+
+## 15. My requests: tickets and device requests together
+
+`GET /api/my-requests` (JWT) backs the **Phiếu của tôi** (my requests) page: support tickets and device requests
+that **the caller submitted**, newest first, in one paginated list. Every role, Agent and Manager included, sees
+only their own items here, even where RLS lets them read more (a Manager's department requests, an Agent's
+queue); those stay on their own pages. The query still runs through `db.asUser`, so RLS applies on top.
+
+- Parameters: `limit` (1..100, default 25), `offset`, `kind=ticket|device` (optional; any other value returns 400).
+- Response: `{ data, total, limit, offset }`; `total` is counted after the `kind` filter.
+- Each item is a summary: `kind`, `id`, `status`, `created_at`, `updated_at`; tickets also carry `title`,
+  `priority`, `category_name`; device requests carry `device_type`, `quantity` (the other fields are `null`).
+  `status` keeps the value of its own state machine (ticket or device request). Details stay on
+  `GET /api/tickets/:id` and the device request pages.

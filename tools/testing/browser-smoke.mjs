@@ -279,8 +279,8 @@ try {
     await page.screenshot({ path: resolve(reportDir, 'web-desktop-ticket.png'), fullPage: true });
   });
   await check('Device form submits only allowed fields', async () => {
-    await page.getByRole('link', { name: 'Yêu cầu cấp thiết bị', exact: true }).click();
-    await page.getByRole('button', { name: 'Gửi yêu cầu mới' }).click();
+    await page.getByRole('link', { name: 'Gửi yêu cầu', exact: true }).click();
+    await page.getByRole('link', { name: /Xin cấp thiết bị mới/ }).click();
     // Radio sr-only nằm dưới thẻ chọn: bấm vào thẻ (label) như người dùng, rồi xác nhận radio đã chọn.
     const deviceTypes = page.getByRole('group', { name: /Loại thiết bị/ });
     await deviceTypes.getByText('Màn hình máy tính (Monitor)', { exact: true }).click();

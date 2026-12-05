@@ -48,6 +48,18 @@ describe('DeviceRequestPage Component', () => {
       </MemoryRouter>
     );
 
+  it('mở sẵn biểu mẫu khi vào từ "Gửi yêu cầu" (?tao=1)', async () => {
+    vi.spyOn(apiService, 'getDeviceRequests').mockResolvedValue(emptyPage);
+    render(
+      <MemoryRouter initialEntries={['/device-requests?tao=1']}>
+        <DeviceRequestPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('heading', { name: 'Đề xuất cấp thiết bị làm việc' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Đóng biểu mẫu' })).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(apiService.getDeviceRequests).toHaveBeenCalled());
+  });
+
   it('renders device requests list from server', async () => {
     vi.spyOn(apiService, 'getDeviceRequests').mockResolvedValue({
       data: mockDeviceRequests,

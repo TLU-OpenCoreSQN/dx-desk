@@ -16,6 +16,7 @@
 // limitations under the License.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   ChevronLeft,
@@ -151,7 +152,9 @@ export const DeviceRequestPage: React.FC = () => {
   const [error, setError] = useState<unknown>(null);
 
   // Form states
-  const [showForm, setShowForm] = useState<boolean>(false);
+  // "Gửi yêu cầu" → "Xin cấp thiết bị" mở thẳng biểu mẫu bằng ?tao=1.
+  const [searchParams] = useSearchParams();
+  const [showForm, setShowForm] = useState<boolean>(() => searchParams.get('tao') === '1');
   const [deviceType, setDeviceType] = useState<DeviceType>('laptop');
   const [reason, setReason] = useState<string>('');
   const [quantityText, setQuantityText] = useState<string>('1');

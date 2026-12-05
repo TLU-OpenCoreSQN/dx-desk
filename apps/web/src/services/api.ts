@@ -23,6 +23,8 @@ import {
   DeviceRequest,
   HealthResponse,
   KnowledgeArticle,
+  MyRequestItem,
+  MyRequestKind,
   PaginatedResponse,
   SelfServiceRecord,
   Ticket,
@@ -273,6 +275,20 @@ export async function getDeviceRequests(
     `/device-requests?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`,
     { method: 'GET' }
   );
+}
+
+/**
+ * "Phiếu của tôi": phiếu hỗ trợ và yêu cầu thiết bị do chính người dùng gửi.
+ * GET /api/my-requests?limit=25&offset=0&kind=ticket|device
+ */
+export async function getMyRequests(
+  limit = 25,
+  offset = 0,
+  kind?: MyRequestKind
+): Promise<PaginatedResponse<MyRequestItem>> {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (kind) query.set('kind', kind);
+  return request<PaginatedResponse<MyRequestItem>>(`/my-requests?${query}`, { method: 'GET' });
 }
 
 /**

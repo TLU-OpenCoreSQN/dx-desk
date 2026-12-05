@@ -35,6 +35,7 @@ import { createTicket, getCategories, uploadAttachment } from '../../../services
 import { ATTACHMENT_TYPES, fileError } from '../../../lib/attachments';
 import { Category, RequirementField, TicketPriority } from '../../../types/api';
 import { useAuth } from '../../../contexts/AuthContext';
+import { requestListHome } from '../../../lib/requestHome';
 import { Alert } from '../../../components/common/Alert';
 import { Button, buttonClass } from '../../../components/common/Button';
 import { Modal } from '../../../components/common/Modal';
@@ -185,7 +186,7 @@ export const CreateTicketPage: React.FC = () => {
     []
   );
 
-  // Hủy bỏ: chỉ hỏi lại khi người dùng đã nhập gì đó; luôn quay về danh sách phiếu
+  // Hủy bỏ: chỉ hỏi lại khi người dùng đã nhập gì đó; luôn quay về danh sách (theo vai trò)
   // (không dùng navigate(-1) vì trang có thể được mở trực tiếp, không có lịch sử).
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   // Nội dung chữ được lưu nháp; tệp đính kèm thì không (chỉ giữ trong phiên trang này).
@@ -195,7 +196,8 @@ export const CreateTicketPage: React.FC = () => {
     Object.values(fieldValues).some((v) => v.trim().length > 0);
   const hasUnsavedInput = hasDraftContent || attachmentFile !== null;
 
-  const leaveToTicketList = () => navigate('/tickets');
+  const listHome = requestListHome(roles);
+  const leaveToTicketList = () => navigate(listHome.to);
 
   const handleCancel = () => {
     if (hasUnsavedInput) setCancelDialogOpen(true);
@@ -424,13 +426,13 @@ export const CreateTicketPage: React.FC = () => {
   return (
     <div className="w-full space-y-5">
       {/* Top Header */}
-      {/* Luôn về danh sách phiếu: trang có thể được mở trực tiếp, không có lịch sử để quay lại. */}
+      {/* Luôn về danh sách: trang có thể được mở trực tiếp, không có lịch sử để quay lại. */}
       <Link
-        to="/tickets"
+        to={listHome.to}
         className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-1 text-[0.8125rem] font-medium text-content-muted transition-colors duration-150 hover:text-primary-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Về danh sách phiếu
+        {listHome.label}
       </Link>
 
       <div>

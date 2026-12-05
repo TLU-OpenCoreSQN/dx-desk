@@ -65,6 +65,11 @@ export class ListQuery {
   @IsOptional() @Transform(({ value }) => Number(value)) @IsInt() @Min(0) @Max(100000)
   offset: number = 0;
 }
+/** "Phiếu của tôi": danh sách gộp phiếu hỗ trợ và yêu cầu thiết bị do chính người gọi gửi. */
+export const MY_REQUEST_KINDS = ['ticket', 'device'] as const;
+export class MyRequestsQuery extends ListQuery {
+  @IsOptional() @IsIn(MY_REQUEST_KINDS) kind?: typeof MY_REQUEST_KINDS[number];
+}
 
 /**
  * W3-06: body JSON { file_name, content_type, content_base64 } đã chốt trong contract.

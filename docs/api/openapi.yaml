@@ -851,6 +851,36 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /my-requests:
+    get:
+      operationId: listMyRequests
+      description: >-
+        "Phiếu của tôi": phiếu hỗ trợ và yêu cầu thiết bị do chính người gọi gửi, mới nhất trước.
+        Vai trò nào cũng chỉ thấy đồ của mình ở đây; RLS vẫn áp dụng.
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+        - name: kind
+          in: query
+          required: false
+          schema: { type: string, enum: [ ticket, device ] }
+      responses:
+        "200":
+          description: Danh sách gộp đã phân trang; total đếm sau bộ lọc kind
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data, total, limit, offset ]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/MyRequestItem" }
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /device-requests:
     get:
       operationId: listDeviceRequests
@@ -1345,6 +1375,20 @@ components:
           type: string
           format: date-time
           nullable: true
+    MyRequestItem:
+      type: object
+      required: [ kind, id, status, created_at, updated_at ]
+      properties:
+        kind: { type: string, enum: [ ticket, device ] }
+        id: { type: string, format: uuid }
+        status: { type: string, description: Trạng thái theo máy trạng thái của loại tương ứng }
+        title: { type: string, nullable: true, description: Chỉ phiếu hỗ trợ }
+        priority: { type: string, nullable: true, enum: [ low, normal, high, critical, null ] }
+        category_name: { type: string, nullable: true }
+        device_type: { type: string, nullable: true, enum: [ laptop, monitor, keyboard, mouse, other, null ] }
+        quantity: { type: integer, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     DeviceRequest:
       type: object
       properties:

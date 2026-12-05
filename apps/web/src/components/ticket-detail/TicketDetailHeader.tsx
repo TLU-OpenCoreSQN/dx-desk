@@ -21,6 +21,8 @@ import { ArrowLeft, Calendar, Clock, RefreshCw, Tag, User, UserCheck, Users } fr
 import { Ticket, Category } from '../../types/api';
 import { PriorityBadge, StatusBadge } from '../common/Badge';
 import { Button } from '../common/Button';
+import { useAuth } from '../../contexts/AuthContext';
+import { requestListHome } from '../../lib/requestHome';
 
 export interface TicketDetailNavProps {
   isRefreshing?: boolean;
@@ -46,15 +48,17 @@ const formatDateTime = (isoString?: string): string => {
 };
 
 /** Hàng điều hướng trên cùng, trải hết chiều rộng trang (trên lưới nội dung và cột thao tác). */
-export const TicketDetailNav: React.FC<TicketDetailNavProps> = ({ isRefreshing = false, onRefresh }) => (
+export const TicketDetailNav: React.FC<TicketDetailNavProps> = ({ isRefreshing = false, onRefresh }) => {
+  const listHome = requestListHome(useAuth().roles);
+  return (
   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-2">
     {/* Liên kết thật tới danh sách: trang chi tiết thường được mở trực tiếp từ thông báo. */}
     <Link
-      to="/tickets"
+      to={listHome.to}
       className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-1 text-[0.8125rem] font-medium text-content-muted transition-colors duration-150 hover:text-primary-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-      Về danh sách phiếu
+      {listHome.label}
     </Link>
 
     <Button
@@ -67,7 +71,8 @@ export const TicketDetailNav: React.FC<TicketDetailNavProps> = ({ isRefreshing =
       {isRefreshing ? 'Đang làm mới...' : 'Làm mới'}
     </Button>
   </div>
-);
+  );
+};
 
 /** Thẻ tiêu đề phiếu: trạng thái, ưu tiên, mã, tiêu đề và thông tin chính. */
 export const TicketDetailHeader: React.FC<TicketDetailHeaderProps> = ({ ticket, category }) => {

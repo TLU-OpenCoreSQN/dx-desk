@@ -177,6 +177,21 @@ export interface CreateDeviceRequestPayload {
   quantity?: number;
 }
 
+/** Một dòng của "Phiếu của tôi" (GET /api/my-requests): phiếu hỗ trợ hoặc yêu cầu thiết bị. */
+export type MyRequestKind = 'ticket' | 'device';
+export interface MyRequestItem {
+  kind: MyRequestKind;
+  id: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  title: string | null;
+  priority: TicketPriority | null;
+  category_name: string | null;
+  device_type: DeviceType | null;
+  quantity: number | null;
+}
+
 export interface PaginatedResponse<T> {
   data: T[];
   limit: number;

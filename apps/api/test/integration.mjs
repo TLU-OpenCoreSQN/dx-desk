@@ -342,6 +342,31 @@ test('device requests share ownership RLS and reject approval/quantity injection
   assert.equal((await call(apiUrl, '/api/device-requests', 'a', { ...body, quantity: 0 })).status, 400);
   assert.equal((await call(restUrl, '/device_requests', 'a', { ...body, status: 'approved' })).status, 403);
 });
+test('my-requests merges own tickets and device requests, never other people\'s', async () => {
+  const ticket = await create('a', 'Phiếu gộp vào Phiếu của tôi');
+  const device = (await call(apiUrl, '/api/device-requests', 'a',
+    { device_type: 'monitor', reason: 'Cần màn hình phụ để làm việc', quantity: 2 })).body;
+  const mine = (await call(apiUrl, '/api/my-requests?limit=100', 'a')).body;
+  const kindOf = id => mine.data.find(row => row.id === id)?.kind;
+  assert.equal(kindOf(ticket.id), 'ticket');
+  assert.equal(kindOf(device.id), 'device');
+  assert.equal(mine.total, mine.data.length);
+  const deviceRow = mine.data.find(row => row.id === device.id);
+  assert.equal(deviceRow.device_type, 'monitor');
+  assert.equal(deviceRow.quantity, 2);
+  assert.equal(deviceRow.title, null);
+  const times = mine.data.map(row => Date.parse(row.created_at));
+  assert.deepEqual(times, [...times].sort((x, y) => y - x));
+  const onlyDevices = (await call(apiUrl, '/api/my-requests?kind=device&limit=100', 'a')).body.data;
+  assert.ok(onlyDevices.length > 0 && onlyDevices.every(row => row.kind === 'device'));
+  // Manager đọc được yêu cầu thiết bị của đơn vị, nhưng "Phiếu của tôi" chỉ có đồ của chính mình.
+  for (const key of ['b', 'manager']) {
+    const rows = (await call(apiUrl, '/api/my-requests?limit=100', key)).body.data;
+    assert.ok(!rows.some(row => row.id === ticket.id || row.id === device.id), key);
+  }
+  assert.equal((await call(apiUrl, '/api/my-requests?kind=other', 'a')).status, 400);
+  assert.equal((await call(apiUrl, '/api/my-requests', null)).status, 401);
+});
 test('audit and attachments cannot be forged; other employee cannot read related metadata', async () => {
   const ticket = await create('a', 'Ticket có tệp đính kèm');
   await admin.query(`INSERT INTO public.attachments(ticket_id,uploaded_by,file_name,object_key,content_type,size_bytes)

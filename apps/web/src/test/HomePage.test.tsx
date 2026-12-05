@@ -125,9 +125,10 @@ describe('HomePage Component', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: /manager.1/ })).toBeInTheDocument();
     expect(screen.getByText('Quản lý')).toBeInTheDocument();
-    expect(screen.getByText('Phiếu yêu cầu IT')).toBeInTheDocument();
-    expect(screen.getByText('Gửi sự cố mới')).toBeInTheDocument();
-    expect(screen.getByText('Yêu cầu cấp thiết bị')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Danh sách phiếu/ })).toHaveAttribute('href', '/tickets');
+    expect(screen.getByRole('link', { name: /Gửi yêu cầu/ })).toHaveAttribute('href', '/gui-yeu-cau');
+    expect(screen.getByRole('link', { name: /Phiếu của tôi/ })).toHaveAttribute('href', '/phieu-cua-toi');
+    expect(screen.getByRole('link', { name: /Yêu cầu thiết bị/ })).toHaveAttribute('href', '/device-requests');
     expect(screen.getByRole('link', { name: /Bảng việc kỹ thuật viên/ })).toHaveAttribute('href', '/work-queue');
     expect(screen.getByRole('link', { name: /Phê duyệt phiếu hỗ trợ/ })).toHaveAttribute('href', '/approvals');
     expect(screen.getByRole('link', { name: /Báo cáo vận hành/ })).toHaveAttribute('href', '/bao-cao');
@@ -153,7 +154,10 @@ describe('HomePage Component', () => {
 
     renderComponent();
 
-    expect(screen.getByRole('link', { name: /Gửi sự cố mới/ })).toHaveAttribute('href', '/tickets/new');
+    expect(screen.getByRole('link', { name: /Gửi yêu cầu/ })).toHaveAttribute('href', '/gui-yeu-cau');
+    expect(screen.getByRole('link', { name: /Phiếu của tôi/ })).toHaveAttribute('href', '/phieu-cua-toi');
+    expect(screen.queryByRole('link', { name: /Danh sách phiếu/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Yêu cầu thiết bị/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Bảng việc kỹ thuật viên/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Phê duyệt phiếu hỗ trợ/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Công việc vận hành')).not.toBeInTheDocument();

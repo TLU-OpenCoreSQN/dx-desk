@@ -84,7 +84,8 @@ export function navEntries(modules: readonly ModuleManifest[], viewer: Viewer): 
   for (const m of modules) {
     if (!canAccess(m.access, viewer)) continue;
     for (const page of m.pages) {
-      if (page.nav && canAccess(page.access, viewer) && (page.when?.(viewer.profile ?? null) ?? true)) {
+      const navAccess = page.nav?.access ? strictestAccess(page.access, page.nav.access) : page.access;
+      if (page.nav && canAccess(navAccess, viewer) && (page.when?.(viewer.profile ?? null) ?? true)) {
         entries.push({ ...page.nav, moduleId: m.id, to: page.nav.to ?? `/${page.path}`, external: false });
       }
     }

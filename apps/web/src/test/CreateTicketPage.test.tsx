@@ -37,6 +37,7 @@ const renderWithRoutes = () => {
       <Routes>
         <Route path="/" element={<p>Trang chủ đích</p>} />
         <Route path="/tickets" element={<p>Danh sách phiếu đích</p>} />
+        <Route path="/phieu-cua-toi" element={<p>Phiếu của tôi đích</p>} />
         <Route path="/tickets/new" element={<CreateTicketPage />} />
       </Routes>
     </MemoryRouter>
@@ -471,7 +472,7 @@ describe('W5-08 gợi ý bài Wiki và lượt tự phục vụ', () => {
     renderWithRoutes();
     await waitFor(() => expect(screen.getByText('Phần cứng máy tính (HW)')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Hủy bỏ' }));
-    expect(await screen.findByText('Danh sách phiếu đích')).toBeInTheDocument();
+    expect(await screen.findByText('Phiếu của tôi đích')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -496,7 +497,7 @@ describe('W5-08 gợi ý bài Wiki và lượt tự phục vụ', () => {
     expect(await screen.findByText('Bạn đã chọn tệp đính kèm nhưng chưa gửi phiếu.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Giữ nháp và rời trang' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Bỏ tệp và rời trang' }));
-    expect(await screen.findByText('Danh sách phiếu đích')).toBeInTheDocument();
+    expect(await screen.findByText('Phiếu của tôi đích')).toBeInTheDocument();
   });
 
   it('"Giữ nháp và rời trang" lưu nháp; "Xóa nháp và rời trang" xóa nháp', async () => {
@@ -505,7 +506,7 @@ describe('W5-08 gợi ý bài Wiki và lượt tự phục vụ', () => {
     fireEvent.change(screen.getByLabelText(/Tiêu đề phiếu/), { target: { value: 'Nháp cần giữ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Hủy bỏ' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Giữ nháp và rời trang' }));
-    expect(await screen.findByText('Danh sách phiếu đích')).toBeInTheDocument();
+    expect(await screen.findByText('Phiếu của tôi đích')).toBeInTheDocument();
     expect(readDraft('user-1')?.title).toBe('Nháp cần giữ');
     first.unmount();
 
@@ -513,7 +514,7 @@ describe('W5-08 gợi ý bài Wiki và lượt tự phục vụ', () => {
     await waitFor(() => expect(screen.getByLabelText(/Tiêu đề phiếu/)).toHaveValue('Nháp cần giữ'));
     fireEvent.click(screen.getByRole('button', { name: 'Hủy bỏ' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Xóa nháp và rời trang' }));
-    expect(await screen.findByText('Danh sách phiếu đích')).toBeInTheDocument();
+    expect(await screen.findByText('Phiếu của tôi đích')).toBeInTheDocument();
     expect(readDraft('user-1')).toBeNull();
   });
 
