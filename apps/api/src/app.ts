@@ -33,6 +33,7 @@ import { AutomationGuard } from './service-auth';
 import { AutomationController, WorkQueueController } from './week4';
 import { KnowledgeController } from './knowledge';
 import { AnalyticsController } from './analytics';
+import { AnalyticsAnalysisService } from './analytics-analysis';
 import { LinkedDataController } from './linked-data';
 import { OutboxDispatcher } from './outbox-dispatcher';
 import { AssistantToolsController } from './assistant-tools';
@@ -73,7 +74,7 @@ class Errors implements ExceptionFilter {
     WorkQueueController, AutomationController, KnowledgeController, AnalyticsController,
     DeviceHandoverController, DeviceHandoverContentController, LinkedDataController, AgentReadController, AssistantToolsController, TicketAiSuggestionController,
     AssistantSessionsController, InternalAssistantSessionsController, EmployeeImportController],
-  providers: [Database, JwtGuard, AutomationGuard, OutboxDispatcher, EmployeeImportService],
+  providers: [Database, JwtGuard, AutomationGuard, OutboxDispatcher, EmployeeImportService, AnalyticsAnalysisService],
 })
 export class AppModule {}
 

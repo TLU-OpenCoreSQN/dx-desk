@@ -23,6 +23,7 @@ import { AccessNotice } from '../../../components/common/AccessNotice';
 import { Alert } from '../../../components/common/Alert';
 import { Button } from '../../../components/common/Button';
 import { Skeleton } from '../../../components/common/Skeleton';
+import { AnalyticsAnalysisPanel } from '../components/AnalyticsAnalysisPanel';
 
 export function ManagerAnalyticsPage() {
   const { roles } = useAuth();
@@ -59,6 +60,7 @@ export function ManagerAnalyticsPage() {
           Tải lại báo cáo
         </Button>
       </div>
+      <AnalyticsAnalysisPanel key={attempt} />
       {state.error ? (
         <Alert type="error" title="Không tải được báo cáo">
           <p>{state.error}</p>

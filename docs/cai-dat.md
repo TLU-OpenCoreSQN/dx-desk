@@ -469,6 +469,17 @@ unrelated synthetic import does not hide the most recent complete VPN scenario. 
 be loaded into a `dxdesk_demo*` or `dxdesk_test*` database; do not bypass that guard to populate a live `dxdesk`
 database. See [the data card](data/README.md) for the review dataset and its fixed reference time.
 
+### AI interpretation in operational reports
+
+In the full profile, Managers can open **Báo cáo vận hành** and select **Phân tích số liệu**.
+It uses the same server-side chat connection as the assistant: `AI_API_BASE_URL`, `AI_API_KEY` and
+`ASSISTANT_CHAT_MODEL` in the ignored local `.env`. No embedding provider is required for reports.
+Run the normal migration/upgrade procedure to apply migration 039, then rebuild/restart the API and web.
+No additional provider subscription, container or JavaScript dependency is introduced.
+If the gateway key expires, update it locally and restart the API; the SQL cards and Metabase still work.
+Only aggregate statistics are sent to the configured gateway. See [API contract](api/contract.md#ai-interpretation-of-sql-reports)
+for access scope, metric definitions, limits and failure behavior. Do not commit keys or provider responses.
+
 ## 10. Migrations and upgrades
 
 Migrations have checksums and the ledger `migration_meta.applied`, and each file is applied atomically.

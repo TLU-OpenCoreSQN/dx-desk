@@ -35,7 +35,9 @@ const issuer = 'https://test.invalid/realms/fixture';
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'gateway-fixture', alg: 'RS256', use: 'sig' };
 const upstream = createServer((request, response) => {
-  response.setHeader('Content-Type', 'application/json'); response.end('{"upstream":true}');
+  const reply=()=>{response.setHeader('Content-Type', 'application/json'); response.end('{"upstream":true}');};
+  if(request.url==='/api/analytics/analysis')setTimeout(reply,7000);
+  else reply();
 });
 upstream.listen(0, '0.0.0.0'); await once(upstream, 'listening');
 const probe = createServer(); probe.listen(0, '127.0.0.1'); await once(probe, 'listening');
@@ -92,6 +94,11 @@ try {
       assert.equal((await call(path, jwt(), { method:'POST' })).status, 200);
     }
   });
+  await check('analytics analysis keeps JWT verification and waits for a slow model beyond the ordinary API timeout',async()=>{
+    assert.equal((await call('/api/analytics/analysis',undefined,{method:'POST'})).status,401);
+    const response=await call('/api/analytics/analysis',jwt(),{method:'POST'});
+    assert.equal(response.status,200);assert.deepEqual(await response.json(),{upstream:true});
+  });
   for (const path of ['/api/me', '/rest/categories']) {
     await check(`${path}: valid JWT reaches upstream; invalid claims/signature rejected at gateway`, async () => {
       assert.equal((await call(path, jwt())).status, 200);
@@ -105,7 +112,9 @@ try {
   await new Promise(r => setTimeout(r, 1200));
   await check('API and REST have runtime rate limits', async () => {
     for (const path of ['/api/me', '/rest/categories']) {
-      const statuses = await Promise.all(Array.from({ length: 70 }, async () => (await call(path, jwt())).status));
+      // Reuse a session token so synchronous signing cannot throttle the test burst.
+      const burstToken = jwt();
+      const statuses = await Promise.all(Array.from({ length: 70 }, async () => (await call(path, burstToken)).status));
       assert.ok(statuses.includes(429), `${path} must reject burst traffic`);
       assert.ok(statuses.every(code => [200,429].includes(code)));
       await new Promise(r => setTimeout(r, 1200));
