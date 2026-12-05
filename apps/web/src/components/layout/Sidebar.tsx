@@ -90,6 +90,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const flowParent = activeNavParent(pathname, modules);
   const mainLinks = entries.filter((entry) => entry.section !== 'resources');
   const resourceLinks = entries.filter((entry) => entry.section === 'resources');
+  const personalSet = new Set(['/', '/gui-yeu-cau', '/phieu-cua-toi', '/tro-ly']);
+  const personalLinks = mainLinks.filter((entry) => personalSet.has(entry.to));
+  const operationLinks = mainLinks.filter((entry) => !personalSet.has(entry.to));
 
   const renderContent = (isMobile = false) => {
     const isCompact = !isMobile && collapsed;
@@ -102,11 +105,11 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         rel={to==='/thiet-bi/'?'noopener noreferrer':undefined}
         title={isCompact ? label : undefined}
         aria-label={label}
-        className={`group flex items-center gap-3 px-3 py-2.5 rounded-md border-l-2 border-transparent text-sm font-medium transition-colors duration-150 min-h-[40px] text-content-muted hover:bg-state-hover hover:text-content ${
+        className={`group flex items-center gap-2.5 px-2.5 py-2 lg:py-1.5 rounded-md border-l-2 border-transparent text-sm font-medium transition-colors duration-150 min-h-[40px] lg:min-h-9 text-content-muted hover:bg-state-hover hover:text-content ${
           isCompact ? 'justify-center px-2' : ''
         }`}
       >
-        <Icon size={18} aria-hidden="true" className="shrink-0" />
+        <Icon size={17} aria-hidden="true" className="shrink-0" />
         {!isCompact && <span className="truncate">{label}</span>}
       </a>
     ) : (
@@ -118,7 +121,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         title={isCompact ? label : undefined}
         aria-label={label}
         className={({ isActive }) =>
-          `group flex items-center gap-3 px-3 py-2.5 rounded-md border-l-2 text-sm font-medium transition-colors duration-150 min-h-[40px] ${
+          `group flex items-center gap-2.5 px-2.5 py-2 lg:py-1.5 rounded-md border-l-2 text-sm font-medium transition-colors duration-150 min-h-[40px] lg:min-h-9 ${
             isCompact ? 'justify-center px-2' : ''
           } ${
             isActive || to === flowParent
@@ -128,7 +131,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         }
       >
         <Icon
-          size={18}
+          size={17}
           aria-hidden="true"
           className="shrink-0"
         />
@@ -139,21 +142,19 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     return (
       <div className="dx-sidebar h-full bg-surface-sidebar flex flex-col text-content border-r border-edge select-none">
         {/* Section title / header */}
-        <div className="p-3 pb-2 flex items-center justify-between">
+        <div className="px-3 py-2 border-b border-edge-subtle flex items-center justify-between min-h-[42px]">
           {!isCompact && (
-            <div className="flex items-center gap-1.5 px-2 mt-1">
-              <p className="text-xs font-semibold text-content-subtle">
-                Hỗ trợ IT
-              </p>
-            </div>
+            <p className="px-1 text-xs font-semibold text-content-subtle">
+              Không gian làm việc
+            </p>
           )}
           {!isMobile && (
             <button
               type="button"
               onClick={() => setCollapsed((prev) => !prev)}
               aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-              title={collapsed ? 'Mở rộng thanh bên (256px)' : 'Thu gọn thanh bên (56px)'}
-              className={`p-2 rounded-md text-content-muted hover:text-content hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors ${
+              title={collapsed ? 'Mở rộng thanh bên (240px)' : 'Thu gọn thanh bên (56px)'}
+              className={`p-1.5 rounded-md text-content-muted hover:text-content hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors ${
                 isCompact ? 'mx-auto' : ''
               }`}
             >
@@ -164,11 +165,30 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
         {/* Navigation items */}
         <nav
-          className="space-y-1 px-2.5 flex-1 mt-1"
+          className="px-2 py-2.5 flex-1 space-y-3"
           aria-label="Điều hướng chính"
           id={isMobile ? 'app-navigation' : undefined}
         >
-          {mainLinks.map(renderLink)}
+          {personalLinks.length > 0 && (
+            <div className="space-y-0.5">
+              {!isCompact && operationLinks.length > 0 && (
+                <p className="px-2.5 pb-1 text-xs font-semibold text-content-subtle">
+                  Cá nhân & Hỗ trợ
+                </p>
+              )}
+              {personalLinks.map(renderLink)}
+            </div>
+          )}
+          {operationLinks.length > 0 && (
+            <div className={`space-y-0.5 ${personalLinks.length > 0 ? 'pt-2.5 border-t border-edge-subtle' : ''}`}>
+              {!isCompact && (
+                <p className="px-2.5 pb-1 text-xs font-semibold text-content-subtle">
+                  Vận hành & Quản lý
+                </p>
+              )}
+              {operationLinks.map(renderLink)}
+            </div>
+          )}
         </nav>
 
         {/* Trang tham khảo (không thuộc luồng xử lý phiếu) tách thành nhóm riêng. */}
@@ -195,7 +215,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       {/* Desktop Sidebar */}
       <aside
         className={`hidden md:block shrink-0 ${
-          collapsed ? 'w-14' : 'w-64'
+          collapsed ? 'w-14' : 'w-60'
         }`}
         aria-label="Thanh điều hướng bên"
       >

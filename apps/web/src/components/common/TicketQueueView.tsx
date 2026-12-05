@@ -326,24 +326,26 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
   };
 
   const toolbar = (
-    <div className="flex flex-wrap items-end gap-3">
-      <label className="min-w-0 flex-1 basis-56 text-[0.8125rem] font-medium text-content">
-        {approvals ? 'Tìm trong hàng đợi phê duyệt' : 'Tìm trong hàng đợi'}
-        <span className="relative mt-1 block">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-edge bg-surface p-2.5">
+      <label className="min-w-0 flex-1 basis-56">
+        <span className="sr-only">{approvals ? 'Tìm trong hàng đợi phê duyệt' : 'Tìm trong hàng đợi'}</span>
+        <span className="relative block">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" aria-hidden="true" />
-          <input type="search" value={searchInput} placeholder="Tiêu đề, mã phiếu, người yêu cầu…" className={`${fieldClass(false)} pl-9`}
+          <input type="search" value={searchInput} placeholder={approvals ? 'Tìm trong hàng đợi phê duyệt (tiêu đề, mã, người gửi)…' : 'Tìm tiêu đề, mã phiếu, người yêu cầu…'} className={`${fieldClass(false)} pl-9`}
             onChange={event => { setSearchInput(event.target.value); setParams({ q: event.target.value, page: null, ticket: null }); }} />
         </span>
       </label>
-      {!approvals && queue !== 'my_open' && <label className="w-[calc(50%-6px)] text-[0.8125rem] font-medium text-content sm:w-56">Nhóm xử lý
-        <select className={`${fieldClass(false)} mt-1 block`} value={teamId} disabled={busyId !== null}
+      {!approvals && queue !== 'my_open' && <label className="w-[calc(50%-4px)] sm:w-52">
+        <span className="sr-only">Nhóm xử lý</span>
+        <select aria-label="Nhóm xử lý" title="Nhóm xử lý" className={`${fieldClass(false)} block`} value={teamId} disabled={busyId !== null}
           onChange={event => setParams({ team: event.target.value, page: null, ticket: null }, false)}>
           <option value="">Tất cả nhóm của tôi</option>
           {myTeams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
       </label>}
-      <label className="w-[calc(50%-6px)] text-[0.8125rem] font-medium text-content sm:w-48">Sắp xếp
-        <select className={`${fieldClass(false)} mt-1 block`} value={sortKey} onChange={event => setParams({ sort: event.target.value, page: null })}>
+      <label className="w-[calc(50%-4px)] sm:w-44">
+        <span className="sr-only">Sắp xếp</span>
+        <select aria-label="Sắp xếp" title="Sắp xếp" className={`${fieldClass(false)} block`} value={sortKey} onChange={event => setParams({ sort: event.target.value, page: null })}>
           <option value="sla">Hạn SLA gần nhất</option>
           <option value="newest">Mới tạo trước</option>
         </select>
@@ -352,7 +354,7 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
   );
 
   const summary = (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <p className="text-[0.8125rem] text-content-muted" aria-live="polite">{countLabel} · {pageLabel}</p>
       <div role="group" aria-label="Lọc theo SLA trên toàn hàng đợi" className="flex flex-wrap items-center gap-2">
         <span className="text-[0.8125rem] text-content-muted">Cần chú ý:</span>
@@ -383,11 +385,11 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
         <DataTableHead>
           <Th width="w-24">Mã</Th>
           <Th>Tiêu đề</Th>
-          <Th width="w-32">Ưu tiên</Th>
-          {approvals ? <Th width="w-44">Nhóm</Th> : <Th width="w-40">Trạng thái</Th>}
+          <Th width="w-28">Ưu tiên</Th>
+          {approvals ? <Th width="w-40">Nhóm</Th> : <Th width="w-40">Trạng thái</Th>}
           {!approvals && <Th width="w-40">Phụ trách</Th>}
           <Th width="w-44">Hạn SLA</Th>
-          {!approvals && <Th width="w-32" srOnly>Thao tác</Th>}
+          {!approvals && <Th width="w-32" align="right" srOnly>Thao tác</Th>}
         </DataTableHead>
         <DataTableBody>
           {rows.map(row => <QueueRow key={row.ticket.id} row={row} approvals={approvals}
@@ -408,29 +410,43 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
   );
 
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          {embedded ? <h2 className="dx-section-title">Phiếu hỗ trợ chờ duyệt</h2> : <h1 className="dx-page-title">{approvals ? 'Phê duyệt phiếu hỗ trợ' : 'Bảng việc kỹ thuật viên'}</h1>}
-          <p className="mt-1 text-sm text-content-muted">{approvals
-            ? 'Phiếu hỗ trợ đang chờ quyết định; chọn một phiếu để xem đủ ngữ cảnh rồi duyệt hoặc từ chối.'
-            : 'Phiếu quá hạn và sắp quá hạn SLA được xếp lên đầu trên toàn hàng đợi.'}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!approvals && <div role="group" aria-label="Chế độ xem hàng đợi" className="inline-flex rounded-md border border-edge bg-surface p-0.5">
-            {([['table', 'Bảng danh sách', LayoutList], ['kanban', 'Kanban luồng việc', Kanban]] as const).map(([key, label, Icon]) => (
-              <button key={key} type="button" aria-pressed={viewMode === key} onClick={() => setParams({ view: key })}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-sm px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                  viewMode === key ? 'bg-primary text-white' : 'text-content-muted hover:bg-state-hover hover:text-content'}`}>
-                <Icon className="h-4 w-4" aria-hidden="true" />{label}
-              </button>
-            ))}
-          </div>}
-          <Button variant="secondary" disabled={loading || busyId !== null} onClick={refresh} leftIcon={<RefreshCw className="h-4 w-4" />}>
+    <div className={embedded ? 'space-y-3' : 'mx-auto w-full max-w-[1440px] space-y-3'}>
+      {embedded ? (
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="dx-section-title">{approvals ? 'Phiếu hỗ trợ chờ duyệt' : 'Bảng việc kỹ thuật viên'}</h2>
+            <p className="sr-only">{approvals
+              ? 'Phiếu hỗ trợ đang chờ quyết định; chọn một phiếu để xem đủ ngữ cảnh rồi duyệt hoặc từ chối.'
+              : 'Phiếu quá hạn và sắp quá hạn SLA được xếp lên đầu trên toàn hàng đợi.'}</p>
+          </div>
+          <Button variant="secondary" size="sm" disabled={loading || busyId !== null} onClick={refresh} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>
             Làm mới hàng đợi
           </Button>
-        </div>
-      </header>
+        </header>
+      ) : (
+        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-3">
+          <div className="min-w-0">
+            <h1 className="dx-page-title">{approvals ? 'Phê duyệt phiếu hỗ trợ' : 'Bảng việc kỹ thuật viên'}</h1>
+            <p className="mt-0.5 text-sm text-content-muted">{approvals
+              ? 'Phiếu hỗ trợ đang chờ quyết định; chọn một phiếu để xem đủ ngữ cảnh rồi duyệt hoặc từ chối.'
+              : 'Phiếu quá hạn và sắp quá hạn SLA được xếp lên đầu trên toàn hàng đợi.'}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!approvals && <div role="group" aria-label="Chế độ xem hàng đợi" className="inline-flex rounded-md border border-edge bg-surface p-0.5">
+              {([['table', 'Bảng danh sách', LayoutList], ['kanban', 'Kanban luồng việc', Kanban]] as const).map(([key, label, Icon]) => (
+                <button key={key} type="button" aria-pressed={viewMode === key} onClick={() => setParams({ view: key })}
+                  className={`inline-flex min-h-[44px] lg:min-h-8 items-center gap-1.5 rounded-sm px-2.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                    viewMode === key ? 'bg-primary text-white' : 'text-content-muted hover:bg-state-hover hover:text-content'}`}>
+                  <Icon className="h-4 w-4" aria-hidden="true" />{label}
+                </button>
+              ))}
+            </div>}
+            <Button variant="secondary" disabled={loading || busyId !== null} onClick={refresh} leftIcon={<RefreshCw className="h-4 w-4" />}>
+              Làm mới hàng đợi
+            </Button>
+          </div>
+        </header>
+      )}
 
       {!approvals && <div className="relative -mx-1 overflow-x-auto overflow-y-hidden border-b border-edge px-1">
         <div role="group" aria-label="Hàng đợi công việc" className="flex min-w-max gap-1">
@@ -506,9 +522,20 @@ function QueueRow({ row, approvals, selected, canClaim, busy, disabled, onPrevie
         <p className="truncate text-xs text-content-muted">{teamLabel(ticket)}</p>
       </td>}
       <td className={`${cellClass()} order-6 @3xl:order-none`}><SlaRemaining snapshot={sla} risk={risk} /></td>
-      {!approvals && <td className={`${cellClass({ align: 'right', span: !canClaim ? false : true })} order-7 @3xl:order-none`}>
-        {canClaim && <Button size="sm" disabled={disabled} onClick={() => onClaim(ticket)}>
-          {busy ? 'Đang nhận phiếu…' : 'Nhận xử lý'}</Button>}
+      {!approvals && <td className={`${cellClass({ align: 'right', span: canClaim })} order-7 @3xl:order-none`}>
+        {canClaim ? (
+          <Button size="sm" className="whitespace-nowrap" disabled={disabled} onClick={() => onClaim(ticket)}>
+            {busy ? 'Đang nhận phiếu…' : 'Nhận xử lý'}
+          </Button>
+        ) : (
+          <Link
+            to={ticketHref(ticket)}
+            className="inline-flex min-h-[44px] lg:min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-content-muted transition-colors hover:bg-surface-muted hover:text-primary-ink"
+          >
+            <span>Chi tiết</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        )}
       </td>}
     </tr>
   );

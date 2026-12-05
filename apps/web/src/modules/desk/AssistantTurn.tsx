@@ -93,7 +93,7 @@ export const AssistantTurn = memo(function AssistantTurn({
     catch{setCopyError('Chưa sao chép được. Bạn có thể chọn nội dung và sao chép thủ công.');}
   }
   const sentAt=new Date(turn.created_at);
-  const actionButton='inline-flex h-9 w-9 items-center justify-center rounded-md text-content-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40';
+  const actionButton='inline-flex h-11 w-11 items-center lg:h-8 lg:w-8 justify-center rounded-md text-content-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40';
   const proposal = turn.metadata.proposal;
   const expired = proposal?.expires_at && Date.parse(proposal.expires_at) <= Date.now();
   const pending = proposal && (!proposal.status || proposal.status === 'pending') && !expired;
@@ -101,10 +101,10 @@ export const AssistantTurn = memo(function AssistantTurn({
   const result = proposal?.result;
   const sources = (turn.metadata.sources ?? []).filter(safeSource);
   return (
-    <li className="space-y-6 py-6">
-      <div className="ml-auto max-w-[90%] rounded-lg rounded-tr-md bg-primary-tint px-4 py-3 sm:max-w-[80%]">
+    <li className="space-y-4 py-4 sm:py-5">
+      <div className="ml-auto max-w-[92%] rounded-lg rounded-tr-md bg-primary-tint px-3.5 py-2.5 sm:max-w-[80%]">
         <h2 className="sr-only">{turn.question}</h2>
-        <p className="whitespace-pre-wrap break-words text-sm leading-7">{turn.question}</p>
+        <p className="whitespace-pre-wrap break-words text-sm leading-6">{turn.question}</p>
         <div className="mt-2 flex items-center justify-end gap-1">
           {!Number.isNaN(sentAt.getTime())&&<time dateTime={turn.created_at} className="mr-1 text-xs text-content-muted">{sentAt.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</time>}
           <button type="button" aria-label="Sao chép tin nhắn" title="Sao chép tin nhắn" className={actionButton} onClick={()=>void copy('question')}>
@@ -119,7 +119,7 @@ export const AssistantTurn = memo(function AssistantTurn({
         >
           <Bot size={15} />
         </span>
-        <div className="min-w-0 flex-1 space-y-3 text-sm">
+        <div className="min-w-0 flex-1 space-y-2.5 text-sm">
           <p className="font-semibold">Trợ lý AI</p>
           {(turn.metadata.input_question||turn.metadata.work?.status==='needs_input')&&<p role="status" className="font-medium text-primary-ink">Cần bổ sung thông tin</p>}
           {plan.length>0&&<details className="rounded-lg border border-edge p-3" open={turn.status==='pending'||plan.some(step=>step.status!=='complete')}>
@@ -129,12 +129,12 @@ export const AssistantTurn = memo(function AssistantTurn({
             </li>)}</ul>
           </details>}
           {answer && (
-            <div className="assistant-response overflow-x-auto break-words leading-7">
+            <div className="assistant-response overflow-x-auto break-words leading-6">
               <Markdown
                 disallowedElements={['img']}
                 remarkPlugins={[remarkGfm,remarkDeskLinks]}
                 components={{
-                  p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+                  p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
                   ol: ({ children }) => <ol className="mb-3 list-decimal space-y-2 pl-5">{children}</ol>,
                   ul: ({ children }) => <ul className="mb-3 list-disc space-y-2 pl-5">{children}</ul>,
                   h1: ({ children }) => <h3 className="mb-3 text-lg font-semibold">{children}</h3>,
@@ -160,52 +160,61 @@ export const AssistantTurn = memo(function AssistantTurn({
               </Markdown>
             </div>
           )}
-          {turn.answer&&turn.status!=='pending'&&<button type="button" aria-label="Sao chép câu trả lời" title="Sao chép câu trả lời" className={actionButton} onClick={()=>void copy('answer')}>
-            {copied==='answer'?<Check size={14}/>:<Copy size={14}/>}</button>}
-          <span role="status" className="sr-only">{copied?'Đã sao chép '+(copied==='question'?'tin nhắn.':'câu trả lời.'):''}</span>
-          {copyError&&<p role="alert" className="text-xs text-status-danger">{copyError}</p>}
           {turn.status === 'pending' && !turn.answer && (
             <p role="status" aria-label="Thinking" className="inline-flex items-center gap-2 text-content-muted">
               <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />Thinking<span className="animate-pulse" aria-hidden="true">…</span>
             </p>
           )}
-          {turn.status !== 'pending' && sources.length > 0 && (
-            <ul aria-label="Bài Wiki tham chiếu" className="flex flex-wrap gap-2">
-              {sources.map((source) => (
-                <li key={source.url}>
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-edge px-2.5 text-xs text-primary-ink hover:bg-state-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
-                  >
-                    {source.title}
-                    <ExternalLink size={12} aria-hidden="true" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-          {speechSupported && onRead && turn.answer && turn.status !== 'pending' && (
-            <div className="flex flex-wrap items-center gap-2">
-              {playbackPhase === 'idle' ? <button type="button" disabled={busy} aria-label="Đọc câu trả lời" onClick={() => onRead({...turn,answer})}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-edge px-3 text-xs disabled:opacity-40">
-                <Volume2 size={15} aria-hidden="true" />Nghe câu trả lời
-              </button> : <>
-                <button type="button" aria-label={playbackPhase === 'paused' ? 'Tiếp tục đọc câu trả lời' : 'Tạm dừng đọc câu trả lời'} onClick={onToggleRead}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-edge px-3 text-xs">
-                  {playbackPhase === 'paused' ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
-                  {playbackPhase === 'paused' ? 'Tiếp tục đọc' : 'Tạm dừng đọc'}
+          {turn.status !== 'pending' && (Boolean(turn.answer) || sources.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              {turn.answer && (
+                <button type="button" aria-label="Sao chép câu trả lời" title="Sao chép câu trả lời" className={actionButton} onClick={() => void copy('answer')}>
+                  {copied === 'answer' ? <Check size={14} /> : <Copy size={14} />}
                 </button>
-                <button type="button" aria-label="Dừng đọc câu trả lời" onClick={onStopRead}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-edge px-3 text-xs">
-                  <VolumeX size={15} aria-hidden="true" />Dừng đọc
-                </button>
-              </>}
+              )}
+              {speechSupported && onRead && turn.answer && (
+                playbackPhase === 'idle' ? (
+                  <button type="button" disabled={busy} aria-label="Đọc câu trả lời" onClick={() => onRead({ ...turn, answer })}
+                    className="inline-flex min-h-11 lg:min-h-8 items-center gap-1.5 rounded-md border border-edge bg-surface px-2.5 text-xs text-content-muted hover:bg-state-hover hover:text-content disabled:opacity-40">
+                    <Volume2 size={14} aria-hidden="true" />Nghe câu trả lời
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" aria-label={playbackPhase === 'paused' ? 'Tiếp tục đọc câu trả lời' : 'Tạm dừng đọc câu trả lời'} onClick={onToggleRead}
+                      className="inline-flex min-h-11 lg:min-h-8 items-center gap-1.5 rounded-md border border-edge bg-surface px-2.5 text-xs">
+                      {playbackPhase === 'paused' ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+                      {playbackPhase === 'paused' ? 'Tiếp tục đọc' : 'Tạm dừng đọc'}
+                    </button>
+                    <button type="button" aria-label="Dừng đọc câu trả lời" onClick={onStopRead}
+                      className="inline-flex min-h-11 lg:min-h-8 items-center gap-1.5 rounded-md border border-edge bg-surface px-2.5 text-xs">
+                      <VolumeX size={14} aria-hidden="true" />Dừng đọc
+                    </button>
+                  </>
+                )
+              )}
+              {sources.length > 0 && (
+                <ul aria-label="Bài Wiki tham chiếu" className="flex flex-wrap items-center gap-1.5">
+                  {sources.map((source) => (
+                    <li key={source.url}>
+                      <a
+                        href={source.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-edge bg-surface-muted px-2.5 text-xs font-medium text-primary-ink hover:bg-state-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
+                      >
+                        {source.title}
+                        <ExternalLink size={12} aria-hidden="true" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
-          {applied.length>0&&<section aria-label="Hành động Agent đã thực hiện" className="space-y-3 rounded-lg border border-edge p-4">
-            <ul className="space-y-3">{applied.map(action=><li key={action.id}>
+          <span role="status" className="sr-only">{copied?'Đã sao chép '+(copied==='question'?'tin nhắn.':'câu trả lời.'):''}</span>
+          {copyError&&<p role="alert" className="text-xs text-status-danger">{copyError}</p>}
+          {applied.length>0&&<section aria-label="Hành động Agent đã thực hiện" className="space-y-2.5 rounded-lg border border-edge bg-background p-3.5">
+            <ul className="space-y-2">{applied.map(action=><li key={action.id}>
               <p>{actionText(action)}</p>
               {action.fields.message&&<p className="mt-1 whitespace-pre-wrap text-content-muted">Phản hồi đã gửi: {action.fields.message}</p>}
             </li>)}</ul>
@@ -213,23 +222,26 @@ export const AssistantTurn = memo(function AssistantTurn({
           {proposal && pending && proposal.execution!=='automatic' && (
             <section
               aria-label={pending?'Hành động cần xác nhận':'Hành động Agent đã thực hiện'}
-              className="space-y-3 rounded-lg border border-edge p-4"
+              className="space-y-3 rounded-lg border border-edge bg-background p-3.5"
             >
-              <h3 className="font-semibold">{proposal.label}</h3>
-              {previousModePreview&&<p className="text-content-muted">Đề xuất này được tạo trước khi bật Toàn quyền và chưa được thực hiện. Gửi yêu cầu làm tiếp để Agent đọc lại dữ liệu và xử lý theo chế độ mới.</p>}
-              <dl className="space-y-2">
-                {Object.entries(proposal.fields).filter(([key, value]) => key!=='expected_version' && value.trim()).map(([key, value]) => (
-                  <div key={key}>
-                    <dt className="font-medium">{fieldLabels[key] ?? 'Thông tin bổ sung'}</dt>
-                    <dd className="whitespace-pre-wrap break-words text-content-muted">{displayField(key,value)}</dd>
-                  </div>
-                ))}
+              <h3 className="text-sm font-semibold">{proposal.label}</h3>
+              {previousModePreview&&<p className="text-xs leading-relaxed text-content-muted">Đề xuất này được tạo trước khi bật Toàn quyền và chưa được thực hiện. Gửi yêu cầu làm tiếp để Agent đọc lại dữ liệu và xử lý theo chế độ mới.</p>}
+              <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                {Object.entries(proposal.fields).filter(([key, value]) => key!=='expected_version' && value.trim()).map(([key, value]) => {
+                  const wide = ['description', 'message', 'reason', 'note', 'resolution_note', 'fields'].includes(key) || value.length > 50;
+                  return (
+                    <div key={key} className={wide ? 'sm:col-span-2' : 'min-w-0'}>
+                      <dt className="text-xs font-medium text-content-muted">{fieldLabels[key] ?? 'Thông tin bổ sung'}</dt>
+                      <dd className="mt-0.5 whitespace-pre-wrap break-words text-[0.8125rem] font-medium text-content">{displayField(key,value)}</dd>
+                    </div>
+                  );
+                })}
               </dl>
-              {pending && !previousModePreview && <div className="flex flex-wrap gap-2">
-                <Button disabled={busy} onClick={() => onDecide(turn, true)}>
+              {pending && !previousModePreview && <div className="flex flex-wrap gap-2 pt-1">
+                <Button size="sm" disabled={busy} onClick={() => onDecide(turn, true)}>
                   Xác nhận
                 </Button>
-                <Button variant="secondary" disabled={busy} onClick={() => onDecide(turn, false)}>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => onDecide(turn, false)}>
                   Hủy đề xuất
                 </Button>
               </div>}

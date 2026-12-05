@@ -62,22 +62,34 @@ export function DeviceApprovalsView() {
     } catch(e) {setMutationError(e);if(e instanceof ApiClientError && e.statusCode === 409) {setDecision(null);await load();}}
     finally {lock.current=false;setBusy(false);}
   };
-  return <section className="space-y-4" aria-label="Phê duyệt yêu cầu thiết bị">
-    <header className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="dx-section-title">Yêu cầu cấp thiết bị chờ duyệt</h2>
-      <p className="mt-1 text-sm text-content-muted">Yêu cầu thuộc đơn vị của bạn; không bao gồm yêu cầu do bạn tự gửi.</p></div>
-      <Button variant="secondary" disabled={loading} leftIcon={<RefreshCw size={16}/>} onClick={() => void load()}>Làm mới thiết bị</Button></header>
+  return <section className="space-y-3" aria-label="Phê duyệt yêu cầu thiết bị">
+    <header className="flex flex-wrap items-center justify-between gap-3 border-t border-edge pt-4"><div><h2 className="dx-section-title">Yêu cầu cấp thiết bị chờ duyệt</h2>
+      <p className="mt-0.5 text-xs sm:text-sm text-content-muted">Yêu cầu thuộc đơn vị của bạn; không bao gồm yêu cầu do bạn tự gửi.</p></div>
+      <Button variant="secondary" size="sm" disabled={loading} leftIcon={<RefreshCw size={15}/>} onClick={() => void load()}>Làm mới thiết bị</Button></header>
     {notice && <p role="status" className="rounded-md bg-status-success-bg p-3 text-sm text-status-success">{notice}</p>}
     {!!mutationError && !decision && <ErrorMessage error={mutationError} />}
     {loading ? <LoadingSpinner label="Đang tải yêu cầu thiết bị chờ duyệt…"/> : error ? <ErrorMessage error={error} onRetry={() => void load()}/> : <>
-      <p className="text-sm text-content-muted">{total} yêu cầu chờ duyệt · Trang {page}/{Math.max(1,Math.ceil(total/PAGE_SIZE))}</p>
-      {items.length === 0 && <p className="rounded-lg border border-edge bg-surface p-6 text-sm text-content-muted">Không có yêu cầu thiết bị chờ duyệt.</p>}
-      {items.map(item => <article key={item.id} className="space-y-3 rounded-lg border border-edge bg-surface p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{LABELS[item.device_type]}{item.device_name ? `: ${item.device_name}` : ''} × {item.quantity}</h3><span className="text-xs text-content-muted">#{item.id.slice(0,8)}</span></div>
-        <p className="whitespace-pre-wrap text-sm">{item.reason}</p>
-        <p className="text-xs text-content-muted">Người gửi: {item.requester_name || 'Nhân viên của đơn vị'} · Đơn vị: {item.department} · Gửi lúc {new Date(item.created_at).toLocaleString('vi-VN')}</p>
-        <div className="flex gap-2"><Button disabled={busy} onClick={() => {setDecision({item,to:'approved'});setNote('');setMutationError(null);}}>Duyệt yêu cầu</Button>
-          <Button disabled={busy} variant="secondary" onClick={() => {setDecision({item,to:'rejected'});setNote('');setMutationError(null);}}>Từ chối</Button></div>
+      <p className="text-[0.8125rem] text-content-muted">{total} yêu cầu chờ duyệt · Trang {page}/{Math.max(1,Math.ceil(total/PAGE_SIZE))}</p>
+      {items.length === 0 && <p className="rounded-lg border border-edge bg-surface p-5 text-sm text-content-muted">Không có yêu cầu thiết bị chờ duyệt.</p>}
+      <div className={`grid gap-3 ${items.length > 1 ? 'xl:grid-cols-2' : 'grid-cols-1'}`}>
+      {items.map(item => <article key={item.id} className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-edge bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle pb-2">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <h3 className="font-semibold text-content">{LABELS[item.device_type]}{item.device_name ? `: ${item.device_name}` : ''} × {item.quantity}</h3>
+            <span className="font-mono text-xs text-content-muted">#{item.id.slice(0,8)}</span>
+          </div>
+          <span className="rounded-sm bg-surface-muted px-2 py-0.5 text-xs font-medium text-content-muted">{item.department}</span>
+        </div>
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-content">{item.reason}</p>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
+          <p className="text-xs text-content-muted">Người gửi: <strong className="font-medium text-content">{item.requester_name || 'Nhân viên của đơn vị'}</strong> · {new Date(item.created_at).toLocaleString('vi-VN')}</p>
+          <div className="flex gap-2">
+            <Button size="sm" disabled={busy} onClick={() => {setDecision({item,to:'approved'});setNote('');setMutationError(null);}}>Duyệt yêu cầu</Button>
+            <Button size="sm" disabled={busy} variant="secondary" onClick={() => {setDecision({item,to:'rejected'});setNote('');setMutationError(null);}}>Từ chối</Button>
+          </div>
+        </div>
       </article>)}
+      </div>
       {(page>1 || page*PAGE_SIZE<total) && <nav aria-label="Phân trang yêu cầu thiết bị chờ duyệt" className="flex gap-3">
         <Button variant="secondary" disabled={page===1} onClick={() => move(page-1)}>Trang trước</Button>
         <Button variant="secondary" disabled={page*PAGE_SIZE>=total} onClick={() => move(page+1)}>Trang sau</Button></nav>}

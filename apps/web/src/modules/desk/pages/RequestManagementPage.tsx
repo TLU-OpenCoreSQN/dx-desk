@@ -37,16 +37,16 @@ export function RequestManagementPage() {
 
   if (!isStaff) return <Navigate to="/phieu-cua-toi" replace />;
 
-  return <div className="min-w-0 space-y-5">
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-edge pb-4">
+  return <div className="mx-auto min-w-0 max-w-[1440px] space-y-3">
+    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-3">
       <div><h1 className="dx-page-title">Danh sách phiếu</h1>
-        <p className="mt-1 text-sm text-content-muted">Quản lý các phiếu bạn có quyền xem.</p></div>
+        <p className="mt-0.5 text-sm text-content-muted">Quản lý các phiếu bạn có quyền xem.</p></div>
+      <RequestKindTabs value={kind} devicesEnabled={devicesEnabled} onChange={value => {
+        const next = new URLSearchParams(params);
+        if (value === 'all') next.delete('loai'); else next.set('loai',value);
+        next.delete('tao'); next.delete('page'); setParams(next);
+      }} />
     </header>
-    <RequestKindTabs value={kind} devicesEnabled={devicesEnabled} onChange={value => {
-      const next = new URLSearchParams(params);
-      if (value === 'all') next.delete('loai'); else next.set('loai',value);
-      next.delete('tao'); next.delete('page'); setParams(next);
-    }} />
     {kind === 'device' ? <DeviceRequestPage embedded showDeviceAppLink /> : kind === 'ticket' ? <TicketListPage embedded /> : <MyRequestsPage staff embedded />}
   </div>;
 }

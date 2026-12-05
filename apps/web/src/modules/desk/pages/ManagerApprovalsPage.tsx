@@ -27,12 +27,15 @@ export function ManagerApprovalsPage() {
   const raw = params.get('loai');
   const kind:RequestKindFilter = devicesEnabled && ['device','thiet-bi'].includes(raw ?? '') ? 'device'
     : raw === 'ticket' || !devicesEnabled ? 'ticket' : 'all';
-  return <div className="space-y-5"><header><h1 className="dx-page-title">Phê duyệt phiếu</h1>
-    <p className="mt-1 text-sm text-content-muted">Xem nội dung và quyết định các yêu cầu đang chờ duyệt.</p></header>
-    <RequestKindTabs value={kind} devicesEnabled={devicesEnabled} onChange={value => setParams(previous => {
-      const next = new URLSearchParams(previous);if(value === 'all') next.delete('loai');else next.set('loai',value);
-      next.delete('page');next.delete('device_page');next.delete('ticket');return next;
-    })}/>
+  return <div className="mx-auto w-full max-w-[1440px] space-y-4">
+    <header className="flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-3">
+      <div><h1 className="dx-page-title">Phê duyệt phiếu</h1>
+        <p className="mt-0.5 text-sm text-content-muted">Xem nội dung và quyết định các yêu cầu đang chờ duyệt.</p></div>
+      <RequestKindTabs value={kind} devicesEnabled={devicesEnabled} onChange={value => setParams(previous => {
+        const next = new URLSearchParams(previous);if(value === 'all') next.delete('loai');else next.set('loai',value);
+        next.delete('page');next.delete('device_page');next.delete('ticket');return next;
+      })}/>
+    </header>
     {kind !== 'device' && <TicketQueueView approvals embedded/>}
     {devicesEnabled && kind !== 'ticket' && <DeviceApprovalsView/>}
   </div>;

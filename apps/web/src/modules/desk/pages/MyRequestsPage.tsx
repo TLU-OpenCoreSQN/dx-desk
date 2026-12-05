@@ -169,9 +169,9 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
           <Th width="w-28">Loại</Th>
           <Th width="w-24">Mã</Th>
           <Th>Nội dung</Th>
-          <Th width="w-32">Ưu tiên</Th>
-          <Th width="w-44">Trạng thái</Th>
-          <Th width="w-28" align="right">Gửi lúc</Th>
+          <Th width="w-28">Ưu tiên</Th>
+          <Th width="w-40">Trạng thái</Th>
+          <Th width="w-36" align="right">Gửi lúc</Th>
         </DataTableHead>
         <DataTableBody>
           {items.map((item) => {
@@ -201,10 +201,9 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
                 <td className={`${cellClass()} order-5 @3xl:order-none`}>
                   <StatusBadge status={item.status} />
                 </td>
-                <td className={`${cellClass({ align: 'right' })} order-6 @3xl:order-none`}>
-                  <time dateTime={item.created_at} title={created.full} className="block tabular-nums text-xs text-content-muted">
-                    <span className="block whitespace-nowrap">{created.date}</span>
-                    <span className="block whitespace-nowrap">{created.time}</span>
+                <td className={`${cellClass()} order-6 @3xl:order-none @3xl:text-right`}>
+                  <time dateTime={item.created_at} title={created.full} className="tabular-nums text-xs text-content-muted whitespace-nowrap">
+                    {created.date} · {created.time}
                   </time>
                 </td>
               </tr>
@@ -216,28 +215,53 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
   }
 
   return (
-    <div className="w-full space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          {embedded ? <h2 className="dx-section-title">Tất cả phiếu</h2> : <h1 className="dx-page-title">Phiếu của tôi</h1>}
-          <p className="mt-1 text-sm text-content-muted">
-            {staff ? 'Phiếu hỗ trợ và yêu cầu thiết bị bạn có quyền xem, mới nhất trước.' : devicesEnabled ? 'Phiếu hỗ trợ và yêu cầu thiết bị bạn đã gửi, mới nhất trước.' : 'Phiếu hỗ trợ bạn đã gửi, mới nhất trước.'}
-          </p>
+    <div className={embedded ? 'w-full space-y-3' : 'mx-auto w-full max-w-[1440px] space-y-3'}>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex items-baseline gap-2">
+            <h2 className="sr-only">Tất cả phiếu</h2>
+            <p className="sr-only">
+              {staff ? 'Phiếu hỗ trợ và yêu cầu thiết bị bạn có quyền xem, mới nhất trước.' : 'Phiếu hỗ trợ bạn đã gửi, mới nhất trước.'}
+            </p>
+            <p aria-live="polite" className="text-[0.8125rem] text-content-muted">{summary}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => void load()} disabled={isLoading} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>
+              Làm mới
+            </Button>
+            <Link to="/gui-yeu-cau" className={`${buttonClass('primary', 'sm')} gap-1.5`}>
+              <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              Gửi yêu cầu
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={() => void load()} disabled={isLoading} leftIcon={<RefreshCw className="h-4 w-4" />}>
-            Làm mới
-          </Button>
-          <Link to="/gui-yeu-cau" className={`${buttonClass('primary')} gap-2`}>
-            <PlusCircle className="h-4 w-4" aria-hidden="true" />
-            Gửi yêu cầu
-          </Link>
-        </div>
-      </header>
-
-      {devicesEnabled && !embedded && <RequestKindTabs value={kind ?? 'all'} onChange={value => setParam({loai:value,page:undefined})} />}
-
-      <p aria-live="polite" className="text-[0.8125rem] text-content-muted">{summary}</p>
+      ) : (
+        <>
+          <header className="flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-3">
+            <div className="min-w-0">
+              <h1 className="dx-page-title">Phiếu của tôi</h1>
+              <p className="mt-0.5 text-sm text-content-muted">
+                {staff ? 'Phiếu hỗ trợ và yêu cầu thiết bị bạn có quyền xem, mới nhất trước.' : devicesEnabled ? 'Phiếu hỗ trợ và yêu cầu thiết bị bạn đã gửi, mới nhất trước.' : 'Phiếu hỗ trợ bạn đã gửi, mới nhất trước.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" onClick={() => void load()} disabled={isLoading} leftIcon={<RefreshCw className="h-4 w-4" />}>
+                Làm mới
+              </Button>
+              <Link to="/gui-yeu-cau" className={`${buttonClass('primary')} gap-2`}>
+                <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                Gửi yêu cầu
+              </Link>
+            </div>
+          </header>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {devicesEnabled ? (
+              <RequestKindTabs value={kind ?? 'all'} onChange={value => setParam({loai:value,page:undefined})} />
+            ) : <span />}
+            <p aria-live="polite" className="text-[0.8125rem] text-content-muted">{summary}</p>
+          </div>
+        </>
+      )}
 
       {body}
 
