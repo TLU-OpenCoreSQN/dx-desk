@@ -22,9 +22,28 @@ screen, followed by an English translation.
 
 1. Open DX-Desk and choose **Đăng nhập hệ thống (SSO)** (sign in with SSO). The page moves to Keycloak.
 2. Enter your account; if asked, set up/enter the OTP code from your authenticator app.
-3. Back in DX-Desk, the menu shows only the functions you are granted. The home page shows shortcuts for your role
-   (report an issue, follow tickets, work queue, approvals, reports). Choose **Đăng xuất** (sign out) when you finish
-   on a shared computer.
+3. Back in DX-Desk, the menu shows only the functions you are granted. The home page shows your work and links to
+   the existing request, work queue and approval screens. Choose **Đăng xuất** (sign out) when you finish on a
+   shared computer.
+
+The signed-in **Trang chủ** (home) includes:
+
+- **Việc cần xử lý** (work to handle): your tickets waiting for a reply or result confirmation. Agents also see
+  assigned work, their team's unclaimed tickets and devices ready for preparation/handover. Managers additionally
+  see support and device approval queues allowed by their existing permissions. An empty queue says
+  **Không có công việc cần xử lý.**; a failed request shows a retry action instead of claiming the queue is empty.
+- **Việc trong tháng** (this month's work): requests you submitted in the current Vietnam calendar month,
+  grouped by their current status. Resolved/closed support tickets and handed-over devices count as processed;
+  cancellations/rejections have their own count. These are personal counts, not system-wide productivity figures.
+- **Phiếu của tôi** (my requests): your six most recent support/device requests, with links to the existing screens.
+- **Thông báo** (notifications): the five latest status updates from requests you may follow. This is a read-only
+  overview, not a separate organisation announcement feed or an unread-message counter.
+- **Lịch trình sắp tới** (upcoming schedule): the next five active ticket deadlines within 30 days, using the same
+  SLA calculation as the ticket screens. Paused, completed, overdue and undated work is excluded. No meetings or
+  holidays are generated. An empty schedule says **Không có lịch trình sắp tới.**
+
+Choose **Làm mới** (refresh) to read the latest data. Home cards never approve, assign or change a request; follow
+their links to use the existing workflow. Disabled business modules are omitted from data loading and summaries.
 
 The **Chế độ tối** (dark mode) button in the page header switches between a light and a dark background. It follows
 the operating system setting by default; your choice is remembered in the browser and shared with the device request
