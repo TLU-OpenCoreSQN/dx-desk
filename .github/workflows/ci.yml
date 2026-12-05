@@ -113,6 +113,7 @@ jobs:
       - run: node scripts/export-demo-samples.mjs --check
       - run: npm ci --prefix tools/testing
       - run: npm run integration --prefix tools/testing
+      - run: node tools/testing/employee-import-live.mjs
       - name: Kiểm tra migration runner, checksum và rollback
         run: |
           sudo apt-get update -qq

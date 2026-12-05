@@ -89,7 +89,7 @@ describe('Employee import results', () => {
     await expect(api.readEmployeeFile(new File(['a'.repeat(1024 * 1024 + 1)], 'a.csv'))).rejects.toThrow('1 MiB');
     auth.profile.employee_import_enabled = false;
     render(<MemoryRouter><EmployeeImportPage /></MemoryRouter>);
-    expect(screen.getByText(/Bạn chưa được cấp quyền nhập nhân viên/)).toBeInTheDocument();
+    expect(screen.getByText(/Chỉ kỹ thuật viên, quản lý/)).toBeInTheDocument();
     expect(api.listEmployeeImports).not.toHaveBeenCalled();
   });
   it('does not submit a double click twice while preview is in flight', async () => {

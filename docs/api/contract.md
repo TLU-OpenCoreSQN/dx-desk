@@ -568,3 +568,24 @@ queue); those stay on their own pages. The query still runs through `db.asUser`,
   `priority`, `category_name`; device requests carry `device_type`, `quantity` (the other fields are `null`).
   `status` keeps the value of its own state machine (ticket or device request). Details stay on
   `GET /api/tickets/:id` and the device request pages.
+
+## 16. Employee CSV import
+
+`GET /api/me` sets `employee_import_enabled` for Agents, Managers and explicitly delegated `employee-import`
+administrators. Ordinary Employee tokens receive 403 from every `/api/employee-imports` endpoint. Technicians
+can import `Employee` rows; Managers and explicitly delegated import administrators can import `Employee`,
+`Agent` and `Manager`. Role scope is checked again against the current JWT at confirmation. Invalid or
+out-of-scope rows are never provisioned.
+
+- `POST /api/employee-imports/preview`: `{file_name,csv}` (UTF-8 CSV, 1 MiB, at most 500 people). Returns 202 and
+  a persisted job; validates against live Keycloak accounts/teams without writing identities.
+- `GET /api/employee-imports` lists the caller's 20 latest jobs. `GET /api/employee-imports/:id` returns only
+  that caller's job, with per-row/per-step results. Another caller's job returns 404.
+- `POST /api/employee-imports/:id/confirm`: `{skip_invalid:boolean}`. Returns 202. Only a ready job can start;
+  repeated confirmations do not replay completed account creation. Errors require an explicit skip-invalid
+  choice to process other rows.
+
+The dedicated server-side `dxdesk-employee-import` client requires `EMPLOYEE_IMPORT_CLIENT_SECRET` and bootstrap
+via `setup-employee-import.mjs` or `dxdesk.mjs up`. Invitation emails require Keycloak SMTP. An invitation failure
+after account creation is `partial`, not `success`; uncertain remote writes are `unknown`. Passwords, service
+credentials and tokens are never returned in job reports. Web entry: `/nhap-nhan-vien`.

@@ -58,10 +58,11 @@ try {
     CREATE ROLE api_login LOGIN NOINHERIT PASSWORD 'test-api'; CREATE SCHEMA private;
     REVOKE ALL ON SCHEMA private FROM PUBLIC;
     CREATE TABLE public.teams(id uuid PRIMARY KEY,name text,active boolean);
-    CREATE TABLE private.team_members(team_id uuid REFERENCES public.teams,user_id uuid,display_name text,active boolean,PRIMARY KEY(team_id,user_id));
+    CREATE TABLE private.team_members(team_id uuid REFERENCES public.teams,user_id uuid,display_name text,active boolean,agent_eligible boolean NOT NULL DEFAULT false,PRIMARY KEY(team_id,user_id));
     INSERT INTO public.teams VALUES ('30000000-0000-4000-8000-000000000001','IT Support',true);`);
   await admin.query(await readFile(resolve(root, 'db/migrations/032_employee_imports.sql'), 'utf8'));
-  const acl = await admin.query("SELECT has_table_privilege('authenticated','private.employee_imports','SELECT') AS reports, has_function_privilege('authenticated','private.employee_import_roster(uuid,text,uuid[])','EXECUTE') AS roster");
+  await admin.query(await readFile(resolve(root, 'db/migrations/036_employee_import_agent_eligibility.sql'), 'utf8'));
+  const acl = await admin.query("SELECT has_table_privilege('authenticated','private.employee_imports','SELECT') AS reports, has_function_privilege('authenticated','private.employee_import_roster(uuid,text,uuid[],boolean)','EXECUTE') AS roster");
   assert.deepEqual(acl.rows[0], { reports: false, roster: false });
   console.log('PASS migration and restricted database grants');
   api = new pg.Pool({ host: '127.0.0.1', port, database: 'postgres', user: 'api_login', password: 'test-api', max: 5 });
@@ -75,12 +76,13 @@ try {
   };
   const input = 'tai_khoan,ho_ten,email,vai_tro,nhom_xu_ly,don_vi\n' +
     'good,Valid Person,good@example.com,Agent,IT Support,phong-it\npartial,Partial Person,partial@example.com,Employee,,\nbad,Invalid Person,invalid,Employee,,\n';
-  const preview = await service.preview(owner, { file_name: 'test.csv', csv: input });
+  const allowedRoles = ['Employee', 'Agent', 'Manager'];
+  const preview = await service.preview(owner, { file_name: 'test.csv', csv: input }, allowedRoles);
   const ready = await wait(preview.id, 'ready');
   assert.equal(created, 0); assert.equal(ready.rows.length, 3); assert.equal(ready.rows[2].status, 'failed');
   await assert.rejects(service.get(randomUUID(), preview.id), e => e.getStatus() === 404);
-  await assert.rejects(service.confirm(owner, preview.id, false), e => e.getStatus() === 400);
-  await service.confirm(owner, preview.id, true);
+  await assert.rejects(service.confirm(owner, preview.id, false, allowedRoles), e => e.getStatus() === 400);
+  await service.confirm(owner, preview.id, true, allowedRoles);
   const complete = await wait(preview.id, 'completed');
   assert.deepEqual(complete.summary, { total: 3, success: 1, partial: 1, failed: 1, skipped: 0, unknown: 0, pending: 0 });
   assert.equal(created, 2); assert.equal(invitations, 2);
@@ -91,6 +93,15 @@ try {
   const secondInstance = new EmployeeImportService({ pool: api });
   assert.equal((await secondInstance.get(owner, preview.id)).rows[1].steps.at(-1).status, 'failed');
   console.log('PASS duplicate confirmation is idempotent and results survive a service instance change');
+  const restricted = await service.preview(owner, { file_name: 'restricted.csv', csv: input }, allowedRoles);
+  await wait(restricted.id, 'ready');
+  await assert.rejects(service.confirm(owner, restricted.id, false, ['Employee']), e => e.getStatus() === 400);
+  await service.confirm(owner, restricted.id, true, ['Employee']);
+  const restrictedResult = await wait(restricted.id, 'completed');
+  assert.equal(restrictedResult.rows[0].status, 'failed');
+  assert.ok(restrictedResult.rows[0].errors.some(message => message.includes('không có quyền')));
+  assert.equal(created, 2);
+  console.log('PASS confirmation rechecks changed role scope and never provisions a higher role');
   const orphan = randomUUID();
   await api.query("INSERT INTO private.employee_imports(id,owner_id,file_name,state,report) VALUES($1,$2,'orphan.csv','running',$3)", [orphan, owner, JSON.stringify({ rows: [{ ...ready.rows[0], status: 'pending', steps: [{ name: 'account', status: 'running', message: 'Creating' }] }] })]);
   const recovered = await secondInstance.get(owner, orphan);

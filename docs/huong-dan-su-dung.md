@@ -39,6 +39,13 @@ app. The interface no longer offers accent colours or UI styles.
 One person may have several roles. A role does not override data ownership/department; not seeing other people's
 tickets is expected. A 404 page can also mean that you have no read permission.
 
+**Nhập nhân viên** (`/nhap-nhan-vien`) accepts the provided UTF-8 CSV template, previews each row before any
+account is changed, then requires confirmation. Technicians may import `Employee` accounts; Managers may import
+`Employee`, `Agent` and `Manager`. Existing explicitly delegated `employee-import` administrators retain access.
+The operator must configure `EMPLOYEE_IMPORT_CLIENT_SECRET` and run `node scripts/setup-employee-import.mjs`
+(or `node scripts/dxdesk.mjs up`). New-account invitations require Keycloak SMTP; missing SMTP is reported as a
+partial result, never a completed invitation. Existing accounts are not recreated or silently promoted.
+
 ## 2. Employee: send a ticket and follow it to the end
 
 1. Choose **Gửi yêu cầu** (`/gui-yeu-cau`), then **Báo sự cố hoặc cần hỗ trợ** (report an issue or get help), which

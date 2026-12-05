@@ -61,7 +61,7 @@ export function ImportResultModal({ job, open, onClose }: { job: EmployeeImportJ
 }
 
 export function EmployeeImportPage() {
-  const { profile } = useAuth();
+  const { profile, roles } = useAuth();
   const allowed = profile?.employee_import_enabled === true;
   const [params, setParams] = useSearchParams();
   const jobId = params.get('lan-nhap');
@@ -110,7 +110,7 @@ export function EmployeeImportPage() {
     return () => { active = false; controller.abort(); clearTimeout(timer); };
   }, [allowed, jobId, refresh]);
 
-  if (!allowed) return <AccessNotice message="Bạn chưa được cấp quyền nhập nhân viên. Liên hệ quản trị viên để cấp quyền employee-import." />;
+  if (!allowed) return <AccessNotice message="Chỉ kỹ thuật viên, quản lý hoặc tài khoản được cấp quyền nhập nhân viên mới dùng được chức năng này." />;
   const selectJob = (id: string) => {
     setOpen(false); setJob(null); setError(''); setPollError(''); setSkipInvalid(false); openedJob.current = '';
     setParams({ 'lan-nhap': id }); setRefresh(n => n + 1);
@@ -149,6 +149,7 @@ export function EmployeeImportPage() {
       <p className="text-sm text-content-muted">CSV UTF-8, tối đa 1 MiB và 500 nhân viên. Các cột: tài khoản, họ tên, email, vai trò, nhóm xử lý; đơn vị là tùy chọn. Dùng đúng tên cột trong file mẫu.</p>
       <label className="block text-sm font-medium">File CSV<input ref={input} type="file" accept=".csv,text/csv" disabled={busy} className="mt-2 block w-full rounded-md border border-edge p-3" onChange={e => { setFile(e.target.files?.[0] || null); setError(''); }} /></label>
       <p className="text-xs text-content-muted">Employee: nhân viên · Agent: kỹ thuật viên · Manager: quản lý. Nhiều nhóm cách nhau bằng dấu chấm phẩy. Không nhập mật khẩu trong file.</p>
+      {roles?.includes('Agent') && !roles.includes('Manager') && <p className="text-sm text-content-muted">Kỹ thuật viên được nhập tài khoản nhân viên (Employee). Nhờ quản lý nhập tài khoản có vai trò Agent hoặc Manager.</p>}
       <Button onClick={() => void preview()} disabled={!file} isLoading={busy} leftIcon={<FileUp size={16} />}>Kiểm tra và xem trước</Button>
     </section>}
     {loadingJob && <p role="status">Đang tải lần nhập…</p>}

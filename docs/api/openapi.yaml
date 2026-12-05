@@ -425,10 +425,93 @@ paths:
                   id: { type: string, format: uuid }
                   username: { type: string }
                   assistant_enabled: { type: boolean, description: Tính năng trợ lý AI được bật trong hồ sơ full }
+                  employee_import_enabled: { type: boolean, description: Agent hoặc Manager hoặc tài khoản được cấp quyền employee-import; Agent chỉ nhập Employee }
                   roles:
                     type: array
                     items: { type: string, enum: [ Employee, Agent, Manager ] }
         "401": { $ref: "#/components/responses/Error" }
+  /employee-imports:
+    get:
+      operationId: listEmployeeImports
+      description: 20 lần nhập gần nhất của chính người gọi; Employee thông thường không có quyền.
+      responses:
+        "200":
+          description: Lịch sử không kèm rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/EmployeeImportReport" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /employee-imports/preview:
+    post:
+      operationId: previewEmployeeImport
+      description: Kiểm tra CSV UTF-8 tối đa 1 MiB và 500 dòng, không ghi danh tính. Agent chỉ nhập Employee; Manager hoặc quyền employee-import nhập được ba vai trò DX-Desk.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file_name, csv]
+              properties:
+                file_name: { type: string, minLength: 1, maxLength: 255, pattern: '\.[cC][sS][vV]$' }
+                csv: { type: string, maxLength: 1048576 }
+      responses:
+        "202":
+          description: Đã lưu lần nhập để kiểm tra từng dòng
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeImportReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /employee-imports/{id}:
+    get:
+      operationId: getEmployeeImport
+      description: Chỉ chủ sở hữu đọc được kết quả từng dòng và từng bước; tài khoản khác nhận 404.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Lần nhập của người gọi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeImportReport" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /employee-imports/{id}/confirm:
+    post:
+      operationId: confirmEmployeeImport
+      description: Kiểm tra lại quyền vai trò hiện tại và dữ liệu danh tính trước khi ghi. Chỉ lần nhập ready được bắt đầu; xác nhận lặp không tạo lại tài khoản. Email cần SMTP của Keycloak.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [skip_invalid]
+              properties:
+                skip_invalid: { type: boolean }
+      responses:
+        "202":
+          description: Trạng thái và kết quả lần nhập; lỗi email sau khi tạo được tài khoản là partial
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeImportReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /analytics/embed:
     get:
       operationId: managerAnalyticsEmbed
@@ -1375,6 +1458,46 @@ components:
           type: string
           format: date-time
           nullable: true
+    EmployeeImportReport:
+      type: object
+      required: [id, file_name, state, created_at, updated_at, summary]
+      properties:
+        id: { type: string, format: uuid }
+        file_name: { type: string }
+        state: { type: string, enum: [validating, ready, running, completed, interrupted] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        message: { type: string }
+        summary:
+          type: object
+          required: [total, success, partial, failed, skipped, unknown, pending]
+          additionalProperties: { type: integer, minimum: 0 }
+        rows:
+          type: array
+          description: Chỉ có trong chi tiết, preview và confirm; lịch sử không trả danh sách người
+          items:
+            type: object
+            properties:
+              line: { type: integer }
+              username: { type: string }
+              fullName: { type: string }
+              email: { type: string }
+              role: { type: string }
+              teams: { type: array, items: { type: string } }
+              department: { type: string }
+              userId: { type: string, format: uuid }
+              action: { type: string, enum: [create, update, skip, error] }
+              status: { type: string, enum: [pending, success, partial, failed, skipped, unknown] }
+              errors: { type: array, items: { type: string } }
+              warnings: { type: array, items: { type: string } }
+              steps:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: { type: string, enum: [account, department, role, teams, invitation] }
+                    status: { type: string, enum: [pending, running, success, skipped, failed, unknown] }
+                    message: { type: string }
     MyRequestItem:
       type: object
       required: [ kind, id, status, created_at, updated_at ]
