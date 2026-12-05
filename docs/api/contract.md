@@ -657,3 +657,20 @@ administration (`/api/employee-imports/*`) for every role, including granting `A
 permission cannot create, edit, disable or reset the password of an `Admin` (403), and nobody can disable their own
 account. Device approval still follows the direct-manager rule (same department, not the requester). Demo account:
 `admin.1` (local realm files only). Existing Keycloak volumes get the role by running `node scripts/setup-employee-import.mjs`.
+
+## In-app notifications (migration 042)
+
+Notifications are written by PostgreSQL triggers on `ticket_events` and `device_request_events` (same transaction as the
+action) and read through RLS on `public.notifications`; read state is per user in `public.notification_reads`. Targets are
+either one user (requester, assignee, active team members) or an audience role (`Manager`, optionally per department, and
+`Admin`). Admin receives only direct and `Admin`-audience notifications. Whoever performs an action never receives its
+notification. Entries older than 30 days are hidden. Titles are fixed templates; `subject` is the ticket title or device.
+
+- `GET /api/notifications?unread=1&group=ticket|sla|device|account&limit&offset` → `{data:[{id,kind,title,subject,ticket_id,request_id,created_at,read,read_at}],total,limit,offset}`
+- `GET /api/notifications/unread-count` → `{count}`
+- `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`
+
+Recipients: new ticket routed to a team → team members; assigned → assignee and requester; status change → requester
+(`waiting_user` asks for a reply); reopen or approval rejected → handlers; `pending_approval` → Managers; SLA 80% → handlers and
+Managers; SLA breach → handlers, Managers and Admin; device request created → Managers of the same department; approved → IT
+(support team) and requester; rejected or handed over → requester; account created/role changed → Admin.
