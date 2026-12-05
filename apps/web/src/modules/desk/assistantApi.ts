@@ -17,7 +17,7 @@
 
 import { requestResponse } from '../../services/api';
 export type AgentMode = 'confirm' | 'assist' | 'autonomous';
-export interface WorkStep {key?:string;goal:string;status:'pending'|'complete'|'blocked';reason?:string;tool?:string;id?:string;title?:string;to?:string;assignee_id?:string;device_type?:string;quantity?:string}
+export interface WorkStep {key?:string;goal:string;status:'pending'|'complete'|'blocked';reason?:string;tool?:string;id?:string;title?:string;to?:string;assignee_id?:string;device_type?:string;device_name?:string;quantity?:string}
 
 export interface Proposal {
   id: string;

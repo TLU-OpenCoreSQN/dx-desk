@@ -57,7 +57,7 @@ export class UpdateTicketStatus {
 export class CreateDeviceRequest {
   @IsIn(['laptop', 'monitor', 'keyboard', 'mouse', 'other']) device_type!: string;
   // Bắt buộc với "Thiết bị khác" (migration 040); các loại khác bỏ qua trường này.
-  @Trim() @ValidateIf((o: CreateDeviceRequest) => o.device_type === 'other' || o.device_name !== undefined)
+  @Trim() @ValidateIf((o: CreateDeviceRequest) => o.device_type === 'other' || o.device_name != null)
   @IsString() @Length(2, 120) device_name?: string;
   @Trim() @IsString() @Length(10, 2000) reason!: string;
   @IsOptional() @IsInt() @Min(1) @Max(10) quantity?: number;

@@ -170,7 +170,7 @@ describe('DeviceRequestPage Component', () => {
       data: [{ ...mockDeviceRequests[0], device_type: 'other', device_name: 'Tai nghe chống ồn' }], limit: 25, offset: 0,
     });
     renderComponent();
-    expect(await screen.findByRole('heading', { name: 'Thiết bị khác (Other): Tai nghe chống ồn' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Thiết bị khác: Tai nghe chống ồn' })).toBeInTheDocument();
   });
 
   it('keeps previous-page navigation available on an empty last page', async () => {

@@ -21,7 +21,7 @@ export function compactActionResult(value:unknown):Item {
   const result=object(value);
   const projection:Item=Object.fromEntries(['id','ticket_id','action','resource_id','resource_type','approval_mode'].filter(key=>result[key]!==undefined).map(key=>[key,result[key]]));
   const record=object(result.record);
-  if(Object.keys(record).length)projection.record=Object.fromEntries(['id','title','status','ticket_version','assignee_name','team_name','device_type','quantity'].filter(key=>record[key]!==undefined).map(key=>[key,record[key]]));
+  if(Object.keys(record).length)projection.record=Object.fromEntries(['id','title','status','ticket_version','assignee_name','team_name','device_type','device_name','quantity'].filter(key=>record[key]!==undefined).map(key=>[key,record[key]]));
   return projection;
 }
 export function mergeAssistantMetadata(stored:unknown,incoming:unknown):Item {

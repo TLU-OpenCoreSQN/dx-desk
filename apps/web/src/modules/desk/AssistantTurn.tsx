@@ -39,7 +39,7 @@ function displayField(key: string, value: string) {
 }
 
 const fieldLabels: Record<string, string> = {
-  device_type:'Loại thiết bị',quantity:'Số lượng',reason:'Lý do đề nghị',
+  device_type:'Loại thiết bị',device_name:'Tên thiết bị',quantity:'Số lượng',reason:'Lý do đề nghị',
   category: 'Danh mục',
   title: 'Tiêu đề',
   description: 'Nội dung',

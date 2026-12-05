@@ -35,7 +35,7 @@ export function actionKey(tool,args){
 export function compactResult(result){
   if(!result||typeof result!=='object')return {};
   const projection=Object.fromEntries(['id','ticket_id','action','resource_id','resource_type','approval_mode'].filter(key=>result[key]!==undefined).map(key=>[key,result[key]]));
-  if(result.record)projection.record=Object.fromEntries(['id','title','status','ticket_version','assignee_name','team_name','device_type','quantity'].filter(key=>result.record[key]!==undefined).map(key=>[key,result.record[key]]));
+  if(result.record)projection.record=Object.fromEntries(['id','title','status','ticket_version','assignee_name','team_name','device_type','device_name','quantity'].filter(key=>result.record[key]!==undefined).map(key=>[key,result.record[key]]));
   return projection;
 }
 const statusNames={new:'Mới',triaged:'Đã phân loại',assigned:'Đã phân công',in_progress:'Đang xử lý',waiting_user:'Chờ bổ sung',pending_approval:'Chờ phê duyệt',resolved:'Đã giải quyết',closed:'Đã đóng',cancelled:'Đã hủy',pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Đã từ chối',preparing:'Đang chuẩn bị',handed_over:'Đã bàn giao'};

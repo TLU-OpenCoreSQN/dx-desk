@@ -121,7 +121,8 @@ const validateDeviceName = (value: string): string | null => {
 /** Tên hiển thị của một đề nghị: loại thiết bị, kèm tên cụ thể nếu là "Thiết bị khác". */
 const deviceRequestLabel = (req: Pick<DeviceRequest, 'device_type' | 'device_name'>): string => {
   const label = (DEVICE_META[req.device_type] ?? DEVICE_META.other).label;
-  return req.device_name ? `${label}: ${req.device_name}` : label;
+  // Có tên cụ thể thì bỏ phần "(Other)" cho gọn: "Thiết bị khác: Tai nghe".
+  return req.device_name ? `Thiết bị khác: ${req.device_name}` : label;
 };
 
 const validateQuantity = (value: number): string | null =>

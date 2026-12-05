@@ -78,11 +78,12 @@ export function activeNavParent(pathname: string, modules: readonly ModuleManife
   return found ? '/' + found.parent.path : null;
 }
 
-export function breadcrumbsFor(pathname: string, modules: readonly ModuleManifest[]): Breadcrumb[] {
+export function breadcrumbsFor(pathname: string, modules: readonly ModuleManifest[], depth = 0): Breadcrumb[] {
   const pages = namedPages(modules);
-  const flow = parentPage(pathname, pages);
+  // Chặn vòng lặp nếu manifest khai báo parent trỏ vòng (a → b → a).
+  const flow = depth < 5 ? parentPage(pathname, pages) : null;
   if (flow) {
-    return [...breadcrumbsFor('/' + flow.parent.path, modules),
+    return [...breadcrumbsFor('/' + flow.parent.path, modules, depth + 1),
       { label: flow.leaf.title ?? flow.leaf.nav!.label, to: '/' + pathname.split('/').filter(Boolean).join('/') }];
   }
   const crumbs: Breadcrumb[] = [{ label: 'Trang chủ', to: '/' }];
