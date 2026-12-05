@@ -45,6 +45,10 @@ export const TICKET_ORDER: Record<'newest' | 'sla_due', string> = {
   sla_due: `${SLA_RISK_RANK},${SLA_EFFECTIVE_DUE} ASC NULLS LAST,${PRIORITY_RANK},t.created_at DESC,t.id DESC`,
 };
 
+/** Lọc theo ngày tạo (YYYY-MM-DD, múi giờ Việt Nam): từ đầu ngày `from` đến hết ngày `to`. */
+export const dayFrom = (column: string, p: number) => `${column} >= ($${p}::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`;
+export const dayTo = (column: string, p: number) => `${column} < (($${p}::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`;
+
 /** Mẫu ILIKE an toàn: thoát ký tự đại diện của người dùng (dùng kèm ESCAPE '\'). */
 export function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, char => `\\${char}`)}%`;

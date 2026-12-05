@@ -17,7 +17,7 @@
 
 import { FormEvent, KeyboardEvent, ReactNode, RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, ExternalLink, Kanban, LayoutList, RefreshCw, Search, SearchX, X, XCircle } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Kanban, LayoutList, RefreshCw, SearchX, X, XCircle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ApiClientError, claimTicket, getCategories, getTeams, getTickets, updateTicketStatus } from '../../services/api';
 import { Category, Team, Ticket, TicketFilters, TicketQueue } from '../../types/api';
@@ -30,6 +30,7 @@ import { TicketSlaInfo } from './TicketSlaInfo';
 import { SlaRemaining } from './SlaRemaining';
 import { Button, buttonClass } from './Button';
 import { fieldClass } from './FormField';
+import { FilterBar, FilterField, PRIORITY_FILTER_OPTIONS, SLA_FILTER_OPTIONS, TICKET_STATUS_FILTER_OPTIONS, withAll } from './FilterBar';
 import { AccessNotice } from './AccessNotice';
 import { cellClass, DataTable, DataTableBody, DataTableHead, rowClass, TicketCode, Th } from './DataTable';
 import { TicketKanbanBoard } from '../workflow';
@@ -83,7 +84,12 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
   const [searchParams, setSearchParams] = useSearchParams();
   const rawQueue = searchParams.get('queue') ?? '';
   const queue: TicketQueue = approvals ? 'pending_approval' : (QUEUE_KEYS.includes(rawQueue) ? rawQueue as QueueKey : 'my_open');
-  const teamId = !approvals && queue !== 'my_open' ? searchParams.get('team') ?? '' : '';
+  const teamId = approvals || queue !== 'my_open' ? searchParams.get('team') ?? '' : '';
+  const statusFilter = !approvals ? searchParams.get('status') ?? '' : '';
+  const priorityFilter = searchParams.get('priority') ?? '';
+  const categoryFilter = searchParams.get('category') ?? '';
+  const fromFilter = searchParams.get('from') ?? '';
+  const toFilter = searchParams.get('to') ?? '';
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const offset = (page - 1) * PAGE_SIZE;
   const viewMode = !approvals && searchParams.get('view') === 'kanban' ? 'kanban' : 'table';
@@ -107,8 +113,6 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
     }, { replace });
   }, [setSearchParams]);
 
-  const [searchInput, setSearchInput] = useState(query);
-  useEffect(() => { setSearchInput(query); }, [query]);
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -139,7 +143,12 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
     queue,
     ...(teamId ? { team_id: teamId } : {}),
     ...(serverQuery ? { q: serverQuery } : {}),
-  }), [queue, teamId, serverQuery]);
+    ...(statusFilter ? { status: statusFilter } : {}),
+    ...(priorityFilter ? { priority: priorityFilter as TicketFilters['priority'] } : {}),
+    ...(categoryFilter ? { category_id: categoryFilter } : {}),
+    ...(fromFilter ? { created_from: fromFilter } : {}),
+    ...(toFilter ? { created_to: toFilter } : {}),
+  }), [queue, teamId, serverQuery, statusFilter, priorityFilter, categoryFilter, fromFilter, toFilter]);
 
   const loadTickets = useCallback(async () => {
     if (!permitted) return;
@@ -181,11 +190,11 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
   }, [permitted, approvals, teamId, scope]);
 
   const loadTeams = useCallback(async () => {
-    if (!permitted || approvals) return;
+    if (!permitted) return;
     setTeamsError(null);
     try { setTeams((await getTeams()).data); }
     catch (err) { setTeams([]); setTeamsError(err); }
-  }, [permitted, approvals]);
+  }, [permitted]);
 
   // Danh mục chỉ để đọc nhãn tiếng Việt của trường bổ sung; lỗi thì dùng nhãn dự phòng.
   useEffect(() => {
@@ -219,7 +228,7 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
     return { ticket, sla, risk: slaRisk(sla) };
   }), [tickets, now]);
   const selected = selectedId ? rows.find(row => row.ticket.id === selectedId) : undefined;
-  const filtersActive = slaFilter !== 'all' || query.trim().length > 0;
+  const filtersActive = slaFilter !== 'all' || query.trim().length > 0 || Boolean(statusFilter || priorityFilter || categoryFilter || fromFilter || toFilter || (teamId && approvals));
 
   useEffect(() => { if (selected) panelHeadingRef.current?.focus(); }, [selected?.ticket.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -325,32 +334,27 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
     );
   };
 
+  const teamOptions = (approvals ? teams.filter(team => team.active) : myTeams).map(team => ({ value: team.id, label: team.name }));
+  const categoryOptions = Object.values(categories).map(item => ({ value: item.id, label: item.name })).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+  const filterFields: FilterField[] = [
+    { key: 'q', kind: 'search', label: 'Tìm kiếm', ariaLabel: approvals ? 'Tìm trong hàng đợi phê duyệt' : 'Tìm trong hàng đợi',
+      placeholder: approvals ? 'Tìm trong hàng đợi phê duyệt (tiêu đề, mã, người gửi)…' : 'Tìm tiêu đề, mã phiếu, người yêu cầu…' },
+    ...(approvals || queue !== 'my_open' ? [{ key: 'team', kind: 'select', label: 'Nhóm xử lý', ariaLabel: 'Nhóm xử lý',
+      options: withAll(approvals ? 'Tất cả nhóm' : 'Tất cả nhóm của tôi', teamOptions) } as FilterField] : []),
+    ...(!approvals ? [{ key: 'status', kind: 'select', label: 'Trạng thái', options: withAll('Tất cả trạng thái',
+      TICKET_STATUS_FILTER_OPTIONS.filter(option => !['closed', 'cancelled', 'pending_approval'].includes(option.value))) } as FilterField] : []),
+    { key: 'priority', kind: 'select', label: 'Mức ưu tiên', options: withAll('Tất cả mức', PRIORITY_FILTER_OPTIONS) },
+    { key: 'category', kind: 'select', label: 'Danh mục', options: withAll('Tất cả danh mục', categoryOptions) },
+    { key: 'sla', kind: 'select', label: 'Hạn SLA', options: withAll('Mọi hạn SLA', SLA_FILTER_OPTIONS) },
+    { key: 'from', kind: 'date', label: 'Tạo từ ngày' },
+    { key: 'to', kind: 'date', label: 'Tạo đến ngày' },
+    { key: 'sort', kind: 'select', label: 'Sắp xếp', ariaLabel: 'Sắp xếp', sort: true, options: [{ value: 'sla', label: 'Hạn SLA gần nhất' }, { value: 'newest', label: 'Mới tạo trước' }] },
+  ];
+  const filterValues = { q: query, team: teamId, status: statusFilter, priority: priorityFilter, category: categoryFilter, sla: slaFilter === 'all' ? '' : slaFilter, from: fromFilter, to: toFilter, sort: sortKey };
   const toolbar = (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-edge bg-surface p-2.5">
-      <label className="min-w-0 flex-1 basis-56">
-        <span className="sr-only">{approvals ? 'Tìm trong hàng đợi phê duyệt' : 'Tìm trong hàng đợi'}</span>
-        <span className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" aria-hidden="true" />
-          <input type="search" value={searchInput} placeholder={approvals ? 'Tìm trong hàng đợi phê duyệt (tiêu đề, mã, người gửi)…' : 'Tìm tiêu đề, mã phiếu, người yêu cầu…'} className={`${fieldClass(false)} pl-9`}
-            onChange={event => { setSearchInput(event.target.value); setParams({ q: event.target.value, page: null, ticket: null }); }} />
-        </span>
-      </label>
-      {!approvals && queue !== 'my_open' && <label className="w-[calc(50%-4px)] sm:w-52">
-        <span className="sr-only">Nhóm xử lý</span>
-        <select aria-label="Nhóm xử lý" title="Nhóm xử lý" className={`${fieldClass(false)} block`} value={teamId} disabled={busyId !== null}
-          onChange={event => setParams({ team: event.target.value, page: null, ticket: null }, false)}>
-          <option value="">Tất cả nhóm của tôi</option>
-          {myTeams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
-        </select>
-      </label>}
-      <label className="w-[calc(50%-4px)] sm:w-44">
-        <span className="sr-only">Sắp xếp</span>
-        <select aria-label="Sắp xếp" title="Sắp xếp" className={`${fieldClass(false)} block`} value={sortKey} onChange={event => setParams({ sort: event.target.value, page: null })}>
-          <option value="sla">Hạn SLA gần nhất</option>
-          <option value="newest">Mới tạo trước</option>
-        </select>
-      </label>
-    </div>
+    <FilterBar ariaLabel={approvals ? 'Bộ lọc hàng đợi phê duyệt' : 'Bộ lọc hàng đợi'} fields={filterFields} values={filterValues} disabled={busyId !== null}
+      onChange={(key, value) => setParams({ [key]: value || null, page: null, ticket: null }, key !== 'team')}
+      onReset={() => setParams({ q: null, team: null, status: null, priority: null, category: null, sla: null, from: null, to: null, page: null, ticket: null })} />
   );
 
   const summary = (
@@ -374,8 +378,8 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
   ) : tickets.length === 0 ? (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-edge bg-surface p-6 text-sm">
       <SearchX className="h-5 w-5 text-content-muted" aria-hidden="true" />
-      <p className="flex-1 text-content-muted">Không có phiếu nào khớp từ khóa hoặc bộ lọc SLA.</p>
-      <Button variant="secondary" onClick={() => setParams({ q: null, sla: null, page: null })}>Bỏ lọc</Button>
+      <p className="flex-1 text-content-muted">Không có phiếu nào khớp bộ lọc hiện tại.</p>
+      <Button variant="secondary" onClick={() => setParams({ q: null, team: null, status: null, priority: null, category: null, sla: null, from: null, to: null, page: null })}>Xóa bộ lọc</Button>
     </div>
   ) : null;
 

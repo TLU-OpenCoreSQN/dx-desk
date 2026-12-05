@@ -17,12 +17,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Inbox, Kanban, LayoutList, PlusCircle, RefreshCw, Search, SearchX } from 'lucide-react';
-import { getTickets, getCategories, claimTicket, ApiClientError } from '../../../services/api';
+import { Inbox, Kanban, LayoutList, PlusCircle, RefreshCw, SearchX } from 'lucide-react';
+import { getTickets, getCategories, getTeams, claimTicket, ApiClientError } from '../../../services/api';
 import { Category, Ticket, TicketFilters, TicketPriority } from '../../../types/api';
 import { PriorityBadge, StatusBadge } from '../../../components/common/Badge';
 import { Button, buttonClass } from '../../../components/common/Button';
-import { fieldClass } from '../../../components/common/FormField';
+import { FilterBar, FilterField, PRIORITY_FILTER_OPTIONS, SLA_FILTER_OPTIONS, TICKET_STATUS_FILTER_OPTIONS, withAll } from '../../../components/common/FilterBar';
 import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
 import { ErrorMessage } from '../../../components/common/ErrorMessage';
 import { EmptyState } from '../../../components/common/EmptyState';
@@ -93,6 +93,8 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [total, setTotal] = useState<number | undefined>();
   const [categories, setCategories] = useState<Record<string, Category>>({});
+  const [teamList, setTeamList] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => { let alive = true; getTeams().then(r => { if (alive) setTeamList(r.data.filter(t => t.active).map(t => ({ id: t.id, name: t.name }))); }).catch(() => undefined); return () => { alive = false; }; }, []);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<unknown>(null);
   // Trạng thái thao tác "Nhận xử lý" trên Kanban.
@@ -108,14 +110,16 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const rawStatus = searchParams.get('status') ?? 'all';
   const filterStatus = VALID_STATUSES.includes(rawStatus) ? rawStatus : 'all';
   const sortParam = searchParams.get('sort') === 'sla' ? 'sla' : 'newest';
+  const categoryParam = searchParams.get('category') ?? '';
+  const teamParam = searchParams.get('team') ?? '';
+  const rawSla = searchParams.get('sla');
+  const slaParam = rawSla === 'breached' || rawSla === 'at_risk' ? rawSla : '';
+  const fromParam = searchParams.get('from') ?? '';
+  const toParam = searchParams.get('to') ?? '';
   const pageParam = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const offset = (pageParam - 1) * PAGE_SIZE;
   const viewMode = searchParams.get('view') === 'kanban' ? 'kanban' : 'table';
 
-  const [searchInput, setSearchInput] = useState<string>(qParam);
-  useEffect(() => {
-    setSearchInput(qParam);
-  }, [qParam]);
   const debouncedQ = useDebounced(qParam.trim(), SEARCH_DEBOUNCE_MS);
 
   const filters = useMemo<TicketFilters>(() => {
@@ -124,8 +128,13 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     if (filterPriority !== 'all') next.priority = filterPriority as TicketPriority;
     if (filterStatus !== 'all') next.status = filterStatus;
     if (sortParam === 'sla') next.sort = 'sla_due';
+    if (categoryParam) next.category_id = categoryParam;
+    if (teamParam) next.team_id = teamParam;
+    if (slaParam) next.sla = slaParam;
+    if (fromParam) next.created_from = fromParam;
+    if (toParam) next.created_to = toParam;
     return next;
-  }, [debouncedQ, filterPriority, filterStatus, sortParam]);
+  }, [debouncedQ, filterPriority, filterStatus, sortParam, categoryParam, teamParam, slaParam, fromParam, toParam]);
 
   const updateSearchParams = useCallback(
     (updates: Record<string, string | number | undefined | null>, replace = true) => {
@@ -219,12 +228,11 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
     }
   };
 
-  const hasActiveFilters = qParam.trim() !== '' || filterPriority !== 'all' || filterStatus !== 'all';
+  const hasActiveFilters = qParam.trim() !== '' || filterPriority !== 'all' || filterStatus !== 'all' || Boolean(categoryParam || teamParam || slaParam || fromParam || toParam);
 
   // Đổi bộ lọc thì kết quả khác hẳn, nên luôn quay về trang 1.
   const resetFilters = () => {
-    setSearchInput('');
-    updateSearchParams({ q: undefined, priority: undefined, status: undefined, page: undefined });
+    updateSearchParams({ q: undefined, priority: undefined, status: undefined, category: undefined, team: undefined, sla: undefined, from: undefined, to: undefined, page: undefined });
   };
 
   const pageCount = total !== undefined ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : undefined;
@@ -437,71 +445,19 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         </header>
       )}
 
-      <section aria-label="Tìm kiếm và lọc phiếu" className="flex flex-wrap items-center gap-2 rounded-lg border border-edge bg-surface p-2.5">
-        <label htmlFor="ticket-search" className="min-w-0 flex-1 basis-56">
-          <span className="sr-only">Tìm phiếu</span>
-          <span className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" aria-hidden="true" />
-            <input
-              id="ticket-search"
-              type="search"
-              aria-label="Tìm phiếu"
-              placeholder="Tìm tiêu đề, mô tả, mã phiếu, người phụ trách…"
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value);
-                updateSearchParams({ q: e.target.value || undefined, page: undefined });
-              }}
-              className={`${fieldClass(false)} pl-9`}
-            />
-          </span>
-        </label>
-        <label htmlFor="ticket-filter-priority" className="w-[calc(50%-4px)] sm:w-40">
-          <span className="sr-only">Mức ưu tiên</span>
-          <select
-            id="ticket-filter-priority"
-            aria-label="Mức ưu tiên"
-            title="Mức ưu tiên"
-            value={filterPriority}
-            onChange={(e) => updateSearchParams({ priority: e.target.value, page: undefined })}
-            className={`${fieldClass(false)} block`}
-          >
-            {PRIORITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </label>
-        <label htmlFor="ticket-filter-status" className="w-[calc(50%-4px)] sm:w-44">
-          <span className="sr-only">Trạng thái</span>
-          <select
-            id="ticket-filter-status"
-            aria-label="Trạng thái"
-            title="Trạng thái"
-            value={filterStatus}
-            onChange={(e) => updateSearchParams({ status: e.target.value, page: undefined })}
-            className={`${fieldClass(false)} block`}
-          >
-            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </label>
-        <label htmlFor="ticket-sort" className="w-[calc(50%-4px)] sm:w-44">
-          <span className="sr-only">Sắp xếp</span>
-          <select
-            id="ticket-sort"
-            aria-label="Sắp xếp"
-            title="Sắp xếp"
-            value={sortParam}
-            onChange={(e) => updateSearchParams({ sort: e.target.value, page: undefined })}
-            className={`${fieldClass(false)} block`}
-          >
-            <option value="newest">Mới tạo trước</option>
-            <option value="sla">Hạn SLA gần nhất</option>
-          </select>
-        </label>
-        {hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            Bỏ lọc
-          </Button>
-        )}
-      </section>
+      <FilterBar ariaLabel="Tìm kiếm và lọc phiếu" fields={[
+        { key: 'q', kind: 'search', label: 'Tìm kiếm', ariaLabel: 'Tìm phiếu', placeholder: 'Tìm tiêu đề, mô tả, mã phiếu, người phụ trách…' },
+        { key: 'status', kind: 'select', label: 'Trạng thái', ariaLabel: 'Trạng thái', options: withAll('Tất cả trạng thái', TICKET_STATUS_FILTER_OPTIONS) },
+        { key: 'priority', kind: 'select', label: 'Mức ưu tiên', ariaLabel: 'Mức ưu tiên', options: withAll('Tất cả mức', PRIORITY_FILTER_OPTIONS) },
+        { key: 'category', kind: 'select', label: 'Danh mục', options: withAll('Tất cả danh mục', Object.values(categories).map(item => ({ value: item.id, label: item.name })).sort((a, b) => a.label.localeCompare(b.label, 'vi'))) },
+        { key: 'team', kind: 'select', label: 'Nhóm xử lý', options: withAll('Tất cả nhóm', teamList.map(team => ({ value: team.id, label: team.name }))) },
+        { key: 'sla', kind: 'select', label: 'Hạn SLA', options: withAll('Mọi hạn SLA', SLA_FILTER_OPTIONS) },
+        { key: 'from', kind: 'date', label: 'Tạo từ ngày' },
+        { key: 'to', kind: 'date', label: 'Tạo đến ngày' },
+        { key: 'sort', kind: 'select', label: 'Sắp xếp', ariaLabel: 'Sắp xếp', sort: true, options: [{ value: 'newest', label: 'Mới tạo trước' }, { value: 'sla', label: 'Hạn SLA gần nhất' }] },
+      ] as FilterField[]}
+        values={{ q: qParam, status: filterStatus === 'all' ? '' : filterStatus, priority: filterPriority === 'all' ? '' : filterPriority, category: categoryParam, team: teamParam, sla: slaParam, from: fromParam, to: toParam, sort: sortParam }}
+        onChange={(key, value) => updateSearchParams({ [key]: value || undefined, page: undefined })} onReset={resetFilters} />
 
       {!embedded && <p aria-live="polite" className="text-[0.8125rem] text-content-muted">{resultSummary}</p>}
 

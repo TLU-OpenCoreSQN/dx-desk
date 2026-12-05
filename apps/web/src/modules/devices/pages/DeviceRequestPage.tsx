@@ -38,6 +38,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { getDeviceRequests, createDeviceRequest, getDeviceHandoverDownload } from '../../../services/api';
+import { FilterBar, FilterField, DEVICE_STATUS_FILTER_OPTIONS, DEVICE_TYPE_FILTER_OPTIONS, withAll } from '../../../components/common/FilterBar';
+import { useDebounced, useUrlFilters } from '../../../lib/useUrlFilters';
 import { DeviceRequest, DeviceType } from '../../../types/api';
 import { StatusBadge } from '../../../components/common/Badge';
 import { ErrorMessage } from '../../../components/common/ErrorMessage';
@@ -172,6 +174,13 @@ interface DeviceRequestPageProps {
 }
 
 export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded = false, showDeviceAppLink = false }) => {
+  const filterState = useUrlFilters(['q', 'status', 'device_type', 'department', 'from', 'to']);
+  const debouncedQ = useDebounced(filterState.values.q.trim(), 300);
+  const debouncedDept = useDebounced(filterState.values.department.trim(), 300);
+  const validStatus = DEVICE_STATUS_FILTER_OPTIONS.some(option => option.value === filterState.values.status) ? filterState.values.status : '';
+  const validType = DEVICE_TYPE_FILTER_OPTIONS.some(option => option.value === filterState.values.device_type) ? filterState.values.device_type : '';
+  const filterKey = [debouncedQ, validStatus, validType, debouncedDept, filterState.values.from, filterState.values.to].join('|');
+  const filtersActive = Object.values(filterState.values).some(Boolean);
   const [requests, setRequests] = useState<DeviceRequest[]>([]);
   const [offset, setOffset] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -210,7 +219,8 @@ export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded =
     setIsLoading(true);
     setError(null);
     try {
-      const res = await getDeviceRequests(PAGE_SIZE, currentOffset);
+      const f = filterState.values;
+      const res = await getDeviceRequests(PAGE_SIZE, currentOffset, { q: debouncedQ, status: validStatus, device_type: validType, department: debouncedDept, created_from: f.from, created_to: f.to });
       if (revision !== requestRevision.current) return;
       setRequests(res.data || []);
     } catch (err) {
@@ -219,7 +229,9 @@ export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded =
     } finally {
       if (revision === requestRevision.current) setIsLoading(false);
     }
-  }, []);
+  }, [filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { setOffset(0); }, [filterKey]);
 
   useEffect(() => {
     void loadRequests(offset);
@@ -674,6 +686,16 @@ export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded =
           </div>
         )}
         {embedded && <h2 id="device-request-list-title" className="sr-only">Danh sách yêu cầu thiết bị</h2>}
+        <div className="mb-3">
+          <FilterBar ariaLabel="Tìm kiếm và lọc yêu cầu thiết bị" fields={[
+            { key: 'q', kind: 'search', label: 'Tìm kiếm', ariaLabel: 'Tìm yêu cầu thiết bị', placeholder: 'Tìm lý do, tên thiết bị hoặc mã yêu cầu…' },
+            { key: 'status', kind: 'select', label: 'Trạng thái', ariaLabel: 'Trạng thái', options: withAll('Tất cả trạng thái', DEVICE_STATUS_FILTER_OPTIONS) },
+            { key: 'device_type', kind: 'select', label: 'Loại thiết bị', options: withAll('Tất cả loại', DEVICE_TYPE_FILTER_OPTIONS) },
+            { key: 'department', kind: 'search', label: 'Đơn vị', ariaLabel: 'Lọc theo đơn vị', placeholder: 'Mã đơn vị, ví dụ phong-cntt' },
+            { key: 'from', kind: 'date', label: 'Gửi từ ngày' },
+            { key: 'to', kind: 'date', label: 'Gửi đến ngày' },
+          ] as FilterField[]} values={{ ...filterState.values, status: validStatus, device_type: validType }} onChange={filterState.set} onReset={() => filterState.reset(['tao', 'loai'])} />
+        </div>
 
         {isLoading ? (
           <RequestListSkeleton />
@@ -684,6 +706,11 @@ export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded =
               onRetry={() => void loadRequests(offset)}
               title="Không thể tải danh sách yêu cầu thiết bị"
             />
+          </div>
+        ) : !hasRows && filtersActive ? (
+          <div className="[&_button]:min-h-[44px]">
+            <EmptyState headingLevel={3} title="Không có yêu cầu nào khớp bộ lọc" description="Thử bỏ bớt điều kiện lọc hoặc mở rộng khoảng ngày."
+              actionText="Xóa bộ lọc" onAction={() => filterState.reset()} icon={<Laptop className="w-6 h-6 text-content-muted" aria-hidden="true" />} />
           </div>
         ) : !hasRows ? (
           <>

@@ -1,0 +1,9 @@
+{
+  "name": "@dxdesk/e2e-report",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Sinh báo cáo Excel từ kết quả E2E (docs/ke-hoach-e2e.md)",
+  "dependencies": { "exceljs": "4.4.0" }
+}

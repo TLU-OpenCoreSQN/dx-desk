@@ -16,7 +16,7 @@
 // limitations under the License.
 
 import { Transform } from 'class-transformer';
-import { IsBase64, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf } from 'class-validator';
+import { IsBase64, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 const Trim = () => Transform(({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value);
 
@@ -75,8 +75,28 @@ export class ListQuery {
 }
 /** "Phiếu của tôi": danh sách gộp phiếu hỗ trợ và yêu cầu thiết bị do chính người gọi gửi. */
 export const MY_REQUEST_KINDS = ['ticket', 'device'] as const;
-export class MyRequestsQuery extends ListQuery {
+/** Ngày lọc dạng YYYY-MM-DD, tính theo múi giờ Việt Nam. */
+export const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+export const DEVICE_TYPE_VALUES = ['laptop', 'monitor', 'keyboard', 'mouse', 'other'] as const;
+export class CreatedRange extends ListQuery {
+  @IsOptional() @Matches(DATE_PATTERN) created_from?: string;
+  @IsOptional() @Matches(DATE_PATTERN) created_to?: string;
+}
+export class MyRequestsQuery extends CreatedRange {
   @IsOptional() @IsIn(MY_REQUEST_KINDS) kind?: typeof MY_REQUEST_KINDS[number];
+  /** Tìm theo tiêu đề, mã, danh mục, loại hoặc tên thiết bị. */
+  @IsOptional() @IsString() @MaxLength(200) q?: string;
+  @IsOptional() @IsString() @Length(1, 40) status?: string;
+  @IsOptional() @IsIn(TICKET_PRIORITY_VALUES) priority?: string;
+  @IsOptional() @IsUUID() category_id?: string;
+  @IsOptional() @IsIn(DEVICE_TYPE_VALUES) device_type?: string;
+}
+/** Danh sách đề nghị thiết bị: tìm kiếm, trạng thái, loại thiết bị, đơn vị và ngày gửi. */
+export class DeviceListQuery extends CreatedRange {
+  @IsOptional() @IsString() @MaxLength(200) q?: string;
+  @IsOptional() @IsString() @Length(1, 40) status?: string;
+  @IsOptional() @IsIn(DEVICE_TYPE_VALUES) device_type?: string;
+  @IsOptional() @IsString() @Length(1, 63) department?: string;
 }
 
 /**

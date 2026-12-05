@@ -24,6 +24,7 @@ import { Alert } from '../../../components/common/Alert';
 import { Button } from '../../../components/common/Button';
 import { Skeleton } from '../../../components/common/Skeleton';
 import { AnalyticsAnalysisPanel } from '../components/AnalyticsAnalysisPanel';
+import { AnalyticsOverviewPanel } from '../components/AnalyticsOverviewPanel';
 
 export function ManagerAnalyticsPage() {
   const { roles } = useAuth();
@@ -60,6 +61,7 @@ export function ManagerAnalyticsPage() {
           Tải lại báo cáo
         </Button>
       </div>
+      <AnalyticsOverviewPanel key={`overview-${attempt}`} />
       <AnalyticsAnalysisPanel key={attempt} />
       {state.error ? (
         <Alert type="error" title="Không tải được báo cáo">

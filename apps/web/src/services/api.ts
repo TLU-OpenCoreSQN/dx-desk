@@ -53,6 +53,21 @@ export class ApiClientError extends Error {
   }
 }
 
+/** Số liệu tổng hợp theo bộ lọc cho trang Báo cáo vận hành (chỉ Quản lý). */
+export interface AnalyticsOverview {
+  generated_at: string;
+  totals: { total: number; open: number; resolved: number; cancelled: number; breached: number; at_risk: number; avg_resolution_hours: number | null };
+  devices: { total: number; pending: number; approved: number; rejected: number; fulfilling: number };
+  by_status: { key: string; count: number }[];
+  by_priority: { key: string; count: number }[];
+  by_category: { key: string; count: number }[];
+  by_team: { key: string; count: number }[];
+}
+export function getAnalyticsOverview(filters: ListFilters, signal?: AbortSignal) {
+  const query = withFilters(new URLSearchParams(), filters);
+  return request<AnalyticsOverview>(`/analytics/overview?${query}`, { signal });
+}
+
 export function getAnalyticsEmbed(signal: AbortSignal) {
   return request<{ url: string }>('/analytics/embed', { signal });
 }
@@ -278,14 +293,19 @@ export async function updateTicketStatus(
  * Device requests list endpoint
  * GET /api/device-requests?limit=25&offset=0
  */
+export interface ListFilters { [key: string]: string | undefined }
+const withFilters = (query: URLSearchParams, filters?: ListFilters) => {
+  for (const [key, value] of Object.entries(filters ?? {})) if (value) query.set(key, value);
+  return query;
+};
+
 export async function getDeviceRequests(
   limit = 25,
-  offset = 0
+  offset = 0,
+  filters?: ListFilters
 ): Promise<PaginatedResponse<DeviceRequest>> {
-  return request<PaginatedResponse<DeviceRequest>>(
-    `/device-requests?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`,
-    { method: 'GET' }
-  );
+  const query = withFilters(new URLSearchParams({ limit: String(limit), offset: String(offset) }), filters);
+  return request<PaginatedResponse<DeviceRequest>>(`/device-requests?${query}`, { method: 'GET' });
 }
 
 /**
@@ -295,19 +315,21 @@ export async function getDeviceRequests(
 export async function getMyRequests(
   limit = 25,
   offset = 0,
-  kind?: MyRequestKind
+  kind?: MyRequestKind,
+  filters?: ListFilters
 ): Promise<PaginatedResponse<MyRequestItem>> {
-  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const query = withFilters(new URLSearchParams({ limit: String(limit), offset: String(offset) }), filters);
   if (kind) query.set('kind', kind);
   return request<PaginatedResponse<MyRequestItem>>(`/my-requests?${query}`, { method: 'GET' });
 }
-export function getRequests(limit = 25, offset = 0, kind?: MyRequestKind): Promise<PaginatedResponse<MyRequestItem>> {
-  const query = new URLSearchParams({limit:String(limit),offset:String(offset)});
+export function getRequests(limit = 25, offset = 0, kind?: MyRequestKind, filters?: ListFilters): Promise<PaginatedResponse<MyRequestItem>> {
+  const query = withFilters(new URLSearchParams({limit:String(limit),offset:String(offset)}), filters);
   if (kind) query.set('kind',kind);
   return request(`/requests?${query}`, {method:'GET'});
 }
-export function getDeviceApprovals(limit = 25, offset = 0): Promise<PaginatedResponse<DeviceRequest>> {
-  return request(`/device-requests/approvals?limit=${limit}&offset=${offset}`, {method:'GET'});
+export function getDeviceApprovals(limit = 25, offset = 0, filters?: ListFilters): Promise<PaginatedResponse<DeviceRequest>> {
+  const query = withFilters(new URLSearchParams({limit:String(limit),offset:String(offset)}), filters);
+  return request(`/device-requests/approvals?${query}`, {method:'GET'});
 }
 export function decideDeviceRequest(id: string, to: 'approved'|'rejected', note: string): Promise<DeviceRequest> {
   return request(`/device-requests/${encodeURIComponent(id)}/decision`, {method:'POST',body:JSON.stringify({to,note:note.trim() || undefined,expected_status:'pending'})});

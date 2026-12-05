@@ -18,7 +18,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Inbox, Laptop, LifeBuoy, PlusCircle, RefreshCw } from 'lucide-react';
-import { getMyRequests, getRequests } from '../../../services/api';
+import { getCategories, getMyRequests, getRequests } from '../../../services/api';
+import { FilterBar, FilterField, DEVICE_STATUS_FILTER_OPTIONS, DEVICE_TYPE_FILTER_OPTIONS, PRIORITY_FILTER_OPTIONS, TICKET_STATUS_FILTER_OPTIONS, withAll } from '../../../components/common/FilterBar';
+import { useDebounced, useUrlFilters } from '../../../lib/useUrlFilters';
 import { DeviceType, MyRequestItem, MyRequestKind } from '../../../types/api';
 import { PriorityBadge, StatusBadge } from '../../../components/common/Badge';
 import { Button, buttonClass } from '../../../components/common/Button';
@@ -84,6 +86,13 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const offset = (page - 1) * PAGE_SIZE;
 
+  const filterState = useUrlFilters(['q', 'status', 'priority', 'category', 'device_type', 'from', 'to']);
+  const debouncedQ = useDebounced(filterState.values.q.trim(), 300);
+  const [categoryOptions, setCategoryOptions] = useState<{ value: string; label: string }[]>([]);
+  useEffect(() => { let alive = true; getCategories().then(r => { if (alive) setCategoryOptions((r.data ?? []).map(c => ({ value: c.id, label: c.name })).sort((a, b) => a.label.localeCompare(b.label, 'vi'))); }).catch(() => undefined); return () => { alive = false; }; }, []);
+  const kindStatuses = [...(kind !== 'device' ? TICKET_STATUS_FILTER_OPTIONS : []), ...(kind !== 'ticket' ? DEVICE_STATUS_FILTER_OPTIONS : [])];
+  const validStatus = kindStatuses.some(option => option.value === filterState.values.status) ? filterState.values.status : '';
+  const filterKey = [debouncedQ, validStatus, filterState.values.priority, filterState.values.category, filterState.values.device_type, filterState.values.from, filterState.values.to].join('|');
   const [items, setItems] = useState<MyRequestItem[]>([]);
   const [total, setTotal] = useState<number | undefined>();
   const [isLoading, setIsLoading] = useState(true);
@@ -95,7 +104,10 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
     setIsLoading(true);
     setError(null);
     try {
-      const res = await (staff ? getRequests : getMyRequests)(PAGE_SIZE, offset, kind);
+      const f = filterState.values;
+      const res = await (staff ? getRequests : getMyRequests)(PAGE_SIZE, offset, kind, {
+        q: debouncedQ, status: validStatus, priority: kind === 'device' ? '' : f.priority, category_id: kind === 'device' ? '' : f.category, device_type: kind === 'ticket' ? '' : f.device_type, created_from: f.from, created_to: f.to,
+      });
       if (current !== revision.current) return;
       setItems(res.data || []);
       setTotal(res.total);
@@ -107,7 +119,7 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
     } finally {
       if (current === revision.current) setIsLoading(false);
     }
-  }, [offset, kind, staff]);
+  }, [offset, kind, staff, filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void load();
@@ -139,11 +151,34 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
       ? 'Không thể tải danh sách yêu cầu.'
       : `${total ?? items.length} yêu cầu · ${pageLabel}`;
 
+  const showTicketFields = kind !== 'device';
+  const showDeviceFields = kind !== 'ticket' && devicesEnabled;
+  const statusOptions = [...(showTicketFields ? TICKET_STATUS_FILTER_OPTIONS : []), ...(showDeviceFields ? DEVICE_STATUS_FILTER_OPTIONS : [])];
+  const filterFields: FilterField[] = [
+    { key: 'q', kind: 'search', label: 'Tìm kiếm', ariaLabel: 'Tìm yêu cầu', placeholder: 'Tìm tiêu đề, mã, danh mục hoặc tên thiết bị…' },
+    { key: 'status', kind: 'select', label: 'Trạng thái', ariaLabel: 'Trạng thái', options: withAll('Tất cả trạng thái', statusOptions) },
+    ...(showTicketFields ? [
+      { key: 'priority', kind: 'select', label: 'Mức ưu tiên', options: withAll('Tất cả mức', PRIORITY_FILTER_OPTIONS) } as FilterField,
+      { key: 'category', kind: 'select', label: 'Danh mục', options: withAll('Tất cả danh mục', categoryOptions) } as FilterField,
+    ] : []),
+    ...(showDeviceFields ? [{ key: 'device_type', kind: 'select', label: 'Loại thiết bị', options: withAll('Tất cả loại', DEVICE_TYPE_FILTER_OPTIONS) } as FilterField] : []),
+    { key: 'from', kind: 'date', label: 'Gửi từ ngày' },
+    { key: 'to', kind: 'date', label: 'Gửi đến ngày' },
+  ];
+  const filtersActive = Object.values(filterState.values).some(Boolean);
+  const filterBar = <FilterBar ariaLabel="Tìm kiếm và lọc yêu cầu" fields={filterFields} values={{ ...filterState.values, status: validStatus }}
+    onChange={filterState.set} onReset={() => filterState.reset()} summary={isLoading ? undefined : error ? undefined : `${total ?? items.length} yêu cầu`} />;
+
   let body: React.ReactNode;
   if (isLoading) {
     body = <LoadingSpinner label="Đang tải các yêu cầu bạn đã gửi..." />;
   } else if (error) {
     body = <ErrorMessage error={error} onRetry={() => void load()} title="Không thể tải danh sách yêu cầu" />;
+  } else if (items.length === 0 && filtersActive && offset === 0) {
+    body = (
+      <EmptyState title="Không có yêu cầu nào khớp bộ lọc" description="Thử bỏ bớt điều kiện lọc hoặc mở rộng khoảng ngày."
+        actionText="Xóa bộ lọc" onAction={() => filterState.reset()} icon={<Inbox className="h-6 w-6 text-content-muted" aria-hidden="true" />} />
+    );
   } else if (items.length === 0) {
     body = offset > 0 ? (
       <EmptyState
@@ -262,6 +297,8 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
           </div>
         </>
       )}
+
+      {filterBar}
 
       {body}
 

@@ -17,9 +17,10 @@
 
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, ValidateNested } from 'class-validator';
-import { ListQuery, TICKET_PRIORITY_VALUES, TICKET_STATUS_VALUES } from './dto';
+import { CreatedRange, ListQuery, TICKET_PRIORITY_VALUES, TICKET_STATUS_VALUES } from './dto';
 
-export class TicketListQuery extends ListQuery {
+export class TicketListQuery extends CreatedRange {
+  @IsOptional() @IsUUID() category_id?: string;
   @IsOptional() @IsIn(['my_open', 'team_unassigned', 'team_assigned', 'pending_approval']) queue?: string;
   @IsOptional() @IsIn(TICKET_STATUS_VALUES) status?: string;
   @IsOptional() @IsUUID() team_id?: string;

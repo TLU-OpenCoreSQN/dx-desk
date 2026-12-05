@@ -38,6 +38,11 @@ vi.mock("../services/api", () => ({
   getAnalyticsSummary: mocks.summary,
   analyzeAnalytics: mocks.analysis,
   getAnalyticsEmbed: mocks.embed,
+  // Bảng số liệu theo bộ lọc: các ca dưới đây chỉ kiểm tra phần SQL/AI/Metabase nên trả dữ liệu rỗng.
+  getAnalyticsOverview: async () => ({ generated_at: "2026-12-05T08:00:00Z", totals: { total: 0, open: 0, resolved: 0, cancelled: 0, breached: 0, at_risk: 0, avg_resolution_hours: null },
+    devices: { total: 0, pending: 0, approved: 0, rejected: 0, fulfilling: 0 }, by_status: [], by_priority: [], by_category: [], by_team: [] }),
+  getCategories: async () => ({ data: [] }),
+  getTeams: async () => ({ data: [] }),
 }));
 const snapshot = () => ({
   id: "sql-snapshot",

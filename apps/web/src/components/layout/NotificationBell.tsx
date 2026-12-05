@@ -86,7 +86,7 @@ export const NotificationBell: React.FC = () => {
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label="Danh sách thông báo" className="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-lg border border-edge bg-surface shadow-lg">
+        <div role="dialog" aria-label="Danh sách thông báo" className="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-lg border border-edge bg-surface shadow-overlay">
           <div className="flex items-center justify-between border-b border-edge px-3 py-2">
             <span className="text-sm font-semibold text-content">Thông báo</span>
             <button type="button" className="text-xs text-primary-text hover:underline disabled:opacity-50" disabled={count === 0} onClick={() => void readAll()}>
