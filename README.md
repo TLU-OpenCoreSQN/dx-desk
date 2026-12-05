@@ -136,7 +136,7 @@ See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the
 ```bash
 git clone https://github.com/TLU-OpenCoreSQN/dx-desk.git
 cd dx-desk
-cp .env.example .env     # local configuration; public deployment is not supported by the runner yet
+cp .env.example .env     # local configuration; for the Internet version see section 5.3
 make up                  # start the stack and wait until every service is healthy
 make ps                  # show service status
 ```
@@ -161,9 +161,14 @@ node scripts/dxdesk.mjs verify
   Mattermost and Wiki.js) or `full` (adds Metabase, Qdrant and the AI assistant). `.env.example` uses `full`.
 - `DXDESK_DEPLOYMENT=local` (default) allows only loopback hosts in browser URLs. `up` checks secrets and URLs
   before any bootstrap write or Docker call; shell variables take precedence over `.env`, as in Compose.
-- `public` rejects sample or missing static secrets and plain-HTTP non-local URLs. **Passing these checks does
-  not mean the stack is ready for the Internet**: the runner still refuses every public `up`, because the
-  `localDemo` bootstrap is not Internet-safe yet. See [operations](docs/van-hanh.md#2-secret-preflight-90).
+- `DXDESK_DEPLOYMENT=public` is the Internet version behind an HTTPS reverse proxy
+  ([ADR 0010](docs/adr/0010-noi-chay-ban-internet.md)). The preflight rejects sample or missing static secrets and
+  plain-HTTP non-local URLs, and `DXDESK_PUBLIC_URL` is required. `up` then adds
+  `infra/compose/compose-public.yml` (Keycloak in `start` mode, admin console on loopback only), imports a realm
+  without demo accounts and with password grant disabled, and creates one test account per role with random
+  passwords in `.local/tai-khoan-thu.csv`; `verify` runs `scripts/public-smoke.mjs`. The demo accounts in this
+  README do not exist there. Follow [operations](docs/van-hanh.md#37-deploying-the-internet-version-w6-06) for DNS,
+  the proxy and the firewall.
 - Changing `.env` does not rotate passwords already stored in existing volumes.
 
 ### 5.4 Everyday commands
