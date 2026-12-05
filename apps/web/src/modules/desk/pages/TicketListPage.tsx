@@ -85,7 +85,7 @@ function useDebounced<T>(value: T, delay: number): T {
   return debounced;
 }
 
-export const TicketListPage: React.FC = () => {
+export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { roles } = useAuth();
@@ -388,7 +388,7 @@ export const TicketListPage: React.FC = () => {
     <div className="w-full space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="dx-page-title">Danh sách phiếu yêu cầu IT</h1>
+          {embedded ? <h2 className="dx-section-title">Báo lỗi / Hỗ trợ</h2> : <h1 className="dx-page-title">Danh sách phiếu yêu cầu IT</h1>}
           <p className="mt-1 text-sm text-content-muted">
             {isStaff ? 'Toàn bộ phiếu bạn có quyền xem.' : 'Các phiếu bạn đã gửi.'} Tìm kiếm và bộ lọc áp dụng cho mọi trang.
           </p>

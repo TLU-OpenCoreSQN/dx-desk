@@ -97,7 +97,8 @@ export async function verifyDashboard(url, databaseUrl, env, { reportingLoginRea
   const kpi = dashboard.dashcards.find(card => card.card?.name === 'VPN client 4.2 · kịch bản giả lập');
   assert.ok(kpi);
   const results = await call('/api/card/' + kpi.card_id + '/query', {});
-  assert.deepEqual(results.data.rows[0].map(Number), [100, 137, 37, 2.4, 4.1, 72]);
+  assert.deepEqual(results.data.rows[0].slice(0, 6).map(Number), [100, 137, 37, 2.4, 4.1, 72]);
+  assert.equal(results.data.rows[0].length, 6);
   session = undefined;
   const claims = { resource: { dashboard: id }, params: {}, exp: Math.floor(Date.now() / 1_000) + 300 };
   const tokenBody = [JSON.stringify({ alg: 'HS256', typ: 'JWT' }), JSON.stringify(claims)]

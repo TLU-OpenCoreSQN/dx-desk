@@ -18,7 +18,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Inbox, Laptop, LifeBuoy, PlusCircle, RefreshCw } from 'lucide-react';
-import { getMyRequests } from '../../../services/api';
+import { getMyRequests, getRequests } from '../../../services/api';
 import { DeviceType, MyRequestItem, MyRequestKind } from '../../../types/api';
 import { PriorityBadge, StatusBadge } from '../../../components/common/Badge';
 import { Button, buttonClass } from '../../../components/common/Button';
@@ -27,6 +27,7 @@ import { ErrorMessage } from '../../../components/common/ErrorMessage';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { cellClass, DataTable, DataTableBody, DataTableHead, rowClass, TicketCode, Th } from '../../../components/common/DataTable';
 import { useModules } from '../../ModuleContext';
+import { RequestKindTabs } from '../../../components/common/RequestKindTabs';
 
 const PAGE_SIZE = 25;
 
@@ -37,12 +38,6 @@ const DEVICE_LABELS: Record<DeviceType, string> = {
   mouse: 'Chuột',
   other: 'Thiết bị khác',
 };
-
-const KIND_FILTERS: { value: MyRequestKind | 'all'; label: string }[] = [
-  { value: 'all', label: 'Tất cả' },
-  { value: 'ticket', label: 'Hỗ trợ' },
-  { value: 'device', label: 'Thiết bị' },
-];
 
 function formatDate(isoString: string): { date: string; time: string; full: string } {
   const parsed = new Date(isoString);
@@ -72,7 +67,7 @@ function KindTag({ kind }: { kind: MyRequestKind }) {
 }
 
 /** "Phiếu của tôi": phiếu hỗ trợ và yêu cầu thiết bị do chính người dùng gửi, mới nhất trước. */
-export const MyRequestsPage: React.FC = () => {
+export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = ({staff = false, embedded = false}) => {
   const navigate = useNavigate();
   const { modules } = useModules();
   const devicesEnabled = modules.some((m) => m.id === 'devices');
@@ -99,7 +94,7 @@ export const MyRequestsPage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await getMyRequests(PAGE_SIZE, offset, kind);
+      const res = await (staff ? getRequests : getMyRequests)(PAGE_SIZE, offset, kind);
       if (current !== revision.current) return;
       setItems(res.data || []);
       setTotal(res.total);
@@ -111,7 +106,7 @@ export const MyRequestsPage: React.FC = () => {
     } finally {
       if (current === revision.current) setIsLoading(false);
     }
-  }, [offset, kind]);
+  }, [offset, kind, staff]);
 
   useEffect(() => {
     void load();
@@ -159,7 +154,7 @@ export const MyRequestsPage: React.FC = () => {
       />
     ) : (
       <EmptyState
-        title={kind === 'device' ? 'Bạn chưa xin cấp thiết bị nào' : kind === 'ticket' ? 'Bạn chưa gửi phiếu hỗ trợ nào' : 'Bạn chưa gửi yêu cầu nào'}
+        title={staff ? 'Chưa có phiếu trong phạm vi được xem' : kind === 'device' ? 'Bạn chưa xin cấp thiết bị nào' : kind === 'ticket' ? 'Bạn chưa gửi phiếu hỗ trợ nào' : 'Bạn chưa gửi yêu cầu nào'}
         description="Khi cần IT hỗ trợ hoặc cần thêm thiết bị, hãy gửi yêu cầu. Mọi yêu cầu đã gửi sẽ hiện ở đây."
         actionText="Gửi yêu cầu"
         onAction={() => navigate('/gui-yeu-cau')}
@@ -223,9 +218,9 @@ export const MyRequestsPage: React.FC = () => {
     <div className="w-full space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="dx-page-title">Phiếu của tôi</h1>
+          {embedded ? <h2 className="dx-section-title">Tất cả phiếu</h2> : <h1 className="dx-page-title">Phiếu của tôi</h1>}
           <p className="mt-1 text-sm text-content-muted">
-            {devicesEnabled ? 'Phiếu hỗ trợ và yêu cầu thiết bị bạn đã gửi, mới nhất trước.' : 'Phiếu hỗ trợ bạn đã gửi, mới nhất trước.'}
+            {staff ? 'Phiếu hỗ trợ và yêu cầu thiết bị bạn có quyền xem, mới nhất trước.' : devicesEnabled ? 'Phiếu hỗ trợ và yêu cầu thiết bị bạn đã gửi, mới nhất trước.' : 'Phiếu hỗ trợ bạn đã gửi, mới nhất trước.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -239,26 +234,7 @@ export const MyRequestsPage: React.FC = () => {
         </div>
       </header>
 
-      {devicesEnabled && (
-        <div role="group" aria-label="Lọc theo loại yêu cầu" className="inline-flex rounded-md border border-edge bg-surface p-0.5">
-          {KIND_FILTERS.map(({ value, label }) => {
-            const active = (kind ?? 'all') === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setParam({ loai: value, page: undefined })}
-                className={`inline-flex min-h-[44px] items-center rounded-sm px-3 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-9 ${
-                  active ? 'bg-primary text-white' : 'text-content-muted hover:bg-state-hover hover:text-content'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {devicesEnabled && !embedded && <RequestKindTabs value={kind ?? 'all'} onChange={value => setParam({loai:value,page:undefined})} />}
 
       <p aria-live="polite" className="text-[0.8125rem] text-content-muted">{summary}</p>
 

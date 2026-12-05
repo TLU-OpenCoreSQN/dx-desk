@@ -462,8 +462,12 @@ The dashboard for Managers is at `/bao-cao`. The OSS edition uses signed embed U
 
 Reports are aggregated in the Vietnam time zone. The manual rate is provisionally the number of `status_changed`
 events performed by people divided by the total number of status change events in the week.
-Self-service counts come from the W5-08 view. The VPN KPI row only appears after the scenario has been loaded into
+Self-service counts come from the W5-08 view. VPN measurements only appear after the scenario has been loaded into
 the demo DB according to the [data card](data/README.md).
+The VPN card displays only six measurements computed from stored tickets and resolution events. A later
+unrelated synthetic import does not hide the most recent complete VPN scenario. Historical fixtures may only
+be loaded into a `dxdesk_demo*` or `dxdesk_test*` database; do not bypass that guard to populate a live `dxdesk`
+database. See [the data card](data/README.md) for the review dataset and its fixed reference time.
 
 ## 10. Migrations and upgrades
 

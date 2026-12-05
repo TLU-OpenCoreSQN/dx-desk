@@ -11,7 +11,19 @@ import csvCore from './employee-csv.cjs';
 export const IMPORT_PERMISSION = 'employee-import';
 export const IMPORT_LOCK = 732032;
 export function canImportEmployees(claims: UserClaims) {
-  return claims.realm_access.roles.includes(IMPORT_PERMISSION);
+  return claims.realm_access.roles.some(role => ['Agent', 'Manager', IMPORT_PERMISSION].includes(role));
+}
+export function importRolesFor(claims: UserClaims): readonly string[] {
+  const roles = claims.realm_access.roles;
+  if (roles.includes('Manager') || roles.includes(IMPORT_PERMISSION)) return csvCore.ROLES;
+  return roles.includes('Agent') ? ['Employee'] : [];
+}
+export function restrictImportRoles(rows: ImportRow[], allowedRoles: readonly string[]) {
+  for (const row of rows) if (!allowedRoles.includes(row.role)) {
+    const message = 'Bạn không có quyền nhập nhân viên với vai trò này. Kỹ thuật viên chỉ được nhập vai trò Employee.';
+    if (!row.errors.includes(message)) row.errors.push(message);
+    row.action = 'error'; row.status = 'failed';
+  }
 }
 export type StepName = 'account' | 'department' | 'role' | 'teams' | 'invitation';
 export type Step = { name: StepName; status: 'pending' | 'running' | 'success' | 'skipped' | 'failed' | 'unknown'; message: string };
@@ -217,9 +229,10 @@ export class EmployeeImportService {
     const jobs = (await this.db.pool.query('SELECT * FROM private.employee_imports WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 20', [owner])).rows;
     return { data: jobs.map((job: ImportJob) => { const { rows, ...item } = publicJob(job); return item; }) };
   }
-  async preview(owner: string, body: PreviewEmployees) {
+  async preview(owner: string, body: PreviewEmployees, allowedRoles: readonly string[] = ['Employee']) {
     if (!/\.csv$/i.test(body.file_name)) throw new BadRequestException('Chọn tệp .csv UTF-8.');
     const rows = parseImport(body.csv);
+    restrictImportRoles(rows, allowedRoles);
     const client = await this.lock();
     try {
       await this.recover(client);
@@ -228,13 +241,15 @@ export class EmployeeImportService {
       return publicJob(job);
     } catch (error) { await this.release(client); throw error; }
   }
-  async confirm(owner: string, id: string, skipInvalid: boolean) {
+  async confirm(owner: string, id: string, skipInvalid: boolean, allowedRoles: readonly string[] = ['Employee']) {
     const client = await this.lock();
     try {
       await this.recover(client);
       const job = (await client.query('SELECT * FROM private.employee_imports WHERE id=$1 AND owner_id=$2', [id, owner])).rows[0] as ImportJob | undefined;
       if (!job) throw new NotFoundException('Không tìm thấy lần nhập của bạn.');
       if (job.state !== 'ready') { await this.release(client); return publicJob(job); }
+      // A role can be revoked between preview and confirmation. Recheck the current actor before writes.
+      restrictImportRoles(job.report.rows, allowedRoles);
       if (job.report.rows.some(r => r.action === 'error') && !skipInvalid) throw new BadRequestException('Tệp còn dòng lỗi. Sửa tệp hoặc xác nhận chỉ nhập dòng hợp lệ.');
       job.state = 'running'; await this.save(client, job);
       void this.process(client, job, true);
@@ -278,7 +293,7 @@ export class EmployeeImportController {
   @Get(':id') @Header('Cache-Control', 'no-store')
   get(@Req() request: AuthRequest, @Param('id', ParseUUIDPipe) id: string) { return this.imports.get(this.owner(request), id); }
   @Post('preview') @HttpCode(202) @Header('Cache-Control', 'no-store')
-  preview(@Req() request: AuthRequest, @Body() body: PreviewEmployees) { return this.imports.preview(this.owner(request), body); }
+  preview(@Req() request: AuthRequest, @Body() body: PreviewEmployees) { return this.imports.preview(this.owner(request), body, importRolesFor(request.claims)); }
   @Post(':id/confirm') @HttpCode(202) @Header('Cache-Control', 'no-store')
-  confirm(@Req() request: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: ConfirmEmployees) { return this.imports.confirm(this.owner(request), id, body.skip_invalid); }
+  confirm(@Req() request: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: ConfirmEmployees) { return this.imports.confirm(this.owner(request), id, body.skip_invalid, importRolesFor(request.claims)); }
 }

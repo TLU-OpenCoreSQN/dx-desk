@@ -41,3 +41,25 @@ Xem [lược đồ dữ liệu và RLS](../du-lieu.md) cho cấu trúc các bả
 SLA của danh mục công khai phát hành theo [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 Ba tệp tải là bản mẫu nhỏ dùng để xem lược đồ. Dùng lệnh seed trên để tạo đầy đủ
 kịch bản 6–8 tuần. Tái lập bản mẫu bằng `node scripts/export-demo-samples.mjs`.
+
+## Bộ dữ liệu review giao diện
+
+`scripts/seed-review-data.mjs` tạo 500 phiếu với nội dung nghiệp vụ dễ đọc, đủ các trạng thái hỗ trợ,
+42 lượt tự phục vụ và 24 yêu cầu thiết bị. Lịch sử VPN vẫn gồm 100/137 phiếu, 2,4/4,1 giờ và 72% client 4.2;
+báo cáo tính từ bản ghi và sự kiện trong PostgreSQL, không gán trực tiếp các chỉ số lên biểu đồ.
+Manifest vẫn khai báo `synthetic: true`; đây là dữ liệu giả lập, không phải kết quả vận hành thực tế.
+
+```sh
+node scripts/seed-review-data.mjs --identities=/path/to/verified-identities.json \
+  --now=2026-12-05T06:00:00Z --output=/path/to/review-manifest.json
+# Sau khi kiểm tra kế hoạch, dùng DATABASE_URL của migration owner trong database demo riêng:
+node scripts/seed-review-data.mjs --identities=/path/to/verified-identities.json \
+  --now=2026-12-05T06:00:00Z --apply --confirm-demo --output=/path/to/review-manifest.json
+```
+
+Identity map dùng định dạng `{users,teams,system}` của bộ sinh hiện có. Mỗi user cần UUID Keycloak thật,
+`roles`, `username` và `department` đã đối chiếu. Yêu cầu thiết bị chỉ có lịch sử duyệt khi có Manager cùng
+đơn vị; nếu chưa có Manager tương ứng, yêu cầu giữ ở `pending`. Chạy lại với đúng identity map và mốc thời gian
+đã ghi trong manifest không nhân đôi dữ liệu hay đặt lại các quyết định mà người review đã thực hiện.
+Script không tạo/xóa tài khoản, không xóa dữ liệu và không gửi email/thông báo cho các bản ghi lịch sử.
+Muốn môi trường sạch, sao lưu và tạo database demo riêng trước; giữ database cũ để phục hồi thay vì xóa nó.

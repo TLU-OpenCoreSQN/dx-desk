@@ -73,7 +73,7 @@ function useDebounced<T>(value: T, delayMs: number): T {
  * Tìm kiếm, lọc SLA và xếp "việc gấp trước" chạy phía máy chủ (GET /api/tickets ?q, ?sla, ?sort=sla_due)
  * nên đúng trên toàn bộ hàng đợi, không chỉ 25 phiếu của trang đang xem.
  */
-export function TicketQueueView({ approvals = false }: { approvals?: boolean }) {
+export function TicketQueueView({ approvals = false, embedded = false }: { approvals?: boolean; embedded?: boolean }) {
   const { roles, profile } = useAuth();
   const isStaff = roles.includes('Agent') || roles.includes('Manager');
   const permitted = approvals ? roles.includes('Manager') : isStaff;
@@ -411,9 +411,9 @@ export function TicketQueueView({ approvals = false }: { approvals?: boolean }) 
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="dx-page-title">{approvals ? 'Phê duyệt phiếu hỗ trợ' : 'Bảng việc kỹ thuật viên'}</h1>
+          {embedded ? <h2 className="dx-section-title">Phiếu hỗ trợ chờ duyệt</h2> : <h1 className="dx-page-title">{approvals ? 'Phê duyệt phiếu hỗ trợ' : 'Bảng việc kỹ thuật viên'}</h1>}
           <p className="mt-1 text-sm text-content-muted">{approvals
-            ? 'Phiếu hỗ trợ đang chờ quyết định; chọn một phiếu để xem đủ ngữ cảnh rồi duyệt hoặc từ chối. Yêu cầu cấp thiết bị được quản lý riêng.'
+            ? 'Phiếu hỗ trợ đang chờ quyết định; chọn một phiếu để xem đủ ngữ cảnh rồi duyệt hoặc từ chối.'
             : 'Phiếu quá hạn và sắp quá hạn SLA được xếp lên đầu trên toàn hàng đợi.'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

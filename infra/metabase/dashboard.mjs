@@ -28,7 +28,10 @@ export const questions = [
   { name: 'Lượt tự phục vụ theo tuần', display: 'line', sql: 'SELECT week_start, sum(resolutions) AS resolutions FROM reporting.self_service_weekly GROUP BY week_start ORDER BY week_start', width: 12 },
   { name: 'Đề nghị thiết bị', display: 'table', sql: 'SELECT device_type, status, requests, units FROM reporting.device_requests_summary ORDER BY device_type, status', width: 12 },
   { name: 'Bước xử lý theo tác nhân theo tuần (H-P-D-I)', display: 'bar', sql: 'SELECT week_start, human_steps AS "Người", system_steps AS "Hệ thống", ai_steps AS "AI" FROM reporting.automation_weekly ORDER BY week_start', width: 24 },
-  { name: 'VPN client 4.2 · kịch bản giả lập', display: 'table', sql: 'SELECT tickets_before, tickets_after, increase_percent, hours_before, hours_after, client_4_2_percent FROM reporting.vpn_demo_scenario', width: 24 },
+  { name: 'VPN client 4.2 · kịch bản giả lập', display: 'table', sql: `SELECT tickets_before AS "Phiếu trước", tickets_after AS "Phiếu sau",
+      increase_percent AS "Tăng (%)", hours_before AS "Giờ xử lý trước", hours_after AS "Giờ xử lý sau",
+      client_4_2_percent AS "Client 4.2 (%)"
+    FROM reporting.vpn_demo_scenario`, width: 24 },
 ];
 
 export function dashboardCards(cards, current = []) {

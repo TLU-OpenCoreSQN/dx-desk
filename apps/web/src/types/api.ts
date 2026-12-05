@@ -157,6 +157,7 @@ export type DeviceType = 'laptop' | 'monitor' | 'keyboard' | 'mouse' | 'other';
 export interface DeviceRequest {
   id: string;
   requester_id: string;
+  requester_name?: string | null;
   device_type: DeviceType;
   reason: string;
   quantity: number;

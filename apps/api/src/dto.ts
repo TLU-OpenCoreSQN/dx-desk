@@ -59,6 +59,11 @@ export class CreateDeviceRequest {
   @Trim() @IsString() @Length(10, 2000) reason!: string;
   @IsOptional() @IsInt() @Min(1) @Max(10) quantity?: number;
 }
+export class DecideDeviceRequest {
+  @IsIn(['approved', 'rejected']) to!: string;
+  @IsIn(['pending']) expected_status!: string;
+  @Trim() @IsOptional() @IsString() @Length(1, 2000) note?: string;
+}
 export class ListQuery {
   @IsOptional() @Transform(({ value }) => Number(value)) @IsInt() @Min(1) @Max(100)
   limit: number = 25;

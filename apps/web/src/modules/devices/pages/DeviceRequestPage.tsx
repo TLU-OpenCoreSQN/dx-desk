@@ -145,7 +145,7 @@ const RequestListSkeleton: React.FC = () => (
   </div>
 );
 
-export const DeviceRequestPage: React.FC = () => {
+export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [requests, setRequests] = useState<DeviceRequest[]>([]);
   const [offset, setOffset] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -295,11 +295,9 @@ export const DeviceRequestPage: React.FC = () => {
       {/* Page Title & Top Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-edge-subtle">
         <div className="min-w-0">
-          <h1 className="dx-page-title">
-            Yêu cầu cấp phát thiết bị IT
-          </h1>
+          {embedded ? <h2 className="dx-section-title">Yêu cầu cấp thiết bị</h2> : <h1 className="dx-page-title">Yêu cầu cấp phát thiết bị IT</h1>}
           <p className="text-xs sm:text-sm text-content-muted mt-1">
-            Gửi đề xuất thiết bị và theo dõi trạng thái các yêu cầu đã gửi.
+            {embedded ? 'Theo dõi yêu cầu cấp thiết bị trong phạm vi bạn được phép xem.' : 'Gửi đề xuất thiết bị và theo dõi trạng thái các yêu cầu đã gửi.'}
           </p>
         </div>
 
@@ -552,7 +550,7 @@ export const DeviceRequestPage: React.FC = () => {
       <section aria-labelledby="device-request-list-title" aria-busy={isLoading} className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
           <h2 id="device-request-list-title" className="dx-section-title">
-            Danh sách yêu cầu đã gửi
+            {embedded ? 'Danh sách yêu cầu thiết bị' : 'Danh sách yêu cầu đã gửi'}
           </h2>
           <span className="text-xs text-content-muted">Tối đa {PAGE_SIZE} yêu cầu mỗi trang</span>
         </div>

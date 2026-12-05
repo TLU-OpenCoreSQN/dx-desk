@@ -30,6 +30,7 @@ import { createApp } from '../dist/app.js';
 import { Database } from '../dist/database.js';
 import { downloadSignature } from '../dist/downloads.js';
 import { applyDataset, generate } from '../../../scripts/seed-synthetic.mjs';
+import { questions as reportQuestions } from '../../../infra/metabase/dashboard.mjs';
 import { loadArticles } from '../../../scripts/setup-wiki.mjs';
 import jsonld from 'jsonld';
 
@@ -366,6 +367,41 @@ test('my-requests merges own tickets and device requests, never other people\'s'
   }
   assert.equal((await call(apiUrl, '/api/my-requests?kind=other', 'a')).status, 400);
   assert.equal((await call(apiUrl, '/api/my-requests', null)).status, 401);
+});
+test('staff requests combine permitted ticket/device rows without widening either RLS policy', async () => {
+  assert.equal((await call(apiUrl,'/api/requests','a')).status,403);
+  assert.equal((await call(apiUrl,'/api/requests',null)).status,401);
+  for(const who of ['agent','manager']) {
+    const response=await call(apiUrl,'/api/requests?limit=100',who);
+    assert.equal(response.status,200);
+    const expected=await db.asUser(claims(who),async client=>Number((await client.query(
+      'SELECT (SELECT count(*) FROM public.tickets)+(SELECT count(*) FROM public.device_requests) AS total')).rows[0].total));
+    assert.equal(response.body.total,expected);
+    const devices=await call(apiUrl,'/api/requests?kind=device&limit=100',who);
+    assert.ok(devices.body.data.every(row=>row.kind==='device'));
+  }
+  assert.equal((await call(apiUrl,'/api/requests?kind=invalid','manager')).status,400);
+});
+test('device approval API restricts department and self-approval, records history and rejects stale decisions',async()=>{
+  const body={device_type:'mouse',reason:'Cần chuột cho vị trí làm việc mới',quantity:1};
+  const a=(await call(apiUrl,'/api/device-requests','a',body)).body;
+  const b=(await call(apiUrl,'/api/device-requests','b',body)).body;
+  const own=(await call(apiUrl,'/api/device-requests','manager',body)).body;
+  for(const who of ['a','agent']) assert.equal((await call(apiUrl,'/api/device-requests/approvals',who)).status,403);
+  const pending=await call(apiUrl,'/api/device-requests/approvals?limit=100','manager');
+  assert.equal(pending.status,200);
+  assert.ok(pending.body.data.some(row=>row.id===a.id));
+  assert.ok(!pending.body.data.some(row=>row.id===b.id||row.id===own.id));
+  const decision={to:'approved',expected_status:'pending',note:'Phù hợp nhu cầu công việc.'};
+  assert.equal((await call(apiUrl,`/api/device-requests/${a.id}/decision`,'agent',decision)).status,403);
+  assert.equal((await call(apiUrl,`/api/device-requests/${b.id}/decision`,'manager',decision)).status,404);
+  assert.equal((await call(apiUrl,`/api/device-requests/${own.id}/decision`,'manager',decision)).status,403);
+  const approved=await call(apiUrl,`/api/device-requests/${a.id}/decision`,'manager',decision);
+  assert.equal(approved.status,201);assert.equal(approved.body.status,'approved');assert.equal(approved.body.decided_by,users.manager.sub);
+  assert.equal((await call(apiUrl,`/api/device-requests/${a.id}/decision`,'manager',decision)).status,409);
+  assert.equal((await admin.query("SELECT count(*)::int AS n FROM public.device_request_events WHERE request_id=$1 AND to_status='approved'",[a.id])).rows[0].n,1);
+  const after=(await call(apiUrl,'/api/device-requests/approvals?limit=100','manager')).body;
+  assert.ok(!after.data.some(row=>row.id===a.id));
 });
 test('audit and attachments cannot be forged; other employee cannot read related metadata', async () => {
   const ticket = await create('a', 'Ticket có tệp đính kèm');
@@ -1227,6 +1263,9 @@ test('W5-08 category suggestions, single self-service record and owner-only read
 });
 
 test('W5-05 imports deterministic VPN lifecycle, self-service and devices once, without live outbox work', async () => {
+  const vpnSql = reportQuestions.find(question => question.name.startsWith('VPN client 4.2')).sql;
+  const empty = (await admin.query(vpnSql)).rows;
+  assert.equal(empty.length, 0, 'Missing scenario must not fabricate KPI values');
   const teams = (await admin.query('SELECT id, name FROM public.teams ORDER BY name')).rows
     .map(team => ({ ...team, members: [users.agent.sub] }));
   const dataset = generate('db-week5', '2026-11-02T00:00:00Z', {
@@ -1237,6 +1276,19 @@ test('W5-05 imports deterministic VPN lifecycle, self-service and devices once, 
   assert.equal(first.inserted, 500);
   assert.deepEqual(first.scenario_summary, dataset.manifest.scenario_summary);
   assert.equal((await applyDataset(dataset, adminUrl, settings)).inserted, 0);
+  const kpi = (await admin.query('SELECT * FROM reporting.vpn_demo_scenario')).rows[0];
+  assert.deepEqual(Object.values(kpi).map(Number), [100, 137, 37, 2.4, 4.1, 72]);
+  const client = await admin.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("INSERT INTO private.synthetic_runs(id,dataset_sha256,loaded_at) VALUES($1,$2,clock_timestamp()+interval '1 day')", [randomUUID(), 'a'.repeat(64)]);
+    assert.deepEqual((await client.query('SELECT * FROM reporting.vpn_demo_scenario')).rows[0], kpi,
+      'A newer unrelated import must not blank the latest complete VPN scenario');
+    await client.query('SET LOCAL ROLE reporting_reader');
+    const rendered = (await client.query(vpnSql)).rows[0];
+    assert.equal(rendered['Phiếu sau'], '137');
+    assert.equal(Object.keys(rendered).length, 6);
+  } finally { await client.query('ROLLBACK'); client.release(); }
   const ids = dataset.tickets.map(row => row.id);
   const events = await admin.query(`SELECT count(*)::int AS events,
     count(*) FILTER (WHERE e.event_type = 'created')::int AS created, count(o.event_id)::int AS outbox

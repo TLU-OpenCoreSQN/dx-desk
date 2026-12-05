@@ -425,10 +425,93 @@ paths:
                   id: { type: string, format: uuid }
                   username: { type: string }
                   assistant_enabled: { type: boolean, description: Tính năng trợ lý AI được bật trong hồ sơ full }
+                  employee_import_enabled: { type: boolean, description: Agent hoặc Manager hoặc tài khoản được cấp quyền employee-import; Agent chỉ nhập Employee }
                   roles:
                     type: array
                     items: { type: string, enum: [ Employee, Agent, Manager ] }
         "401": { $ref: "#/components/responses/Error" }
+  /employee-imports:
+    get:
+      operationId: listEmployeeImports
+      description: 20 lần nhập gần nhất của chính người gọi; Employee thông thường không có quyền.
+      responses:
+        "200":
+          description: Lịch sử không kèm rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/EmployeeImportReport" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /employee-imports/preview:
+    post:
+      operationId: previewEmployeeImport
+      description: Kiểm tra CSV UTF-8 tối đa 1 MiB và 500 dòng, không ghi danh tính. Agent chỉ nhập Employee; Manager hoặc quyền employee-import nhập được ba vai trò DX-Desk.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file_name, csv]
+              properties:
+                file_name: { type: string, minLength: 1, maxLength: 255, pattern: '\.[cC][sS][vV]$' }
+                csv: { type: string, maxLength: 1048576 }
+      responses:
+        "202":
+          description: Đã lưu lần nhập để kiểm tra từng dòng
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeImportReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /employee-imports/{id}:
+    get:
+      operationId: getEmployeeImport
+      description: Chỉ chủ sở hữu đọc được kết quả từng dòng và từng bước; tài khoản khác nhận 404.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Lần nhập của người gọi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeImportReport" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /employee-imports/{id}/confirm:
+    post:
+      operationId: confirmEmployeeImport
+      description: Kiểm tra lại quyền vai trò hiện tại và dữ liệu danh tính trước khi ghi. Chỉ lần nhập ready được bắt đầu; xác nhận lặp không tạo lại tài khoản. Email cần SMTP của Keycloak.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [skip_invalid]
+              properties:
+                skip_invalid: { type: boolean }
+      responses:
+        "202":
+          description: Trạng thái và kết quả lần nhập; lỗi email sau khi tạo được tài khoản là partial
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmployeeImportReport" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /analytics/embed:
     get:
       operationId: managerAnalyticsEmbed
@@ -881,6 +964,83 @@ paths:
                   offset: { type: integer }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+  /requests:
+    get:
+      operationId: listStaffRequests
+      description: Danh sách gộp dành cho Agent và Manager, mới nhất trước. Cả hai bảng vẫn áp dụng RLS; không thay đổi phạm vi cá nhân của my-requests.
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+        - { name: kind, in: query, schema: { type: string, enum: [ticket, device] } }
+      responses:
+        "200":
+          description: Danh sách theo quyền hiện tại và tổng số sau bộ lọc
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, total, limit, offset]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/MyRequestItem" } }
+                  total: { type: integer, minimum: 0 }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /device-requests/approvals:
+    get:
+      operationId: listDeviceApprovals
+      description: Manager đọc yêu cầu pending cùng đơn vị trong JWT, loại trừ yêu cầu tự gửi; RLS vẫn áp dụng.
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+      responses:
+        "200":
+          description: Hàng đợi phê duyệt có phân trang
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, total, limit, offset]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/DeviceRequest" } }
+                  total: { type: integer, minimum: 0 }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /device-requests/{id}/decision:
+    post:
+      operationId: decideDeviceRequest
+      description: Manager duyệt hoặc từ chối yêu cầu cùng đơn vị, không tự duyệt. RPC hiện có khóa dòng và ghi lịch sử/outbox; quyết định đồng thời hoặc cũ trả 409.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to, expected_status]
+              properties:
+                to: { type: string, enum: [approved, rejected] }
+                expected_status: { type: string, enum: [pending] }
+                note: { type: string, minLength: 1, maxLength: 2000, description: Sau trim bắt buộc ít nhất 5 ký tự khi từ chối }
+      responses:
+        "201":
+          description: Yêu cầu sau khi quyết định đã được lưu
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceRequest" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /device-requests:
     get:
       operationId: listDeviceRequests
@@ -1375,6 +1535,46 @@ components:
           type: string
           format: date-time
           nullable: true
+    EmployeeImportReport:
+      type: object
+      required: [id, file_name, state, created_at, updated_at, summary]
+      properties:
+        id: { type: string, format: uuid }
+        file_name: { type: string }
+        state: { type: string, enum: [validating, ready, running, completed, interrupted] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        message: { type: string }
+        summary:
+          type: object
+          required: [total, success, partial, failed, skipped, unknown, pending]
+          additionalProperties: { type: integer, minimum: 0 }
+        rows:
+          type: array
+          description: Chỉ có trong chi tiết, preview và confirm; lịch sử không trả danh sách người
+          items:
+            type: object
+            properties:
+              line: { type: integer }
+              username: { type: string }
+              fullName: { type: string }
+              email: { type: string }
+              role: { type: string }
+              teams: { type: array, items: { type: string } }
+              department: { type: string }
+              userId: { type: string, format: uuid }
+              action: { type: string, enum: [create, update, skip, error] }
+              status: { type: string, enum: [pending, success, partial, failed, skipped, unknown] }
+              errors: { type: array, items: { type: string } }
+              warnings: { type: array, items: { type: string } }
+              steps:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: { type: string, enum: [account, department, role, teams, invitation] }
+                    status: { type: string, enum: [pending, running, success, skipped, failed, unknown] }
+                    message: { type: string }
     MyRequestItem:
       type: object
       required: [ kind, id, status, created_at, updated_at ]
@@ -1392,6 +1592,7 @@ components:
     DeviceRequest:
       type: object
       properties:
+        requester_name: { type: string, nullable: true, description: Tên từ lịch sử tạo yêu cầu; chỉ có trong hàng đợi duyệt }
         id: { type: string, format: uuid }
         requester_id: { type: string, format: uuid }
         device_type: { type: string, enum: [ laptop, monitor, keyboard, mouse, other ] }

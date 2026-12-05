@@ -128,9 +128,9 @@ describe('HomePage Component', () => {
     expect(screen.getByRole('link', { name: /Danh sách phiếu/ })).toHaveAttribute('href', '/tickets');
     expect(screen.getByRole('link', { name: /Gửi yêu cầu/ })).toHaveAttribute('href', '/gui-yeu-cau');
     expect(screen.getByRole('link', { name: /Phiếu của tôi/ })).toHaveAttribute('href', '/phieu-cua-toi');
-    expect(screen.getByRole('link', { name: /Yêu cầu thiết bị/ })).toHaveAttribute('href', '/device-requests');
+    expect(screen.queryByRole('link', { name: /Yêu cầu thiết bị/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Bảng việc kỹ thuật viên/ })).toHaveAttribute('href', '/work-queue');
-    expect(screen.getByRole('link', { name: /Phê duyệt phiếu hỗ trợ/ })).toHaveAttribute('href', '/approvals');
+    expect(screen.getByRole('link', { name: /Phê duyệt phiếu/ })).toHaveAttribute('href', '/approvals');
     expect(screen.getByRole('link', { name: /Báo cáo vận hành/ })).toHaveAttribute('href', '/bao-cao');
     // Không khuyên đặt mức Khẩn cấp: chỉ Quản lý được chọn mức này.
     expect(screen.queryByText(/mức ưu tiêns+Khẩn cấp/)).not.toBeInTheDocument();
@@ -159,7 +159,7 @@ describe('HomePage Component', () => {
     expect(screen.queryByRole('link', { name: /Danh sách phiếu/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Yêu cầu thiết bị/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Bảng việc kỹ thuật viên/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Phê duyệt phiếu hỗ trợ/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Phê duyệt phiếu/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Công việc vận hành')).not.toBeInTheDocument();
   });
 });

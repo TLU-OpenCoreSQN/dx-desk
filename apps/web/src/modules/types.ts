@@ -42,6 +42,8 @@ export interface ModuleNavItem {
   /** Mức truy cập để hiện mục menu, nếu chặt hơn mức của trang. Route vẫn theo `access` của trang,
    *  nên liên kết cũ không gãy; chỉ thanh bên gọn hơn với vai trò thấp. */
   access?: ModuleAccess;
+  /** Hide a duplicate navigation entry when another enabled module hosts the same workspace. */
+  hiddenWhenModules?: readonly ModuleId[];
 }
 
 /** Một trang của SPA, gắn vào router. */

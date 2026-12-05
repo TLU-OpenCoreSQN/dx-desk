@@ -4,7 +4,7 @@ import 'reflect-metadata';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ValidationPipe } from '@nestjs/common';
-import { canImportEmployees, directoryClient, parseImport, prepareRow, executeRow, publicJob, ImportFailure,
+import { canImportEmployees, importRolesFor, restrictImportRoles, directoryClient, parseImport, prepareRow, executeRow, publicJob, ImportFailure,
   EmployeeImportController, PreviewEmployees, ConfirmEmployees } from '../dist/employee-import.js';
 
 const header = 'tai_khoan,ho_ten,email,vai_tro,nhom_xu_ly,don_vi\n';
@@ -28,14 +28,28 @@ function fakeDirectory(failure) {
   return { admin, calls, setUser(value, nextRoles = []) { user = value; roles = nextRoles; } };
 }
 
-test('only explicit employee-import permission grants access, including for Managers', () => {
-  for (const role of ['Employee', 'Agent', 'Manager']) assert.equal(canImportEmployees({ realm_access: { roles: [role] } }), false);
+test('staff can import employees; ordinary employees cannot call any import endpoint', () => {
+  for (const role of ['Agent', 'Manager']) assert.equal(canImportEmployees({ realm_access: { roles: [role] } }), true);
+  assert.equal(canImportEmployees({ realm_access: { roles: ['Employee'] } }), false);
   assert.equal(canImportEmployees({ realm_access: { roles: ['Employee', 'employee-import'] } }), true);
   const c = new EmployeeImportController({});
-  const req = { claims: { sub: id, realm_access: { roles: ['Manager'] } } };
+  const req = { claims: { sub: id, realm_access: { roles: ['Employee'] } } };
   for (const call of [() => c.history(req), () => c.get(req, id), () => c.preview(req, {}), () => c.confirm(req, id, {})]) {
     assert.throws(call, e => e.getStatus() === 403);
   }
+});
+test('staff import scope reaches preview and confirmation without letting technicians create managers', () => {
+  const calls = [];
+  const c = new EmployeeImportController({ preview: (...args) => calls.push(args), confirm: (...args) => calls.push(args) });
+  const req = role => ({ claims: { sub: id, realm_access: { roles: [role] } } });
+  c.preview(req('Agent'), { file_name: 'a.csv', csv });
+  c.confirm(req('Agent'), id, { skip_invalid: true });
+  assert.deepEqual(calls[0].at(-1), ['Employee']); assert.deepEqual(calls[1].at(-1), ['Employee']);
+  for (const role of ['Employee', 'Agent', 'Manager']) assert.ok(importRolesFor(req('Manager').claims).includes(role));
+  const rows = parseImport(header + 'new.manager,Manager,manager@example.com,Manager,,\nnew.employee,Employee,employee@example.com,Employee,,');
+  restrictImportRoles(rows, importRolesFor(req('Agent').claims));
+  assert.equal(rows[0].action, 'error'); assert.equal(rows[1].status, 'pending');
+  assert.deepEqual(importRolesFor(req('Employee').claims), []);
 });
 test('CSV errors preserve line numbers; strict header, quotes, encoding, size and row limits', () => {
   assert.equal(parseImport(csv)[0].line, 2);
