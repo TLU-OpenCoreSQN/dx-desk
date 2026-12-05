@@ -30,6 +30,7 @@ import { createApp } from '../dist/app.js';
 import { Database } from '../dist/database.js';
 import { downloadSignature } from '../dist/downloads.js';
 import { applyDataset, generate } from '../../../scripts/seed-synthetic.mjs';
+import { questions as reportQuestions } from '../../../infra/metabase/dashboard.mjs';
 import { loadArticles } from '../../../scripts/setup-wiki.mjs';
 import jsonld from 'jsonld';
 
@@ -1262,6 +1263,9 @@ test('W5-08 category suggestions, single self-service record and owner-only read
 });
 
 test('W5-05 imports deterministic VPN lifecycle, self-service and devices once, without live outbox work', async () => {
+  const vpnSql = reportQuestions.find(question => question.name.startsWith('VPN client 4.2')).sql;
+  const empty = (await admin.query(vpnSql)).rows;
+  assert.equal(empty.length, 0, 'Missing scenario must not fabricate KPI values');
   const teams = (await admin.query('SELECT id, name FROM public.teams ORDER BY name')).rows
     .map(team => ({ ...team, members: [users.agent.sub] }));
   const dataset = generate('db-week5', '2026-11-02T00:00:00Z', {
@@ -1272,6 +1276,19 @@ test('W5-05 imports deterministic VPN lifecycle, self-service and devices once, 
   assert.equal(first.inserted, 500);
   assert.deepEqual(first.scenario_summary, dataset.manifest.scenario_summary);
   assert.equal((await applyDataset(dataset, adminUrl, settings)).inserted, 0);
+  const kpi = (await admin.query('SELECT * FROM reporting.vpn_demo_scenario')).rows[0];
+  assert.deepEqual(Object.values(kpi).map(Number), [100, 137, 37, 2.4, 4.1, 72]);
+  const client = await admin.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("INSERT INTO private.synthetic_runs(id,dataset_sha256,loaded_at) VALUES($1,$2,clock_timestamp()+interval '1 day')", [randomUUID(), 'a'.repeat(64)]);
+    assert.deepEqual((await client.query('SELECT * FROM reporting.vpn_demo_scenario')).rows[0], kpi,
+      'A newer unrelated import must not blank the latest complete VPN scenario');
+    await client.query('SET LOCAL ROLE reporting_reader');
+    const rendered = (await client.query(vpnSql)).rows[0];
+    assert.equal(rendered['Phiếu sau'], '137');
+    assert.equal(Object.keys(rendered).length, 6);
+  } finally { await client.query('ROLLBACK'); client.release(); }
   const ids = dataset.tickets.map(row => row.id);
   const events = await admin.query(`SELECT count(*)::int AS events,
     count(*) FILTER (WHERE e.event_type = 'created')::int AS created, count(o.event_id)::int AS outbox

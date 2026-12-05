@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Staff manage support tickets and device requests with shared All/Support/Device segmented filters. Managers
   use corresponding approval screens with department, self-approval and concurrency checks. Personal requests,
   existing submission links and optional modules remain supported.
+- Added a reproducible review dataset with complete VPN lifecycle metrics and device states. The VPN report
+  keeps the latest complete scenario after unrelated synthetic imports and displays six measurements without notes.
 - #117: the Internet deployment template publishes Metabase over HTTPS for the full profile. Public verification
   checks HSTS/readiness and the signed populated dashboard without logging its URL. Added an idempotent daily-backup
   cron installer for 03:00 Vietnam (UTC/Vietnam system time), preserving unrelated jobs, and an upgrade/acceptance
