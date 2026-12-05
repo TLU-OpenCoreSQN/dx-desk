@@ -103,7 +103,7 @@ try{
   await page.getByText('Chuyển từ Đã giải quyết sang Đã đóng',{exact:true}).waitFor();
  });
  await check('Manager sees approval queue while Employee cannot access staff queues',async()=>{
-  activePage=manager.page;await manager.page.goto(origin+'/approvals');await manager.page.getByRole('heading',{name:'Phê duyệt phiếu hỗ trợ'}).waitFor();
+  activePage=manager.page;await manager.page.goto(origin+'/approvals');await manager.page.getByRole('heading',{name:'Phê duyệt phiếu',level:1,exact:true}).waitFor();
   const approvalTitle='[SYNTHETIC M3 approval] '+Date.now();
   await createAccess(page,approvalTitle);
   await manager.page.reload();const card=await openApproval(manager.page,approvalTitle);
@@ -127,7 +127,7 @@ try{
   await confirm.click();const decision=await pending;assert.equal(decision.status(),200);assert.equal((await decision.json()).status,'new');
   await card.waitFor({state:'detached'});await page.goto(origin+'/tickets/'+rejected.id);await page.getByText(reason,{exact:true}).waitFor();
   for(const viewport of [{width:375,height:812},{width:812,height:375}])for(const [target,path,heading] of [
-   [agent.page,'/work-queue','Bảng việc kỹ thuật viên'],[staff,'/approvals','Phê duyệt phiếu hỗ trợ']]){
+   [agent.page,'/work-queue','Bảng việc kỹ thuật viên'],[staff,'/approvals','Phê duyệt phiếu']]){
    activePage=target;await target.setViewportSize(viewport);await target.goto(origin+path);
    await target.getByRole('heading',{name:heading,level:1,exact:true}).waitFor();
    await target.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='Làm mới hàng đợi')?.disabled);
