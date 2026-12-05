@@ -236,3 +236,11 @@ Single-host Compose is not yet multi-region HA/DR. An Internet deployment needs 
 secret management and real SSO testing. The v1.0.0 release, a clean machine install and an independent acceptance
 tester are only marked done with evidence on the exact SHA; the current source/PRs do not mean a release has been
 made.
+
+## Application container distribution
+
+The API, portal, device app and AI Agent have separate Dockerfiles. The Agent image also supplies the Wiki
+indexer command; only enterprise configuration is mounted, not application source. Frontend OIDC settings
+are provided at startup so the same image works on local or public origins. The logical service boundaries
+and permission checks above are unchanged. See [container-images.md](container-images.md) for the distribution
+diagram, exact-SHA CI gate, tags, package visibility and deployment commands.

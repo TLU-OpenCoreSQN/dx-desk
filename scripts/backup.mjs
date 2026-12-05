@@ -130,7 +130,8 @@ async function sha256(path) {
 function context(env) {
   // Cùng tập tệp với dxdesk.mjs: thiếu lớp phủ public thì `up` sau khi dừng sẽ dựng lại Keycloak ở start-dev.
   const base = ['compose', '--env-file', resolve(ROOT, '.env'), '-f', resolve(ROOT, 'infra/compose/docker-compose.yml'),
-    ...(isPublic(env) ? ['-f', resolve(ROOT, 'infra/compose/compose-public.yml')] : [])];
+    ...(isPublic(env) ? ['-f', resolve(ROOT, 'infra/compose/compose-public.yml')] : []),
+    ...(env.DXDESK_IMAGE_TAG ? ['-f', resolve(ROOT, 'infra/compose/compose-images.yml')] : [])];
   const run = (args, options = {}) => {
     const result = spawnSync('docker', [...base, ...args], { cwd: ROOT, encoding: 'utf8', windowsHide: true, ...options });
     if (result.error) throw new Error(`Docker chưa sẵn sàng: ${result.error.message}`);

@@ -762,3 +762,10 @@ node tools/testing/week6-assistant.mjs
 The acceptance run creates tickets and tasks on the demo stack. The Employee asks about VPN, tries cancelling and
 confirms a ticket. The Manager compares the number of VPN tickets across two matching time ranges and confirms the
 task. The Agent opens the new ticket, edits the proposal and checks the history.
+
+## Versioned application images (GHCR)
+
+For deployment without local application compilation, follow [container-images.md](container-images.md).
+Set `DXDESK_IMAGE_TAG` only after all four images of that version are published. The standard runner uses the
+image overlay and `--no-build`; leaving the tag empty keeps the default source build. Both paths package the
+Agent and Wiki indexer, preserve the private `.env`, and apply the existing migrations. No new release is created.

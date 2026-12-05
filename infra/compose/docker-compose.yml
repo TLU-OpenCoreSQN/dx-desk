@@ -209,6 +209,10 @@ services:
         VITE_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
         VITE_KEYCLOAK_CLIENT_ID: ${WEB_KEYCLOAK_CLIENT_ID}
     <<: *restart
+    environment:
+      KEYCLOAK_URL: ${WEB_KEYCLOAK_URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      KEYCLOAK_CLIENT_ID: ${WEB_KEYCLOAK_CLIENT_ID}
     # W6-11: danh sách module bật, đọc lúc chạy. Sửa tệp rồi tải lại trang, không build lại image.
     volumes:
       - ../../config/doanh-nghiep:/etc/dxdesk/enterprise:ro
@@ -227,6 +231,10 @@ services:
         VITE_KEYCLOAK_URL: ${WEB_KEYCLOAK_URL}
         VITE_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
     <<: *restart
+    environment:
+      KEYCLOAK_URL: ${WEB_KEYCLOAK_URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      KEYCLOAK_CLIENT_ID: dxdesk-device
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz | grep -q ok"]
       interval: 5s
@@ -334,7 +342,9 @@ services:
       - qdrant-data:/qdrant/storage
 
   wiki-index:
-    image: node:${ASSISTANT_NODE_VERSION:-22.22.0-alpine}
+    build:
+      context: ../..
+      dockerfile: apps/assistant/Dockerfile
     profiles: ["full"]
     <<: *restart
     depends_on:
@@ -342,8 +352,6 @@ services:
       - wikijs
     user: node
     working_dir: /app
-    volumes:
-      - ../../apps/assistant:/app:ro
     environment:
       WIKI_PUBLIC_URL: ${WIKI_PUBLIC_URL:-http://localhost:18030}
       WIKI_INDEX_TOKEN: ${WIKI_INDEX_TOKEN:-}
@@ -355,7 +363,9 @@ services:
     command: ["node", "index-wiki.mjs"]
 
   assistant:
-    image: node:${ASSISTANT_NODE_VERSION:-22.22.0-alpine}
+    build:
+      context: ../..
+      dockerfile: apps/assistant/Dockerfile
     profiles: ["full"]
     <<: *restart
     depends_on:
@@ -363,7 +373,6 @@ services:
     user: node
     working_dir: /app
     volumes:
-      - ../../apps/assistant:/app:ro
       - ../../config/doanh-nghiep/assistant.json:/config/doanh-nghiep/assistant.json:ro
     environment:
       ASSISTANT_API_URL: http://api:3000

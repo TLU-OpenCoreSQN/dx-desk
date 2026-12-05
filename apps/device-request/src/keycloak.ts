@@ -18,13 +18,10 @@
 // Ứng dụng 2 dùng chung realm và phiên Keycloak với DX-Desk: người đã đăng nhập DX-Desk được
 // chuyển qua Keycloak rồi quay lại ngay, không phải nhập lại mật khẩu. Token chỉ ở trong bộ nhớ.
 import Keycloak from 'keycloak-js';
+import { oidcConfig } from './runtime-config';
 import type { CurrentUser } from './workflow';
 
-export const keycloak = new Keycloak({
-  url: import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8080',
-  realm: import.meta.env.VITE_KEYCLOAK_REALM || 'dxdesk',
-  clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'dxdesk-device',
-});
+export const keycloak = new Keycloak(oidcConfig('dxdesk-device'));
 
 let initPromise: Promise<boolean> | null = null;
 /** Khởi tạo một lần (an toàn với StrictMode); chưa có phiên thì chuyển sang trang đăng nhập Keycloak. */

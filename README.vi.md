@@ -55,10 +55,10 @@ DX-OS. Tầng 1 không có giao diện người dùng riêng; ứng dụng chỉ
 
 | Trục | DX-Desk cung cấp |
 |---|---|
-| **H — Con người** | Đăng nhập một lần bằng Keycloak, OTP tùy chọn; vai trò Employee, Agent, Manager; tri thức tự phục vụ (Wiki.js); kênh riêng cho nhóm hỗ trợ trên Mattermost; nhập giọng nói và đọc phản hồi trong trợ lý AI |
+| **H — Con người** | Đăng nhập một lần bằng Keycloak, OTP tùy chọn; vai trò Employee, Agent, Manager, Admin; tri thức tự phục vụ (Wiki.js); kênh riêng cho nhóm hỗ trợ trên Mattermost; nhập giọng nói và đọc phản hồi trong trợ lý AI |
 | **P — Quy trình** | Máy trạng thái phiếu kiểm ở cả API và PostgreSQL; SLA có nhắc hạn và tạm dừng; tự định tuyến (ví dụ sự cố VPN); hàng đợi phê duyệt của Manager; luồng xin thiết bị (đề nghị → quản lý duyệt → IT chuẩn bị → bàn giao kèm biên bản PDF); outbox có thử lại tới workflow n8n |
 | **D — Dữ liệu** | Phân quyền theo dòng (RLS) của PostgreSQL cho mọi request; tệp đính kèm quét mã độc, lưu SeaweedFS, tải bằng URL ký ngắn hạn; dashboard Metabase cho Manager; dữ liệu tham chiếu công khai dạng JSON-LD/DCAT tại `/ld/*`; bộ sinh dữ liệu giả lập |
-| **I — Trí tuệ** | Trợ lý AI tìm kiếm bài Wiki (Qdrant), lưu hội thoại, gợi ý phân loại phiếu; thao tác ghi chỉ chạy sau khi người dùng xác nhận |
+| **I — Trí tuệ** | Trợ lý AI tìm kiếm bài Wiki (Qdrant), lưu hội thoại, gợi ý phân loại phiếu; Agent qua API theo phân quyền, xử lý nhiều bước, nhớ ngữ cảnh và chạy nền; ba chế độ thực thi, gồm Toàn quyền trong phạm vi vai trò đăng nhập |
 
 Cấu hình riêng của doanh nghiệp (module, danh mục, workflow, chủ đề trợ lý) nằm trong cấu hình có phiên bản ở
 `config/doanh-nghiep`, nên doanh nghiệp mới chỉ cần sửa cấu hình đã review thay vì sửa mã nguồn.
@@ -66,6 +66,8 @@ Cấu hình riêng của doanh nghiệp (module, danh mục, workflow, chủ đ�
 ## 3. Kiến trúc
 
 ![Kiến trúc DX-Desk](./docs/images/architecture.png)
+
+Luồng build, publish và triển khai image: [container images](docs/container-images.md).
 
 ### 3.1 Ba tầng DX-OS
 
@@ -165,6 +167,10 @@ node scripts/dxdesk.mjs verify
   `scripts/public-smoke.mjs`. Các tài khoản demo trong README không tồn tại ở bản này. DNS, proxy và tường lửa: xem
   [vận hành](docs/van-hanh.md#37-deploying-the-internet-version-w6-06).
 - Đổi `.env` không tự xoay mật khẩu đã lưu trong volume hiện có.
+
+### Chạy bằng image GHCR
+
+[Hướng dẫn đóng gói và publish image theo phiên bản](docs/container-images.md) cho API, web, ứng dụng cấp thiết bị và Agent AI. Agent và bộ lập chỉ mục Wiki dùng chung một image, không cần mount source. Để `DXDESK_IMAGE_TAG` trống khi tự build từ source; chỉ đặt phiên bản/SHA đã publish khi dùng image có sẵn. Workflow không tạo GitHub Release mới.
 
 ### 5.4 Lệnh thường dùng
 

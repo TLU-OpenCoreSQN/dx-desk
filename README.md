@@ -56,10 +56,10 @@ the API gateway.
 
 | Axis | What DX-Desk provides |
 |---|---|
-| **H — Human** | Single sign-on with Keycloak and optional OTP; Employee, Agent and Manager roles; self-service knowledge base (Wiki.js); private support channel in Mattermost; voice input and read-aloud in the AI assistant |
+| **H — Human** | Single sign-on with Keycloak and optional OTP; Employee, Agent, Manager and Admin roles; self-service knowledge base (Wiki.js); private support channel in Mattermost; voice input and read-aloud in the AI assistant |
 | **P — Process** | Ticket state machine enforced in both the API and PostgreSQL; SLA timers, reminders and pause; auto-routing (for example VPN issues); manager approval queue; device request flow (request → manager approval → IT preparation → handover with a PDF record); outbox with retry to n8n workflows |
 | **D — Data** | PostgreSQL row-level security for every request; malware-scanned attachments stored in SeaweedFS with short-lived signed download URLs; Metabase dashboards for managers; public reference data as JSON-LD/DCAT at `/ld/*`; synthetic data generator |
-| **I — Intelligence** | AI assistant with retrieval over Wiki articles (Qdrant), saved conversations, ticket triage suggestions; write actions run only after the user confirms |
+| **I — Intelligence** | AI assistant with retrieval over Wiki articles (Qdrant), saved conversations, ticket triage suggestions; role-scoped API Agent with multi-step work, follow-up context and background jobs; three execution modes, including Full access within the signed-in role |
 
 Enterprise-specific settings (modules, categories, workflows, assistant topics) live in versioned
 configuration under `config/doanh-nghiep`, so a new organisation changes reviewed configuration instead of
@@ -68,6 +68,8 @@ source code.
 ## 3. Architecture
 
 ![DX-Desk Architecture](./docs/images/architecture.png)
+
+For the image build and deployment flow, see [container images](docs/container-images.md).
 
 ### 3.1 The three DX-OS layers
 
@@ -170,6 +172,10 @@ node scripts/dxdesk.mjs verify
   README do not exist there. Follow [operations](docs/van-hanh.md#37-deploying-the-internet-version-w6-06) for DNS,
   the proxy and the firewall.
 - Changing `.env` does not rotate passwords already stored in existing volumes.
+
+### Run versioned GHCR images
+
+[Container build and publication guide](docs/container-images.md) covers the API, web, device app and AI Agent. The Agent and Wiki indexer share a packaged image and do not mount application source. Leave `DXDESK_IMAGE_TAG` empty for source builds; set an existing published version/SHA for prebuilt images. The workflow creates no GitHub Release.
 
 ### 5.4 Everyday commands
 
@@ -296,7 +302,7 @@ dx-desk/
 │   ├── images/                   # screenshots with declared licenses
 │   ├── wiki/                     # source knowledge articles
 │   └── archive/                  # historical plans, demos and reports
-├── .github/workflows/            # GitHub Actions CI
+├── .github/workflows/            # GitHub Actions CI and versioned GHCR images
 ├── .env.example                  # public configuration template; no real API keys
 ├── REUSE.toml                    # license declarations for non-commentable files
 └── LICENSE                       # Apache License 2.0

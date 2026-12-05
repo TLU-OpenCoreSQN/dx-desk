@@ -197,6 +197,7 @@ try {
         export const getAccessToken = () => 'ui-fixture'; export const ensureFreshToken = async () => true;
         export const onSessionLost = () => () => {}; export const expireSession = () => {};
         export const login = async () => {}; export const logout = async () => {};
+        export const changePassword = async () => {};
         export const parseTokenRoles = () => ['Manager','Agent','Employee'];
         export const getParsedUsername = () => 'manager.fixture'; export const getParsedSubject = () => '${me}';` }));
       await page.route(url => url.origin === origin && url.pathname.startsWith('/api/'), route => {

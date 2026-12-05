@@ -56,6 +56,9 @@ async function createAccess(page,title){
 }
 // Hàng đợi phê duyệt là bảng: tìm phiếu theo tiêu đề, mở khung xem nhanh; nút Duyệt/Từ chối nằm trong khung đó.
 async function openApproval(page,title){
+ const filters=page.getByLabel('Bộ lọc hàng đợi phê duyệt',{exact:true})
+  .getByRole('button',{name:/(Thu gọn|Bấm để mở bộ lọc)$/});
+ if(await filters.getAttribute('aria-expanded')==='false') await filters.click();
  await page.getByLabel('Tìm trong hàng đợi phê duyệt',{exact:true}).fill(title);
  const row=page.locator('tbody tr').filter({has:page.getByRole('button',{name:title,exact:true})});await row.waitFor();
  await row.getByRole('button',{name:title,exact:true}).click();
@@ -80,6 +83,7 @@ try{
   const staff=agent.page;activePage=staff;await staff.goto(origin+'/work-queue');await staff.getByRole('button',{name:/^Nhóm của tôi · Chưa nhận/}).click();
   // Hàng đợi chung có thể còn phiếu của lần chạy trước: tìm theo tiêu đề để phiếu mới không rơi sang trang sau.
   await staff.getByRole('button',{name:/^Nhóm của tôi · Chưa nhận/,pressed:true}).waitFor();
+  await staff.getByRole('button',{name:/Bấm để mở bộ lọc/}).click();
   await staff.getByLabel('Tìm trong hàng đợi',{exact:true}).fill(title);
   const card=staff.locator('tbody tr').filter({has:staff.getByRole('button',{name:title,exact:true})});await card.waitFor();
   const response=staff.waitForResponse(r=>r.url().endsWith('/claim')&&r.request().method()==='POST');

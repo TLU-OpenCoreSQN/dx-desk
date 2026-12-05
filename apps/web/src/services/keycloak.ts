@@ -16,17 +16,12 @@
 // limitations under the License.
 
 import Keycloak from 'keycloak-js';
+import { oidcConfig } from '../runtime-config';
 import { UserRole } from '../types/api';
 
-const keycloakUrl = import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8080';
-const keycloakRealm = import.meta.env.VITE_KEYCLOAK_REALM || 'dxdesk';
-const keycloakClientId = import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'dxdesk-web';
-
-export const keycloak = new Keycloak({
-  url: keycloakUrl,
-  realm: keycloakRealm,
-  clientId: keycloakClientId,
-});
+const config = oidcConfig('dxdesk-web');
+const keycloakUrl = config.url, keycloakRealm = config.realm;
+export const keycloak = new Keycloak(config);
 
 let initPromise: Promise<boolean> | null = null;
 let isKeycloakUnavailable = false;

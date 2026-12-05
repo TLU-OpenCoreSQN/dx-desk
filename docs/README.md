@@ -21,6 +21,7 @@ unchanged so existing links keep working.
 | File | Question it answers | Status |
 |---|---|---|
 | [kien-truc.md](kien-truc.md) | The three DX-OS layers, H-P-D-I mapping, Zero Trust, ticket flow and AI | W7 source version; awaiting independent review |
+| [container-images.md](container-images.md) | Versioned GHCR images, exact-SHA CI gate, Agent packaging and runtime OIDC configuration | CI/source distribution |
 | [cai-dat.md](cai-dat.md) | Installation/testing, Windows/Linux, troubleshooting | Updated through week 7 |
 | [van-hanh.md](van-hanh.md) | Start/stop, configuration, workflows/realm, logs, backup/restore and acceptance | W7 source version; awaiting independent review |
 | [huong-dan-su-dung.md](huong-dan-su-dung.md) | Tasks for Employee/Agent/Manager, devices, AI conversations and voice | W7 source version; awaiting a walkthrough by someone else |
