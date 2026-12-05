@@ -353,7 +353,7 @@ paths:
     post:
       operationId: executeAssistantTool
       summary: Chạy công cụ với quyền người hỏi. Công cụ ghi cần chữ ký nội bộ và chế độ thực thi hợp lệ.
-      description: ticket_categories trả biểu mẫu hiện hành. create_ticket nhận category/title/description và fields là chuỗi JSON object; thiếu trường bắt buộc trả 422 và không tạo phiếu hay audit. reply_ticket nhận id/expected_version/message và giữ trạng thái phiếu. create_device_request nhận device_type/quantity/reason dạng chuỗi, số lượng 1–10, tạo Chờ duyệt. Employee chỉ được ba thao tác ghi này trên phiếu/đề nghị của mình; không được tự đổi người tạo/đơn vị, tạo task điều tra, phân công hoặc phê duyệt.
+      description: ticket_categories trả biểu mẫu hiện hành. create_ticket nhận category/title/description và fields là chuỗi JSON object; thiếu trường bắt buộc trả 422 và không tạo phiếu hay audit. reply_ticket nhận id/expected_version/message và giữ trạng thái phiếu. create_device_request nhận device_type/quantity/reason dạng chuỗi, số lượng 1–10, thêm device_name (bắt buộc khi device_type=other), tạo Chờ duyệt. Employee chỉ được ba thao tác ghi này trên phiếu/đề nghị của mình; không được tự đổi người tạo/đơn vị, tạo task điều tra, phân công hoặc phê duyệt.
       parameters:
         - in: path
           name: kind
@@ -1115,6 +1115,11 @@ paths:
               required: [ device_type, reason ]
               properties:
                 device_type: { type: string, enum: [ laptop, monitor, keyboard, mouse, other ] }
+                device_name:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+                  description: Tên thiết bị cụ thể; bắt buộc khi device_type=other (migration 040), bỏ qua với loại khác
                 reason: { type: string, minLength: 10, maxLength: 2000 }
                 quantity: { type: integer, minimum: 1, maximum: 10, default: 1 }
       responses:
@@ -1718,6 +1723,7 @@ components:
         priority: { type: string, nullable: true, enum: [ low, normal, high, critical, null ] }
         category_name: { type: string, nullable: true }
         device_type: { type: string, nullable: true, enum: [ laptop, monitor, keyboard, mouse, other, null ] }
+        device_name: { type: string, nullable: true, description: Tên cụ thể của "Thiết bị khác" }
         quantity: { type: integer, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -1728,6 +1734,10 @@ components:
         id: { type: string, format: uuid }
         requester_id: { type: string, format: uuid }
         device_type: { type: string, enum: [ laptop, monitor, keyboard, mouse, other ] }
+        device_name:
+          type: string
+          nullable: true
+          description: Tên thiết bị cụ thể, chỉ có với device_type=other (migration 040); đề nghị cũ có thể null
         reason: { type: string }
         quantity: { type: integer }
         status:

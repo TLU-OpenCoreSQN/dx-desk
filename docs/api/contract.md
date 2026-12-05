@@ -430,6 +430,11 @@ The state machine is defined only in PostgreSQL (app 2 has no backend of its own
   request; only triggers can write this table.
 - `GET/POST /api/device-requests` are unchanged; results also include `department`, `decided_*`, `prepared_*`,
   `handed_over_*`, `updated_at`. The old `fulfilled` status was converted to `handed_over`.
+- `device_name` (migration 040): the specific device for `device_type=other`, 2–120 characters, trimmed. It is
+  required when creating an `other` request (`POST /api/device-requests` returns 400, `POST /rest/device_requests`
+  is rejected by a check) and is `null` for every other type: the API ignores it, PostgreSQL rejects it. Requests
+  created before migration 040 may be `other` with `device_name: null` and still move through every status. The
+  handover PDF prints it after the device type.
 
 Notifications: each create / approve / reject / handover step writes an outbox row `destination=device_request`
 (the envelope has only the ID, status and department code). `OutboxDispatcher` sends it to the n8n workflow
@@ -535,8 +540,9 @@ The same signed execution mode applies to employee comments and device creation,
 read. The existing requester/assignee/manager RPC checks ownership, nonterminal status and version while locked.
 It adds an audited comment and advances the version, without silently changing ticket status or request fields.
 
-`create_device_request` accepts exactly three strings: `device_type` (`laptop|monitor|keyboard|mouse|other`),
-`quantity` (1–10), and `reason` (10–2,000 characters). Requester and department come from the authenticated identity;
+`create_device_request` accepts three strings: `device_type` (`laptop|monitor|keyboard|mouse|other`),
+`quantity` (1–10), and `reason` (10–2,000 characters), plus an optional `device_name` (up to 120 characters) that is
+required, at least 2 characters, when `device_type` is `other`. Requester and department come from the authenticated identity;
 clients cannot override them or supply an approved status. Creation and the action receipt are one transaction,
 retries return the same pending request, and the initial event is attributed to AI acting for the owner. Missing
 input is collected in the same conversation; the Agent never treats creation as approval or handover.
@@ -604,7 +610,8 @@ still runs through `db.asUser`, so RLS applies on top.
 - Parameters: `limit` (1..100, default 25), `offset`, `kind=ticket|device` (optional; any other value returns 400).
 - Response: `{ data, total, limit, offset }`; `total` is counted after the `kind` filter.
 - Each item is a summary: `kind`, `id`, `status`, `created_at`, `updated_at`; tickets also carry `title`,
-  `priority`, `category_name`; device requests carry `device_type`, `quantity` (the other fields are `null`).
+  `priority`, `category_name`; device requests carry `device_type`, `device_name`, `quantity` (the other fields
+  are `null`).
   `status` keeps the value of its own state machine (ticket or device request). Details stay on
   `GET /api/tickets/:id` and the device request pages.
 

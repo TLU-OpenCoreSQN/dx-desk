@@ -19,7 +19,7 @@ import type {AssistantTurn,Proposal,WorkStep} from './assistantApi';
 export function visiblePlan(turn:AssistantTurn){
   const items=new Map<string,WorkStep>();
   for(const [index,step] of (turn.metadata.work?.plan??turn.metadata.plan??[]).entries()){
-    const key=step.tool?JSON.stringify([step.tool,step.tool==='create_device_request'?[step.device_type,step.quantity]:step.id??step.title,step.to??step.assignee_id??'']):step.key??String(index);
+    const key=step.tool?JSON.stringify([step.tool,step.tool==='create_device_request'?(step.device_name?[step.device_type,step.quantity,step.device_name.trim()]:[step.device_type,step.quantity]):step.id??step.title,step.to??step.assignee_id??'']):step.key??String(index);
     const previous=items.get(key);
     if(!previous||step.status==='complete'||previous.status!=='complete'&&step.status==='blocked')items.set(key,step);
   }

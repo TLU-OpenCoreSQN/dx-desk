@@ -13,6 +13,8 @@ dữ liệu tham chiếu, được seed ngay khi bootstrap. Chưa có ticket gi�
 - `device_requests`: nhu cầu thiết bị với số lượng, lý do; từ migration 018 (W5-02) có đơn vị lấy từ JWT, luồng
   `pending → approved → preparing → handed_over` (hoặc `rejected`) và lịch sử ở `device_request_events`.
   Quy tắc duyệt và quyền đọc: `docs/api/contract.md`. Migration 019 (W5-03) thêm khóa tệp biên bản bàn giao PDF.
+  Migration 040 thêm `device_name`: tên thiết bị cụ thể, bắt buộc (2–120 ký tự) khi tạo đề nghị loại `other`,
+  luôn `null` với loại khác; đề nghị `other` tạo trước migration có thể chưa có tên.
 
 ```mermaid
 erDiagram

@@ -159,6 +159,8 @@ export interface DeviceRequest {
   requester_id: string;
   requester_name?: string | null;
   device_type: DeviceType;
+  /** Tên cụ thể, chỉ có với "Thiết bị khác" (migration 040). */
+  device_name?: string | null;
   reason: string;
   quantity: number;
   status: string;
@@ -174,6 +176,8 @@ export interface DeviceRequest {
 
 export interface CreateDeviceRequestPayload {
   device_type: DeviceType;
+  /** Bắt buộc khi device_type là 'other'. */
+  device_name?: string;
   reason: string;
   quantity?: number;
 }
@@ -190,6 +194,7 @@ export interface MyRequestItem {
   priority: TicketPriority | null;
   category_name: string | null;
   device_type: DeviceType | null;
+  device_name?: string | null;
   quantity: number | null;
 }
 

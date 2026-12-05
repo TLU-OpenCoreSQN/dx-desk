@@ -52,7 +52,8 @@ function formatDate(isoString: string): { date: string; time: string; full: stri
 /** Tên hiển thị của một dòng: tiêu đề phiếu, hoặc "Laptop × 2" cho yêu cầu thiết bị. */
 export function requestTitle(item: MyRequestItem): string {
   if (item.kind === 'ticket') return item.title ?? 'Phiếu hỗ trợ';
-  const label = item.device_type ? DEVICE_LABELS[item.device_type] ?? item.device_type : 'Thiết bị';
+  const type = item.device_type ? DEVICE_LABELS[item.device_type] ?? item.device_type : 'Thiết bị';
+  const label = item.device_name ? `${type}: ${item.device_name}` : type;
   return item.quantity && item.quantity > 1 ? `${label} × ${item.quantity}` : label;
 }
 

@@ -93,6 +93,7 @@ describe('Phiếu của tôi', () => {
   it('đặt tên dòng thiết bị theo loại và số lượng', () => {
     expect(requestTitle(device)).toBe('Màn hình × 2');
     expect(requestTitle({ ...device, quantity: 1, device_type: 'laptop' })).toBe('Laptop');
+    expect(requestTitle({ ...device, quantity: 1, device_type: 'other', device_name: 'Máy chiếu mini' })).toBe('Thiết bị khác: Máy chiếu mini');
     expect(requestTitle(ticket)).toBe('Không vào được VPN');
   });
 });

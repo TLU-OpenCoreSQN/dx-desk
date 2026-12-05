@@ -26,6 +26,7 @@ export function ticketInputQuestion(args,categories){
 export function deviceInputQuestion(args){
   const missing=[];
   if(!['laptop','monitor','keyboard','mouse','other'].includes(args.device_type))missing.push('loại thiết bị (máy tính xách tay, màn hình, bàn phím, chuột hoặc loại khác)');
+  if(args.device_type==='other'&&(typeof args.device_name!=='string'||args.device_name.trim().length<2))missing.push('tên thiết bị cụ thể (ví dụ máy chiếu mini, tai nghe)');
   if(!/^(?:[1-9]|10)$/.test(args.quantity??''))missing.push('số lượng từ 1 đến 10');
   if(typeof args.reason!=='string'||args.reason.trim().length<10||/^(?:chưa cung cấp|không rõ|unknown|n\/a)$/i.test(args.reason.trim()))missing.push('lý do cần cấp thiết bị');
   return missing.length?'Để tạo đề nghị cấp thiết bị, bạn bổ sung: '+missing.join('; ')+'. Mình giữ thông tin đã có và chưa gửi đề nghị khi thiếu dữ kiện.':null;

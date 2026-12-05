@@ -25,6 +25,8 @@ export interface DeviceRequest {
   id: string;
   requester_id: string;
   device_type: DeviceType;
+  /** Tên cụ thể, chỉ có với "Thiết bị khác" (migration 040). */
+  device_name?: string | null;
   reason: string;
   quantity: number;
   status: DeviceStatus;
@@ -56,6 +58,8 @@ export interface CurrentUser {
 }
 export interface NewRequest {
   device_type: DeviceType;
+  /** Bắt buộc khi device_type là 'other'. */
+  device_name?: string;
   reason: string;
   quantity: number;
 }
@@ -85,15 +89,26 @@ export function actionsFor(request: DeviceRequest, user: CurrentUser): Action[] 
   return [];
 }
 
-/** Trùng ràng buộc CHECK của bảng: lý do 10–2000 ký tự sau khi cắt khoảng trắng, số lượng 1–10. */
-export function validateRequest(input: { device_type: string; reason: string; quantity: number }): Record<string, string> {
+/** Trùng ràng buộc CHECK của bảng: lý do 10–2000 ký tự sau khi cắt khoảng trắng, số lượng 1–10;
+ *  "Thiết bị khác" cần tên cụ thể 2–120 ký tự (migration 040). */
+export function validateRequest(input: { device_type: string; device_name?: string; reason: string; quantity: number }): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!(input.device_type in DEVICE_LABELS)) errors.device_type = 'Chọn loại thiết bị.';
+  if (input.device_type === 'other') {
+    const name = (input.device_name ?? '').trim();
+    if (name.length < 2) errors.device_name = 'Nhập tên thiết bị cụ thể.';
+    else if (name.length > 120) errors.device_name = 'Tên thiết bị tối đa 120 ký tự.';
+  }
   const reason = input.reason.trim();
   if (reason.length < 10) errors.reason = 'Lý do cần ít nhất 10 ký tự.';
   else if (reason.length > 2000) errors.reason = 'Lý do tối đa 2000 ký tự.';
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 10) errors.quantity = 'Số lượng từ 1 đến 10.';
   return errors;
+}
+/** Tên hiển thị: loại thiết bị, kèm tên cụ thể nếu là "Thiết bị khác". */
+export function deviceLabel(request: Pick<DeviceRequest, 'device_type' | 'device_name'>): string {
+  const label = DEVICE_LABELS[request.device_type] ?? request.device_type;
+  return request.device_name ? `${label}: ${request.device_name}` : label;
 }
 export function validateNote(note: string): string | null {
   const length = note.trim().length;

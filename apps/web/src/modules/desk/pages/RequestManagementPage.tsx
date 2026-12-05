@@ -47,6 +47,6 @@ export function RequestManagementPage() {
       if (value === 'all') next.delete('loai'); else next.set('loai',value);
       next.delete('tao'); next.delete('page'); setParams(next);
     }} />
-    {kind === 'device' ? <DeviceRequestPage embedded /> : kind === 'ticket' ? <TicketListPage embedded /> : <MyRequestsPage staff embedded />}
+    {kind === 'device' ? <DeviceRequestPage embedded showDeviceAppLink /> : kind === 'ticket' ? <TicketListPage embedded /> : <MyRequestsPage staff embedded />}
   </div>;
 }

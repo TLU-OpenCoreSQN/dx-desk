@@ -40,7 +40,7 @@ export const deskModule: ModuleManifest = {
     { path: 'phieu-cua-toi', component: MyRequestsPage, access: 'authenticated', nav: { label: 'Phiếu của tôi', icon: Inbox, order: 19 } },
     // Danh sách toàn bộ phiếu theo quyền: chỉ hiện trên menu cho Agent/Manager; Employee dùng "Phiếu của tôi".
     { path: 'tickets', component: RequestManagementPage, access: 'authenticated', nav: { label: 'Danh sách phiếu', icon: Ticket, order: 20, access: 'Agent' } },
-    { path: 'tickets/new', component: CreateTicketPage, access: 'authenticated', title: 'Tạo phiếu hỗ trợ' },
+    { path: 'tickets/new', component: CreateTicketPage, access: 'authenticated', title: 'Tạo phiếu hỗ trợ', parent: 'gui-yeu-cau' },
     // W6-04: trợ lý AI chỉ hiện khi API bật trợ lý cho người dùng (`assistant_enabled` trong /api/me).
     {
       path: 'tro-ly',

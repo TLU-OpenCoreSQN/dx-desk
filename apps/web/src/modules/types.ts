@@ -54,6 +54,9 @@ export interface ModulePage {
   access: ModuleAccess;
   /** Tên trang trên breadcrumb khi trang không có mục menu (mặc định lấy `nav.label`). */
   title?: string;
+  /** Trang cha theo luồng nghiệp vụ khi khác cha theo đường dẫn, ví dụ `tickets/new` mở từ `gui-yeu-cau`.
+   *  Breadcrumb đi qua trang cha và Sidebar bôi mục của trang cha. Trang cha không bật thì bỏ qua. */
+  parent?: string;
   /** Điều kiện bật thêm theo hồ sơ người dùng (ví dụ cờ `assistant_enabled` từ /api/me).
    *  Không đạt thì trang ẩn khỏi menu và route trả 404. */
   when?: (profile: UserProfile | null) => boolean;

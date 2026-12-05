@@ -16,11 +16,11 @@
 // limitations under the License.
 
 import { useEffect, useRef, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModules } from '../../modules/ModuleContext';
-import { navEntries, type NavEntry } from '../../modules/registry';
+import { activeNavParent, navEntries, type NavEntry } from '../../modules/registry';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -85,6 +85,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   // W6-11: mục menu dựng từ sổ đăng ký module, lọc theo module bật và vai trò Keycloak.
   const { modules } = useModules();
   const entries = navEntries(modules, { isAuthenticated, roles, profile });
+  // Trang con theo luồng (ví dụ biểu mẫu mở từ "Gửi yêu cầu") vẫn bôi mục cha trên Sidebar.
+  const { pathname } = useLocation();
+  const flowParent = activeNavParent(pathname, modules);
   const mainLinks = entries.filter((entry) => entry.section !== 'resources');
   const resourceLinks = entries.filter((entry) => entry.section === 'resources');
 
@@ -118,7 +121,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           `group flex items-center gap-3 px-3 py-2.5 rounded-md border-l-2 text-sm font-medium transition-colors duration-150 min-h-[40px] ${
             isCompact ? 'justify-center px-2' : ''
           } ${
-            isActive
+            isActive || to === flowParent
               ? 'border-primary bg-state-selected text-primary-ink font-semibold'
               : 'border-transparent text-content-muted hover:bg-state-hover hover:text-content'
           }`

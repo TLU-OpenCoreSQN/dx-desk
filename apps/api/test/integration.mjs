@@ -1454,6 +1454,16 @@ test('W5-02 device approval: direct manager approves, IT prepares and hands over
   assert.equal(made.status, 201, JSON.stringify(made.body));
   const id = made.body[0].id;
   assert.equal(made.body[0].department, 'phong-hanh-chinh', 'Đơn vị lấy từ JWT');
+  // Migration 040 qua API: "Thiết bị khác" bắt buộc tên cụ thể, loại khác bỏ qua tên.
+  assert.equal((await call(apiUrl, '/api/device-requests', 'a', { ...body, device_type: 'other' })).status, 400);
+  const named = await call(apiUrl, '/api/device-requests', 'a', { ...body, device_type: 'other', device_name: '  Máy chiếu mini ' });
+  assert.equal(named.status, 201, JSON.stringify(named.body));
+  assert.equal(named.body.device_name, 'Máy chiếu mini');
+  const mine = (await call(apiUrl, '/api/my-requests?kind=device', 'a')).body.data.find(item => item.id === named.body.id);
+  assert.equal(mine.device_name, 'Máy chiếu mini');
+  const ignored = await call(apiUrl, '/api/device-requests', 'a', { ...body, device_name: 'Không dùng' });
+  assert.equal(ignored.status, 201, JSON.stringify(ignored.body));
+  assert.equal(ignored.body.device_name, null);
   // Không tự khai đơn vị, không tự duyệt và không sửa trạng thái trực tiếp.
   assert.notEqual((await call(restUrl, '/device_requests', 'a', { ...body, department: 'phong-ke-toan' })).status, 201);
   assert.notEqual((await patch(restUrl, `/device_requests?id=eq.${id}`, 'a', { status: 'approved' })).status, 200);
@@ -1621,7 +1631,10 @@ test('W5-03 handover PDF is generated once on hand-over, stored in SeaweedFS and
   assert.equal(seaweedPuts.filter(item => item.url === `/device-handover/${lazy}.pdf`).length, 1);
 
   // Kho tệp hỏng: báo 503, không ghi khóa, lần sau thử lại được.
-  const broken = (await call(restUrl, '/device_requests', 'a', { ...body, device_type: 'other' })).body[0].id;
+  // Migration 040: "Thiết bị khác" cần tên cụ thể; loại khác không nhận tên.
+  assert.equal((await call(restUrl, '/device_requests', 'a', { ...body, device_type: 'other' })).status, 400);
+  assert.equal((await call(restUrl, '/device_requests', 'a', { ...body, device_type: 'mouse', device_name: 'Chuột' })).status, 400);
+  const broken = (await call(restUrl, '/device_requests', 'a', { ...body, device_type: 'other', device_name: 'Máy chiếu mini' })).body[0].id;
   for (const [who, to] of [['manager', 'approved'], ['agent', 'preparing'], ['agent', 'handed_over']]) await rpc(who, broken, to);
   const endpoint = process.env.SEAWEEDFS_ENDPOINT;
   process.env.SEAWEEDFS_ENDPOINT = 'http://127.0.0.1:1';

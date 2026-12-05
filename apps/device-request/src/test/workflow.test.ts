@@ -16,7 +16,7 @@
 // limitations under the License.
 
 import { describe, expect, it } from 'vitest';
-import { actionsFor, errorMessage, validateNote, validateRequest, type CurrentUser, type DeviceRequest } from '../workflow';
+import { actionsFor, deviceLabel, errorMessage, validateNote, validateRequest, type CurrentUser, type DeviceRequest } from '../workflow';
 
 const request = (patch: Partial<DeviceRequest> = {}): DeviceRequest => ({
   id: '11111111-0000-4000-8000-000000000001', requester_id: 'employee', device_type: 'monitor', reason: 'Màn hình bị sọc ngang',
@@ -54,6 +54,12 @@ describe('validation matches the table CHECK constraints', () => {
       device_type: 'Chọn loại thiết bị.', reason: 'Lý do cần ít nhất 10 ký tự.', quantity: 'Số lượng từ 1 đến 10.' });
     expect(validateRequest({ device_type: 'mouse', reason: 'x'.repeat(2001), quantity: 11 })).toHaveProperty('reason');
     expect(validateRequest({ device_type: 'mouse', reason: 'Chuột hỏng nút trái', quantity: 1.5 })).toHaveProperty('quantity');
+    // "Thiết bị khác" cần tên cụ thể 2–120 ký tự (migration 040).
+    expect(validateRequest({ device_type: 'other', reason: 'Cần trình chiếu khi họp', quantity: 1 })).toHaveProperty('device_name');
+    expect(validateRequest({ device_type: 'other', device_name: ' x ', reason: 'Cần trình chiếu khi họp', quantity: 1 })).toHaveProperty('device_name');
+    expect(validateRequest({ device_type: 'other', device_name: 'Máy chiếu mini', reason: 'Cần trình chiếu khi họp', quantity: 1 })).toEqual({});
+    expect(deviceLabel({ device_type: 'other', device_name: 'Máy chiếu mini' })).toBe('Thiết bị khác: Máy chiếu mini');
+    expect(deviceLabel({ device_type: 'mouse', device_name: null })).toBe('Chuột');
     expect(validateRequest({ device_type: 'mouse', reason: 'Chuột hỏng nút trái', quantity: Number.NaN })).toHaveProperty('quantity');
   });
   it('requires a rejection reason of 5–2000 characters', () => {

@@ -565,7 +565,7 @@ export async function readAgentData(
     if (args.query) {
       values.push(likePattern(args.query));
       clauses.push(
-        `(t.reason ILIKE $${values.length} ESCAPE '\\' OR t.device_type ILIKE $${values.length} ESCAPE '\\' OR t.id::text ILIKE $${values.length} ESCAPE '\\')`,
+        `(t.reason ILIKE $${values.length} ESCAPE '\\' OR t.device_type ILIKE $${values.length} ESCAPE '\\' OR t.device_name ILIKE $${values.length} ESCAPE '\\' OR t.id::text ILIKE $${values.length} ESCAPE '\\')`,
       );
     }
     if (args.status) filter("t.status=?", args.status);

@@ -27,7 +27,8 @@ export const devicesModule: ModuleManifest = {
   icon: Laptop,
   access: 'authenticated',
   pages: [
-    { path: 'device-requests', component: DeviceRequestRoute, access: 'authenticated', title: 'Yêu cầu cấp thiết bị',
+    // Nhân viên mở trang này từ "Gửi yêu cầu" (module desk): breadcrumb và Sidebar đi theo trang đó.
+    { path: 'device-requests', component: DeviceRequestRoute, access: 'authenticated', title: 'Yêu cầu cấp thiết bị', parent: 'gui-yeu-cau',
       // Nhân viên vào trang này qua "Gửi yêu cầu" và theo dõi ở "Phiếu của tôi"; menu chỉ dành cho
       // Manager (duyệt theo đơn vị) và Agent (chuẩn bị, bàn giao).
       nav: { label: 'Yêu cầu thiết bị', icon: Laptop, order: 45, access: 'Agent', hiddenWhenModules: ['desk'] } },

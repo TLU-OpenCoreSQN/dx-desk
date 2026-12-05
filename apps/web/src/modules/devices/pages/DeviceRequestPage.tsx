@@ -16,8 +16,9 @@
 // limitations under the License.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -45,12 +46,16 @@ import { Alert } from '../../../components/common/Alert';
 import { Button, buttonClass } from '../../../components/common/Button';
 import { Skeleton, SkeletonText } from '../../../components/common/Skeleton';
 import { DeviceWorkflowStepper } from '../../../components/workflow';
+import { useModuleEnabled } from '../../ModuleContext';
 
 const PAGE_SIZE = 25;
 const MIN_QUANTITY = 1;
 // DB CHECK và DTO backend đều chặn 1..10, nên giữ nguyên luật hiện có.
 const MAX_QUANTITY = 10;
 const MIN_REASON_LENGTH = 10;
+// "Thiết bị khác" cần tên cụ thể (migration 040: 2..120 ký tự).
+const MIN_NAME_LENGTH = 2;
+const MAX_NAME_LENGTH = 120;
 const MAX_REASON_LENGTH = 2000;
 
 interface DeviceMeta {
@@ -106,6 +111,20 @@ const validateReason = (value: string): string | null => {
   return null;
 };
 
+const validateDeviceName = (value: string): string | null => {
+  const length = value.trim().length;
+  if (length < MIN_NAME_LENGTH) return 'Nhập tên thiết bị cụ thể (tối thiểu 2 ký tự).';
+  if (length > MAX_NAME_LENGTH) return `Tên thiết bị quá dài (tối đa ${MAX_NAME_LENGTH} ký tự).`;
+  return null;
+};
+
+/** Tên hiển thị của một đề nghị: loại thiết bị, kèm tên cụ thể nếu là "Thiết bị khác". */
+const deviceRequestLabel = (req: Pick<DeviceRequest, 'device_type' | 'device_name'>): string => {
+  const label = (DEVICE_META[req.device_type] ?? DEVICE_META.other).label;
+  // Có tên cụ thể thì bỏ phần "(Other)" cho gọn: "Thiết bị khác: Tai nghe".
+  return req.device_name ? `Thiết bị khác: ${req.device_name}` : label;
+};
+
 const validateQuantity = (value: number): string | null =>
   !Number.isInteger(value) || value < MIN_QUANTITY || value > MAX_QUANTITY
     ? `Số lượng phải là số nguyên từ ${MIN_QUANTITY} đến ${MAX_QUANTITY}.`
@@ -145,7 +164,14 @@ const RequestListSkeleton: React.FC = () => (
   </div>
 );
 
-export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+interface DeviceRequestPageProps {
+  embedded?: boolean;
+  /** Liên kết sang ứng dụng 2 (`/thiet-bi/`) chỉ dành cho Agent/Manager xử lý yêu cầu (ADR 0004).
+   *  Nhân viên gửi và theo dõi ngay trong portal, nên mặc định ẩn. */
+  showDeviceAppLink?: boolean;
+}
+
+export const DeviceRequestPage: React.FC<DeviceRequestPageProps> = ({ embedded = false, showDeviceAppLink = false }) => {
   const [requests, setRequests] = useState<DeviceRequest[]>([]);
   const [offset, setOffset] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -154,8 +180,13 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
   // Form states
   // "Gửi yêu cầu" → "Xin cấp thiết bị" mở thẳng biểu mẫu bằng ?tao=1.
   const [searchParams] = useSearchParams();
+  // Trang mở từ "Gửi yêu cầu" (module desk): có lối quay về đó; nhúng trong Danh sách phiếu thì không cần.
+  const deskEnabled = useModuleEnabled('desk');
+  const backToSubmit = !embedded && deskEnabled;
   const [showForm, setShowForm] = useState<boolean>(() => searchParams.get('tao') === '1');
   const [deviceType, setDeviceType] = useState<DeviceType>('laptop');
+  const [deviceName, setDeviceName] = useState<string>('');
+  const [deviceNameError, setDeviceNameError] = useState<string | null>(null);
   const [reason, setReason] = useState<string>('');
   const [quantityText, setQuantityText] = useState<string>('1');
   const [reasonError, setReasonError] = useState<string | null>(null);
@@ -229,6 +260,11 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
     else openForm();
   };
 
+  const handleDeviceNameChange = (value: string) => {
+    setDeviceName(value);
+    if (deviceNameError) setDeviceNameError(validateDeviceName(value));
+  };
+
   const handleReasonChange = (value: string) => {
     setReason(value);
     if (reasonError) setReasonError(validateReason(value));
@@ -253,16 +289,20 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
     setSubmitError(null);
     setSuccessMessage(null);
 
+    const isOther = deviceType === 'other';
+    const nextNameError = isOther ? validateDeviceName(deviceName) : null;
     const nextReasonError = validateReason(reason);
     const nextQuantityError = validateQuantity(quantityValue);
+    setDeviceNameError(nextNameError);
     setReasonError(nextReasonError);
     setQuantityError(nextQuantityError);
-    if (nextReasonError || nextQuantityError) return;
+    if (nextNameError || nextReasonError || nextQuantityError) return;
 
     try {
       setIsSubmitting(true);
       const newReq = await createDeviceRequest({
         device_type: deviceType,
+        ...(isOther ? { device_name: deviceName.trim() } : {}),
         reason: reason.trim(),
         quantity: quantityValue,
       });
@@ -271,6 +311,8 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
       setReason('');
       setQuantityText('1');
       setDeviceType('laptop');
+      setDeviceName('');
+      setDeviceNameError(null);
       setReasonError(null);
       setQuantityError(null);
       setShowForm(false);
@@ -292,6 +334,15 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
 
   return (
     <div className="space-y-5 sm:space-y-6 w-full min-w-0">
+      {backToSubmit && (
+        <Link
+          to="/gui-yeu-cau"
+          className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-1 text-[0.8125rem] font-medium text-content-muted transition-colors duration-150 hover:text-primary-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:min-h-8"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Về Gửi yêu cầu
+        </Link>
+      )}
       {/* Page Title & Top Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-edge-subtle">
         <div className="min-w-0">
@@ -323,7 +374,7 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
         </div>
       </div>
 
-      <section aria-labelledby="device-workspace-title" className="flex flex-col gap-3 rounded-lg border border-edge bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+      {showDeviceAppLink && <section aria-labelledby="device-workspace-title" className="flex flex-col gap-3 rounded-lg border border-edge bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h2 id="device-workspace-title" className="text-sm font-semibold text-content">Không gian cấp phát thiết bị</h2>
           <p id="device-workspace-description" className="mt-1 text-sm text-content-muted">
@@ -336,7 +387,7 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
           Mở ứng dụng cấp phát (tab mới)
           <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
         </a>
-      </section>
+      </section>}
 
       {successMessage && (
         <Alert type="success" title="Thành công" onClose={() => setSuccessMessage(null)}>
@@ -402,7 +453,7 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
                             name="device-type"
                             value={type}
                             checked={selected}
-                            onChange={() => setDeviceType(type)}
+                            onChange={() => { setDeviceType(type); setDeviceNameError(null); }}
                             className="sr-only"
                           />
                           <span
@@ -418,6 +469,40 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
                       );
                     })}
                   </div>
+                  {deviceType === 'other' && (
+                    <div className="mt-3">
+                      <label htmlFor="device-name" className="mb-1.5 block text-[0.8125rem] font-medium text-content">
+                        Tên thiết bị cụ thể <span className="text-status-danger" aria-hidden="true">*</span>
+                      </label>
+                      <input
+                        id="device-name"
+                        type="text"
+                        required
+                        value={deviceName}
+                        placeholder="VD: Máy chiếu mini, tai nghe chống ồn, webcam..."
+                        onChange={(e) => handleDeviceNameChange(e.target.value)}
+                        onBlur={() => setDeviceNameError(validateDeviceName(deviceName))}
+                        maxLength={MAX_NAME_LENGTH + 20}
+                        aria-invalid={!!deviceNameError}
+                        aria-describedby={deviceNameError ? 'device-name-error' : 'device-name-hint'}
+                        className={`w-full h-11 text-base sm:text-sm border rounded-md px-3 focus-visible:outline-none focus-visible:ring-2 bg-surface-sidebar focus:bg-surface text-content transition-colors ${
+                          deviceNameError
+                            ? 'border-status-danger focus-visible:ring-status-danger'
+                            : 'border-edge-subtle focus-visible:ring-primary focus:border-primary'
+                        }`}
+                      />
+                      <p id="device-name-hint" className="text-xs text-content-muted mt-1">
+                        Ghi rõ thiết bị cần cấp để quản lý duyệt và IT chuẩn bị đúng.
+                      </p>
+                      <div aria-live="polite">
+                        {deviceNameError && (
+                          <p id="device-name-error" className="text-xs text-status-danger mt-1 font-medium">
+                            {deviceNameError}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </fieldset>
 
                 {/* Quantity stepper */}
@@ -614,7 +699,7 @@ export const DeviceRequestPage: React.FC<{ embedded?: boolean }> = ({ embedded =
                       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
                         <div className="min-w-0">
                           <h3 className="text-sm font-semibold text-content leading-snug">
-                            {meta.label}
+                            {deviceRequestLabel(req)}
                           </h3>
                           {/* Mã ngắn như mã phiếu; mã đầy đủ chỉ ở thuộc tính title để sao chép khi cần. */}
                           <p className="mt-0.5 text-xs text-content-muted">
