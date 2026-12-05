@@ -25,6 +25,7 @@ export async function setupEmployeeImport(env, grantUser) {
   if (env.EMPLOYEE_IMPORT_CLIENT_SECRET.length < 32) throw new Error('EMPLOYEE_IMPORT_CLIENT_SECRET cần ít nhất 32 ký tự.');
   const admin = await adminApi(env);
   const realmRoles = await admin('/roles');
+  if (!realmRoles.some(r => r.name === 'Admin')) await admin('/roles', 'POST', { name: 'Admin', description: 'Quản trị viên toàn quyền: mọi quyền Employee/Agent/Manager và quản lý tài khoản, vai trò' });
   if (!realmRoles.some(r => r.name === 'employee-import')) await admin('/roles', 'POST', { name: 'employee-import', description: 'Provision employee accounts through DX-Desk' });
   const spec = { clientId: 'dxdesk-employee-import', enabled: true, protocol: 'openid-connect', publicClient: false,
     serviceAccountsEnabled: true, standardFlowEnabled: false, directAccessGrantsEnabled: false, implicitFlowEnabled: false,
@@ -43,7 +44,7 @@ export async function setupEmployeeImport(env, grantUser) {
     const [user] = await admin('/users?exact=true&username=' + encodeURIComponent(grantUser));
     if (!user || user.username !== grantUser) throw new Error('Không tìm thấy tài khoản cần cấp quyền.');
     const current = await admin('/users/' + user.id + '/role-mappings/realm');
-    if (!current.some(r => ['Employee', 'Agent', 'Manager'].includes(r.name))) throw new Error('Tài khoản phải có vai trò DX-Desk trước khi được cấp quyền nhập.');
+    if (!current.some(r => ['Employee', 'Agent', 'Manager', 'Admin'].includes(r.name))) throw new Error('Tài khoản phải có vai trò DX-Desk trước khi được cấp quyền nhập.');
     await admin('/users/' + user.id + '/role-mappings/realm', 'POST', [await admin('/roles/employee-import')]);
   }
   console.log('Employee import service configured. Configure Keycloak SMTP before importing new employees.');

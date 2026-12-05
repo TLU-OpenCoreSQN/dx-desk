@@ -15,9 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Download, FileUp, RefreshCw, Users } from 'lucide-react';
+import { Download, FileUp, RefreshCw, Users, Search, Eye, Pencil, Ban, KeyRound } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { AccessNotice } from '../../../components/common/AccessNotice';
 import { Button } from '../../../components/common/Button';
@@ -25,8 +25,8 @@ import { Modal } from '../../../components/common/Modal';
 import { fieldClass } from '../../../components/common/FormField';
 import {
   ACTION_LABELS, STATUS_LABELS, STEP_LABELS, TEMPLATE, confirmEmployees, downloadCsv, getEmployeeImport,
-  listEmployeeImports, previewEmployees, readEmployeeFile, reportCsv,
-  type EmployeeImportJob, type EmployeeRow, type ImportHistoryItem, type ImportStatus,
+  listEmployeeImports, listEmployees, previewEmployees, readEmployeeFile, reportCsv, updateEmployee, disableEmployee, setTemporaryPassword,
+  type EmployeeDirectory, type EmployeeImportJob, type EmployeeRecord, type EmployeeRow, type ImportHistoryItem, type ImportStatus,
 } from '../employeeImportApi';
 
 const TERMINAL = new Set(['completed', 'interrupted']);
@@ -75,9 +75,42 @@ export function ImportResultModal({ job, open, onClose }: { job: EmployeeImportJ
   </Modal>;
 }
 
+function EmployeeDirectoryPanel({ canWrite }: { canWrite: boolean }) {
+  const viewerIsAdmin = useAuth().roles?.includes('Admin') === true;
+  const [directory, setDirectory] = useState<EmployeeDirectory>({ data: [], teams: [] });
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [selected, setSelected] = useState<EmployeeRecord | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const load = async (term = search) => { try { setDirectory(await listEmployees(term)); setMessage(''); } catch (e) { setMessage(errorText(e)); } };
+  const visible = directory.data.filter(employee => (roleFilter === 'all' || employee.role === roleFilter) && (statusFilter === 'all' || String(employee.enabled) === statusFilter));
+  useEffect(() => { void load(''); }, []);
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); if (!selected) return; setBusy(true); setMessage('');
+    const form = new FormData(event.currentTarget);
+    try { const updated = await updateEmployee(selected.id, { fullName: String(form.get('fullName')), email: String(form.get('email')), department: String(form.get('department')), role: String(form.get('role')), enabled: form.get('enabled') === 'on', teams: form.getAll('teams').map(String) }); setSelected(updated); setDirectory(d => ({ ...d, data: d.data.map(x => x.id === updated.id ? updated : x) })); setEditing(false); }
+    catch (e) { setMessage(errorText(e)); } finally { setBusy(false); }
+  };
+  const temporaryPassword = async (employee: EmployeeRecord) => { if (!window.confirm(`Đặt mật khẩu tạm cho ${employee.username}? Mật khẩu chỉ hiển thị một lần.`)) return; setBusy(true); try { const result = await setTemporaryPassword(employee.id); setSelected(employee); setEditing(false); window.alert(`Mật khẩu tạm (chỉ hiển thị lần này): ${result.password}`); } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); } };
+  const disable = async (employee: EmployeeRecord) => { if (!window.confirm(`Vô hiệu hóa ${employee.username}? Tài khoản không bị xóa.`)) return; setBusy(true); try { const updated = await disableEmployee(employee.id); setSelected(updated); setDirectory(d => ({ ...d, data: d.data.map(x => x.id === updated.id ? updated : x) })); } catch (e) { setMessage(errorText(e)); } finally { setBusy(false); } };
+  return <section className="rounded-lg border border-edge bg-surface p-4">
+    <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="dx-section-title">Danh sách nhân viên</h2><p className="mt-0.5 text-sm text-content-muted">Tìm kiếm, xem chi tiết và quản lý tài khoản ngay trong màn hình này.</p></div><form className="flex gap-2" onSubmit={e => { e.preventDefault(); void load(); }}><input aria-label="Tìm nhân viên" className={fieldClass(false)} value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên, tài khoản, email" /><Button size="sm" type="submit" leftIcon={<Search size={15} />}>Tìm</Button></form></div><div className="mt-3 flex flex-wrap gap-2"><select aria-label="Lọc vai trò" className={fieldClass(false)} value={roleFilter} onChange={e => setRoleFilter(e.target.value)}><option value="all">Tất cả vai trò</option><option>Employee</option><option>Agent</option><option>Manager</option><option>Admin</option></select><select aria-label="Lọc trạng thái" className={fieldClass(false)} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">Tất cả trạng thái</option><option value="true">Đang hoạt động</option><option value="false">Đã vô hiệu hóa</option></select></div>
+    {message && <p role="alert" className="mt-3 rounded-md bg-status-danger-bg p-3 text-sm text-status-danger">{message}</p>}
+    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[900px] border border-edge border-collapse text-left text-sm"><thead><tr className="bg-surface-muted text-xs text-content-muted"><th className="w-14 border border-edge p-2 text-center">STT</th><th className="w-44 border border-edge p-2">Thao tác</th><th className="border border-edge p-2">Nhân viên</th><th className="border border-edge p-2">Email</th><th className="border border-edge p-2">Đơn vị</th><th className="border border-edge p-2">Vai trò</th><th className="border border-edge p-2">Trạng thái</th></tr></thead><tbody>{visible.map((employee, index) => <tr key={employee.id} className="align-top odd:bg-surface even:bg-surface-muted/40"><td className="border border-edge p-2 text-center tabular-nums text-content-muted">{index + 1}</td><td className="border border-edge p-2"><div className="flex flex-wrap gap-1.5"><Button size="sm" className="h-9 w-9 !px-0" variant="secondary" aria-label={`Xem ${employee.username}`} title="Xem chi tiết" leftIcon={<Eye size={16} />} onClick={() => { setSelected(employee); setEditing(false); }} />{canWrite && <><Button size="sm" className="h-9 w-9 !px-0" variant="secondary" aria-label={`Sửa ${employee.username}`} title="Sửa nhân viên" leftIcon={<Pencil size={16} />} onClick={() => { setSelected(employee); setEditing(true); }} /><Button size="sm" className="h-9 w-9 !px-0" variant="dangerOutline" aria-label={`Vô hiệu hóa ${employee.username}`} title={employee.enabled ? 'Vô hiệu hóa tài khoản' : 'Tài khoản đã vô hiệu hóa'} disabled={!employee.enabled || busy} leftIcon={<Ban size={16} />} onClick={() => void disable(employee)} /><Button size="sm" className="h-9 w-9 !px-0" variant="secondary" aria-label={`Đặt mật khẩu cho ${employee.username}`} title="Đặt mật khẩu tạm" disabled={busy} leftIcon={<KeyRound size={16} />} onClick={() => void temporaryPassword(employee)} /></>}</div></td><td className="border border-edge p-2"><b>{employee.fullName || employee.username}</b><br /><span className="text-xs text-content-muted">{employee.username}</span></td><td className="border border-edge p-2">{employee.email}</td><td className="border border-edge p-2">{employee.department || '—'}</td><td className="border border-edge p-2">{employee.role}</td><td className="border border-edge p-2">{employee.enabled ? 'Đang hoạt động' : 'Đã vô hiệu hóa'}</td></tr>)}</tbody></table>{directory.data.length === 0 && <p className="p-5 text-center text-content-muted">Không có nhân viên phù hợp.</p>}</div>
+    <Modal isOpen={Boolean(selected)} onClose={() => setSelected(null)} title={editing ? 'Sửa nhân viên' : 'Chi tiết nhân viên'} className="!max-w-2xl" footer={!editing && selected ? <><Button onClick={() => setSelected(null)}>Đóng</Button></> : undefined}>
+      {selected && (editing ? <form className="grid gap-3" onSubmit={save}><label>Họ tên<input name="fullName" required defaultValue={selected.fullName} className={`${fieldClass(false)} mt-1`} /></label><label>Email<input name="email" type="email" required defaultValue={selected.email} className={`${fieldClass(false)} mt-1`} /></label><label>Department<input name="department" required defaultValue={selected.department} className={`${fieldClass(false)} mt-1`} /></label><label>Role<select name="role" defaultValue={selected.role} className={`${fieldClass(false)} mt-1`}><option>Employee</option><option>Agent</option><option>Manager</option>{(viewerIsAdmin || selected.role === 'Admin') && <option disabled={!viewerIsAdmin}>Admin</option>}</select></label><fieldset><legend className="font-medium">Teams</legend>{directory.teams.filter(t => t.active).map(team => <label key={team.id} className="mr-4 inline-flex gap-2"><input type="checkbox" name="teams" value={team.id} defaultChecked={selected.teams.some(x => x.id === team.id)} />{team.name}</label>)}</fieldset><label className="inline-flex gap-2"><input type="checkbox" name="enabled" defaultChecked={selected.enabled} /> enabled</label><div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setEditing(false)}>Hủy</Button><Button type="submit" isLoading={busy}>Lưu</Button></div></form> : <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="text-xs text-content-muted">Tài khoản</dt><dd>{selected.username}</dd></div><div><dt className="text-xs text-content-muted">Email</dt><dd>{selected.email}</dd></div><div><dt className="text-xs text-content-muted">Họ tên</dt><dd>{selected.fullName}</dd></div><div><dt className="text-xs text-content-muted">Department</dt><dd>{selected.department || '—'}</dd></div><div><dt className="text-xs text-content-muted">Role</dt><dd>{selected.role}</dd></div><div><dt className="text-xs text-content-muted">Teams</dt><dd>{selected.teams.map(t => t.name).join(', ') || '—'}</dd></div></dl>)}
+    </Modal>
+  </section>;
+}
+
 export function EmployeeImportPage() {
   const { profile, roles } = useAuth();
   const allowed = profile?.employee_import_enabled === true;
+  const isAdmin = roles?.includes('Admin') === true;
+  const canWrite = isAdmin || roles?.includes('Manager' as never) || roles?.includes('employee-import' as never);
   const [params, setParams] = useSearchParams();
   const jobId = params.get('lan-nhap');
   const [job, setJob] = useState<EmployeeImportJob | null>(null);
@@ -199,7 +232,7 @@ export function EmployeeImportPage() {
         <section className="rounded-lg border border-edge bg-surface p-4 text-sm">
           <h2 className="text-sm font-semibold text-content">Hướng dẫn tệp CSV</h2>
           <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-content-muted">CSV UTF-8, tối đa 1 MiB và 500 nhân viên. Các cột: tài khoản, họ tên, email, vai trò, nhóm xử lý; đơn vị là tùy chọn. Dùng đúng tên cột trong file mẫu.</p>
-          <p className="mt-2 text-xs leading-relaxed text-content-muted">Employee: nhân viên · Agent: kỹ thuật viên · Manager: quản lý. Nhiều nhóm cách nhau bằng dấu chấm phẩy. Không nhập mật khẩu trong file.</p>
+          <p className="mt-2 text-xs leading-relaxed text-content-muted">Employee: nhân viên · Agent: kỹ thuật viên · Manager: quản lý · Admin: quản trị hệ thống (chỉ Admin được nhập). Nhiều nhóm cách nhau bằng dấu chấm phẩy. Không nhập mật khẩu trong file.</p>
           {roles?.includes('Agent') && !roles.includes('Manager') && <p className="mt-2 rounded-md bg-surface-muted p-2.5 text-xs text-content-muted">Kỹ thuật viên được nhập tài khoản nhân viên (Employee). Nhờ quản lý nhập tài khoản có vai trò Agent hoặc Manager.</p>}
         </section>
         <section className="space-y-2.5 rounded-lg border border-edge bg-surface p-4">
@@ -212,6 +245,7 @@ export function EmployeeImportPage() {
         </section>
       </div>
     </div>
+    {roles?.some(role => ['Agent', 'Manager', 'Admin', 'employee-import'].includes(role as string)) && <EmployeeDirectoryPanel canWrite={Boolean(canWrite)} />}
     {job && <ImportResultModal job={job} open={open} onClose={() => setOpen(false)} />}
   </div>;
 }

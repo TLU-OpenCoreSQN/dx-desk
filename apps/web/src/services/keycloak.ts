@@ -130,9 +130,11 @@ export function parseTokenRoles(): UserRole[] {
   const allRoles = realmRoles;
 
   const validRoles: UserRole[] = [];
-  if (allRoles.includes('Manager')) validRoles.push('Manager');
-  if (allRoles.includes('Agent')) validRoles.push('Agent');
-  if (allRoles.includes('Employee')) validRoles.push('Employee');
+  const isAdmin = allRoles.includes('Admin'); // Admin toàn quyền: kèm mọi vai trò nghiệp vụ
+  if (isAdmin) validRoles.push('Admin');
+  if (isAdmin || allRoles.includes('Manager')) validRoles.push('Manager');
+  if (isAdmin || allRoles.includes('Agent')) validRoles.push('Agent');
+  if (isAdmin || allRoles.includes('Employee')) validRoles.push('Employee');
 
   return validRoles;
 }

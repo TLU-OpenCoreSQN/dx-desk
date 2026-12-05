@@ -33,8 +33,13 @@ export function validateClaims(payload: JWTPayload): UserClaims {
   const roles = (payload.realm_access as { roles?: unknown } | undefined)?.roles;
   if (!payload.sub || !UUID.test(payload.sub) || payload.role !== 'authenticated'
       || !Array.isArray(roles) || !roles.every(r => typeof r === 'string')
-      || !roles.some(r => ['Employee', 'Agent', 'Manager'].includes(r))) {
+      || !roles.some(r => ['Employee', 'Agent', 'Manager', 'Admin'].includes(r))) {
     throw new UnauthorizedException('Token không có định danh hoặc vai trò hợp lệ.');
+  }
+  // Admin có toàn quyền: mang đủ mọi vai trò nghiệp vụ, nên cả API lẫn RLS (claims được chuyển nguyên xuống PostgreSQL) đều coi là Employee+Agent+Manager.
+  if (roles.includes('Admin')) {
+    const all = [...new Set([...roles, 'Employee', 'Agent', 'Manager'])];
+    return { ...payload, realm_access: { ...(payload.realm_access as object), roles: all } } as UserClaims;
   }
   return payload as UserClaims;
 }

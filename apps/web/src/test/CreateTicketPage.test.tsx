@@ -22,7 +22,7 @@ import { readDraft } from '../lib/ticketDraft';
 import { CreateTicketPage } from '../modules/desk/pages/CreateTicketPage';
 import * as apiService from '../services/api';
 import * as authContext from '../contexts/AuthContext';
-import { Category } from '../types/api';
+import { Category, UserRole } from '../types/api';
 
 const mockCategories = [
   { id: 'cat-1111-uuid', code: 'HW', name: 'Phần cứng máy tính', description: 'Sự cố thiết bị' },
@@ -44,7 +44,7 @@ const renderWithRoutes = () => {
   );
 };
 
-const mockAuth = (roles: ('Employee' | 'Agent' | 'Manager')[] = ['Employee']) => {
+const mockAuth = (roles: UserRole[] = ['Employee']) => {
   vi.spyOn(authContext, 'useAuth').mockReturnValue({
     isAuthenticated: true,
     isLoading: false,
@@ -60,7 +60,7 @@ const mockAuth = (roles: ('Employee' | 'Agent' | 'Manager')[] = ['Employee']) =>
   });
 };
 
-const mockRenderWithAuth = (roles: ('Employee' | 'Agent' | 'Manager')[] = ['Employee']) => {
+const mockRenderWithAuth = (roles: UserRole[] = ['Employee']) => {
   vi.spyOn(authContext, 'useAuth').mockReturnValue({
     isAuthenticated: true,
     isLoading: false,
@@ -89,7 +89,7 @@ describe('CreateTicketPage Component', () => {
     vi.spyOn(apiService, 'getCategoryArticles').mockResolvedValue({ data: [] });
   });
 
-  const renderWithAuth = (roles: ('Employee' | 'Agent' | 'Manager')[] = ['Employee']) => {
+  const renderWithAuth = (roles: UserRole[] = ['Employee']) => {
     vi.spyOn(authContext, 'useAuth').mockReturnValue({
       isAuthenticated: true,
       isLoading: false,

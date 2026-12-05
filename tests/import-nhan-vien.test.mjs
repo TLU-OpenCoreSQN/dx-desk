@@ -53,7 +53,7 @@ test('row validation reports every problem with its line number', () => {
   const rows = readEmployees([
     HEADER + ',don_vi',
     ' An.Nguyen , Nguyễn   Văn An ,AN@Example.VN,agent,Network Team; Identity Team,phong-cntt',
-    'binh,Trần Bình,binh@example.vn,Admin,,',
+    'binh,Trần Bình,binh@example.vn,Superuser,,',
     'an.nguyen,Bản sao,khac@example.vn,Employee,,',
     'chi,Lê Chi,an@example.vn,Employee,,',
     'dung,Phạm Dũng,dung@example.vn,Employee,IT Support,',
@@ -64,7 +64,7 @@ test('row validation reports every problem with its line number', () => {
   assert.deepEqual({ username: first.username, fullName: first.fullName, email: first.email, role: first.role, teams: first.teams },
     { username: 'an.nguyen', fullName: 'Nguyễn Văn An', email: 'an@example.vn', role: 'Agent', teams: ['Network Team', 'Identity Team'] });
   assert.deepEqual(first.errors, []);
-  assert.match(errorsOf(rows, 3), /vai trò "Admin" không hợp lệ/);
+  assert.match(errorsOf(rows, 3), /vai trò "Superuser" không hợp lệ/);
   assert.match(errorsOf(rows, 4), /tài khoản trùng với dòng 2/);
   assert.match(errorsOf(rows, 5), /email trùng với dòng 2/);
   assert.match(errorsOf(rows, 6), /Employee không được đưa vào nhóm/);

@@ -46,7 +46,7 @@ const AccessGuard: React.FC<{ access: ModuleAccess; when?: ModulePage['when']; c
   if (!canAccess(access, { isAuthenticated, roles })) {
     return (
       <AccessNotice
-        message={`Trang này dành cho ${access === 'Manager' ? 'Quản lý' : access === 'Agent' ? 'kỹ thuật viên và Quản lý' : 'người dùng đã được cấp vai trò trong DX-Desk'}.`}
+        message={`Trang này dành cho ${access === 'Admin' ? 'Quản trị viên' : access === 'Manager' ? 'Quản lý' : access === 'Agent' ? 'kỹ thuật viên và Quản lý' : 'người dùng đã được cấp vai trò trong DX-Desk'}.`}
       />
     );
   }

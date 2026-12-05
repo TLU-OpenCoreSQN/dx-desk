@@ -15,9 +15,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Header, HttpCode, Injectable, NotFoundException, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
-import { IsBoolean, IsString, Length, MaxLength } from 'class-validator';
-import { randomUUID } from 'node:crypto';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Header, HttpCode, Injectable, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { IsArray, IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, MaxLength, Matches } from 'class-validator';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { AuthRequest, JwtGuard, type UserClaims } from './auth';
 import { Database } from './database';
@@ -26,11 +26,13 @@ import csvCore from './employee-csv.cjs';
 export const IMPORT_PERMISSION = 'employee-import';
 export const IMPORT_LOCK = 732032;
 export function canImportEmployees(claims: UserClaims) {
-  return claims.realm_access.roles.some(role => ['Agent', 'Manager', IMPORT_PERMISSION].includes(role));
+  return claims.realm_access.roles.some(role => ['Agent', 'Manager', 'Admin', IMPORT_PERMISSION].includes(role));
 }
 export function importRolesFor(claims: UserClaims): readonly string[] {
   const roles = claims.realm_access.roles;
-  if (roles.includes('Manager') || roles.includes(IMPORT_PERMISSION)) return csvCore.ROLES;
+  // Chỉ Admin được cấp/đổi vai trò Admin; Manager và quyền employee-import dừng ở Manager (chống leo thang đặc quyền).
+  if (roles.includes('Admin')) return csvCore.ROLES;
+  if (roles.includes('Manager') || roles.includes(IMPORT_PERMISSION)) return csvCore.ROLES.filter((r: string) => r !== 'Admin');
   return roles.includes('Agent') ? ['Employee'] : [];
 }
 export function restrictImportRoles(rows: ImportRow[], allowedRoles: readonly string[]) {
@@ -55,7 +57,7 @@ export interface ImportJob {
 }
 export type AdminCall = (path: string, method?: string, body?: unknown) => Promise<any>;
 export class ImportFailure extends Error {
-  constructor(message: string, public uncertain = false) { super(message); }
+  constructor(message: string, public uncertain = false, public status?: number) { super(message); }
 }
 export function safeImportError(error: unknown) {
   return error instanceof ImportFailure ? error.message : 'Dịch vụ chưa sẵn sàng. Kiểm tra cấu hình và thử lại.';
@@ -200,6 +202,22 @@ export class PreviewEmployees {
 }
 export class ConfirmEmployees { @IsBoolean() skip_invalid!: boolean; }
 
+export interface EmployeeRecord {
+  id: string; username: string; fullName: string; email: string; department: string;
+  role: string; teams: { id: string; name: string }[]; enabled: boolean;
+}
+export class UpdateEmployee {
+  @IsString() @Length(1, 255) fullName!: string;
+  @IsEmail() @MaxLength(255) email!: string;
+  @IsString() @MaxLength(63) @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) department!: string;
+  @IsIn(csvCore.ROLES) role!: string;
+  @IsArray() @IsString({ each: true }) teams!: string[];
+  @IsBoolean() enabled!: boolean;
+}
+export class SetTemporaryPassword {
+  @IsOptional() @IsString() @Length(12, 128) password?: string;
+}
+
 @Injectable()
 export class EmployeeImportService {
   constructor(private readonly db: Database) {}
@@ -271,6 +289,49 @@ export class EmployeeImportService {
       return publicJob(job);
     } catch (error) { await this.release(client); throw error; }
   }
+  async listEmployees(admin: AdminCall, query = ''): Promise<{ data: EmployeeRecord[]; teams: { id: string; name: string; active: boolean }[] }> {
+    const users = await admin('/users?max=1000&search=' + encodeURIComponent(query.trim()));
+    const teams: Team[] = (await this.db.pool.query('SELECT private.employee_import_teams() AS teams')).rows[0].teams;
+    const records = await Promise.all((users as any[]).map(async user => {
+      const roles = await admin(`/users/${encodeURIComponent(user.id)}/role-mappings/realm`);
+      return { id: user.id, username: user.username, fullName: [user.firstName, user.lastName].filter(Boolean).join(' '),
+        email: user.email || '', department: user.attributes?.department?.[0] || '',
+        role: roles.find((r: any) => csvCore.ROLES.includes(r.name))?.name || 'Employee',
+        teams: teams.filter(t => t.members.includes(user.id)).map(t => ({ id: t.id, name: t.name })), enabled: user.enabled !== false };
+    }));
+    return { data: records, teams: teams.map(({ id, name, active }) => ({ id, name, active })) };
+  }
+  async getEmployee(admin: AdminCall, id: string): Promise<EmployeeRecord> {
+    const user = await admin('/users/' + encodeURIComponent(id));
+    const result = await this.listEmployees(admin, user.username);
+    const record = result.data.find(item => item.id === id);
+    if (!record) throw new NotFoundException('Không tìm thấy nhân viên.');
+    return record;
+  }
+  async updateEmployee(admin: AdminCall, id: string, body: UpdateEmployee) {
+    const user = await admin('/users/' + encodeURIComponent(id));
+    const roles = await admin(`/users/${encodeURIComponent(id)}/role-mappings/realm`);
+    const current = roles.filter((r: any) => csvCore.ROLES.includes(r.name));
+    const role = await admin('/roles/' + encodeURIComponent(body.role));
+    await admin('/users/' + encodeURIComponent(id), 'PUT', { ...user, ...csvCore.splitName(body.fullName), email: body.email, enabled: body.enabled,
+      attributes: { ...user.attributes, department: [body.department] } });
+    if (current.some((r: any) => r.name !== body.role)) await admin(`/users/${encodeURIComponent(id)}/role-mappings/realm`, 'DELETE', current);
+    if (!current.some((r: any) => r.name === body.role)) await admin(`/users/${encodeURIComponent(id)}/role-mappings/realm`, 'POST', [role]);
+    await this.db.pool.query('SELECT private.employee_import_roster($1,$2,$3::uuid[],$4::boolean)', [id, body.fullName, body.teams, body.role === 'Agent']);
+    return this.getEmployee(admin, id);
+  }
+  async disableEmployee(admin: AdminCall, id: string) {
+    const user = await admin('/users/' + encodeURIComponent(id));
+    await admin('/users/' + encodeURIComponent(id), 'PUT', { ...user, enabled: false });
+    return this.getEmployee(admin, id);
+  }
+  async setTemporaryPassword(admin: AdminCall, id: string, requested?: string) {
+    const password = requested || randomBytes(12).toString('base64url');
+    if (!/^[\x21-\x7e]{12,128}$/.test(password)) throw new BadRequestException('Mật khẩu tạm phải dài 12-128 ký tự ASCII không khoảng trắng.');
+    await admin(`/users/${encodeURIComponent(id)}/reset-password`, 'PUT', { type: 'password', value: password, temporary: true });
+    return { password };
+  }
+
   private async process(client: PoolClient, job: ImportJob, apply: boolean) {
     try {
       const admin = directoryClient();
@@ -303,6 +364,29 @@ export class EmployeeImportController {
     if (!canImportEmployees(request.claims)) throw new ForbiddenException('Bạn chưa được cấp quyền nhập nhân viên.');
     return request.claims.sub;
   }
+  private admin() { return directoryClient(); }
+  private write(request: AuthRequest) {
+    const roles = request.claims.realm_access.roles;
+    if (!roles.includes('Admin') && !roles.includes('Manager') && !roles.includes(IMPORT_PERMISSION)) throw new ForbiddenException('Chỉ Admin, Manager hoặc quyền employee-import được ghi nhân viên.');
+  }
+  /** Người không phải Admin không được sửa/khóa/đặt mật khẩu tài khoản Admin hay trao vai trò Admin; không ai tự khóa mình. */
+  private async guardTarget(request: AuthRequest, id: string, newRole?: string, selfDisable = false) {
+    const roles = request.claims.realm_access.roles;
+    if (selfDisable && id === request.claims.sub) throw new ForbiddenException('Không thể tự vô hiệu hóa tài khoản của chính mình.');
+    if (roles.includes('Admin')) return;
+    const targetRoles = await this.admin()(`/users/${encodeURIComponent(id)}/role-mappings/realm`);
+    if (newRole === 'Admin' || (targetRoles as any[]).some(r => r.name === 'Admin')) throw new ForbiddenException('Chỉ Admin được quản lý tài khoản Admin.');
+  }
+  @Get('employees') @Header('Cache-Control', 'no-store')
+  employees(@Req() request: AuthRequest, @Query('search') search = '') { this.owner(request); return this.imports.listEmployees(this.admin(), search); }
+  @Get('employees/:id') @Header('Cache-Control', 'no-store')
+  employee(@Req() request: AuthRequest, @Param('id') id: string) { this.owner(request); return this.imports.getEmployee(this.admin(), id); }
+  @Patch('employees/:id') @Header('Cache-Control', 'no-store')
+  async updateEmployee(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: UpdateEmployee) { this.owner(request); this.write(request); await this.guardTarget(request, id, body.role); return this.imports.updateEmployee(this.admin(), id, body); }
+  @Delete('employees/:id') @Header('Cache-Control', 'no-store')
+  async disableEmployee(@Req() request: AuthRequest, @Param('id') id: string) { this.owner(request); this.write(request); await this.guardTarget(request, id, undefined, true); return this.imports.disableEmployee(this.admin(), id); }
+  @Post('employees/:id/temporary-password') @Header('Cache-Control', 'no-store')
+  async temporaryPassword(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: SetTemporaryPassword) { this.owner(request); this.write(request); await this.guardTarget(request, id); return this.imports.setTemporaryPassword(this.admin(), id, body.password); }
   @Get() @Header('Cache-Control', 'no-store')
   history(@Req() request: AuthRequest) { return this.imports.history(this.owner(request)); }
   @Get(':id') @Header('Cache-Control', 'no-store')

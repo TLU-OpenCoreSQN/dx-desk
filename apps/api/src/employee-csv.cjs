@@ -21,7 +21,7 @@ const DEPARTMENT_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$';
 const COLUMNS = ['tai_khoan', 'ho_ten', 'email', 'vai_tro', 'nhom_xu_ly'];
 /** Cột tùy chọn: mã đơn vị (thuộc tính `department`, W5-02) để Manager duyệt đề nghị của đơn vị mình. */
 const OPTIONAL_COLUMNS = ['don_vi'];
-const ROLES = ['Employee', 'Agent', 'Manager'];
+const ROLES = ['Employee', 'Agent', 'Manager', 'Admin'];
 /** Vai trò được đưa vào nhóm xử lý: cùng tập "staff" mà setup-automation đưa vào roster. */
 const TEAM_ROLES = ['Agent', 'Manager'];
 const ROSTER_BATCH = 100;

@@ -102,7 +102,7 @@ Authorization Code + PKCE S256. Keep tokens in memory and refresh before request
 The issuer must match exactly, audience `dxdesk-api`, algorithm RS256.
 
 - `GET /api/health`: public, `{status:"ok",service:"dx-desk-api",version:"0.5.0"}`.
-- `GET /api/me` returns `{id,username,roles:["Employee"|"Agent"|"Manager"],assistant_enabled}`. `assistant_enabled` tells whether the `full` profile has enabled the Desk assistant features.
+- `GET /api/me` returns `{id,username,roles:["Employee"|"Agent"|"Manager"|"Admin"],assistant_enabled}`. `assistant_enabled` tells whether the `full` profile has enabled the Desk assistant features.
 - `GET /api/categories`: `{data:[{id,code,name,description,requirement_fields}]}`.
   `requirement_fields` is an array of objects `{key,label,required,placeholder?,hint?}` — dynamic fields per ticket
   type (week 3 added the categories `access` "Cấp quyền hệ thống" (system access) and `system-error` "Lỗi hệ thống"
@@ -648,3 +648,12 @@ The dedicated server-side `dxdesk-employee-import` client requires `EMPLOYEE_IMP
 via `setup-employee-import.mjs` or `dxdesk.mjs up`. Invitation emails require Keycloak SMTP. An invitation failure
 after account creation is `partial`, not `success`; uncertain remote writes are `unknown`. Passwords, service
 credentials and tokens are never returned in job reports. Web entry: `/nhap-nhan-vien`.
+
+## Admin role
+
+`Admin` is a full-access realm role: the API (`validateClaims`) and the web client treat an Admin token as also holding
+Employee, Agent and Manager, so every ticket, approval, Critical-priority and report right applies, plus account
+administration (`/api/employee-imports/*`) for every role, including granting `Admin`. Manager and the `employee-import`
+permission cannot create, edit, disable or reset the password of an `Admin` (403), and nobody can disable their own
+account. Device approval still follows the direct-manager rule (same department, not the requester). Demo account:
+`admin.1` (local realm files only). Existing Keycloak volumes get the role by running `node scripts/setup-employee-import.mjs`.

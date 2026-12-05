@@ -163,12 +163,14 @@ interface RoleBadgeProps {
 }
 
 export const ROLE_LABELS: Record<string, string> = {
+  Admin: 'Quản trị viên',
   Manager: 'Quản lý',
   Agent: 'Kỹ thuật viên',
   Employee: 'Nhân viên',
 };
 
 const ROLE_ICONS: Record<string, LucideIcon> = {
+  Admin: ShieldCheck,
   Manager: ShieldCheck,
   Agent: Wrench,
   Employee: User,
