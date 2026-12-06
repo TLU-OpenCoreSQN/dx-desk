@@ -101,7 +101,7 @@ Keycloak: `http://localhost:8080`, realm `dxdesk`, public client `dxdesk-web`,
 Authorization Code + PKCE S256. Keep tokens in memory and refresh before requests.
 The issuer must match exactly, audience `dxdesk-api`, algorithm RS256.
 
-- `GET /api/health`: public, `{status:"ok",service:"dx-desk-api",version:"0.5.0"}`.
+- `GET /api/health`: public, `{status:"ok",service:"dx-desk-api",version:"1.0.0"}`.
 - `GET /api/me` returns `{id,username,roles:["Employee"|"Agent"|"Manager"|"Admin"],assistant_enabled}`. `assistant_enabled` tells whether the `full` profile has enabled the Desk assistant features.
 - `GET /api/categories`: `{data:[{id,code,name,description,requirement_fields}]}`.
   `requirement_fields` is an array of objects `{key,label,required,placeholder?,hint?}` — dynamic fields per ticket

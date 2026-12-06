@@ -26,7 +26,7 @@ unchanged so existing links keep working.
 | [van-hanh.md](van-hanh.md) | Start/stop, configuration, workflows/realm, logs, backup/restore and acceptance | W7 source version; awaiting independent review |
 | [huong-dan-su-dung.md](huong-dan-su-dung.md) | Tasks for Employee/Agent/Manager, devices, AI conversations and voice | W7 source version; awaiting a walkthrough by someone else |
 | [api/contract.md](api/contract.md), [api/openapi.yaml](api/openapi.yaml) | Contract and OpenAPI for the endpoints | Updated through week 7 |
-| [ra-soat-giay-phep.md](ra-soat-giay-phep.md) | Which libraries and services meet, fail or still need confirmation for open source (OSI) licensing | Reviewed on 2 Dec 2026 against `main` `98d590f` |
+| [ra-soat-giay-phep.md](ra-soat-giay-phep.md) | Which libraries and services meet, fail or still need confirmation for open source (OSI) licensing | Current v1.0.0 inventory and resolved Core14/CVD distribution evidence |
 
 Automation, outbox replay, seed and resource measurement commands are in
 [README – Automation and queues](../README.md#72-automation-and-queues). The Wiki.js knowledge base is described in
@@ -48,7 +48,8 @@ Automation, outbox replay, seed and resource measurement commands are in
 ## 4. Releases
 
 - [Changelog](../CHANGELOG.md).
-- [Draft v1.0.0 release checklist](phat-hanh-v1.0.0.md) *(vi)*.
+- [v1.0.0 release checklist and evidence](phat-hanh-v1.0.0.md) *(vi)*.
+- [Font-metric and ClamAV signature-data licensing](legal/data-licensing.md).
 - Earlier releases: [v0.1.0](archive/phat-hanh-v0.1.0.md) *(vi)*, [v0.5.0](archive/phat-hanh-v0.5.0.md) *(vi)*.
 
 ## 5. Archive

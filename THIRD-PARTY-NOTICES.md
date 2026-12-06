@@ -70,9 +70,12 @@ Fallback if it must be replaced: Node-RED or Kestra (Apache-2.0).
 ## Note on ClamAV
 
 ClamAV (GPL-2.0) runs in its own container and talks only over the internal network; it is not linked with the
-team's code. The virus signature database (CVD) is downloaded at run time by `freshclam` inside the image; neither
-the repository nor the release archives contain these files. The distribution terms of the CVD have not yet been
-verified by the team against a written ClamAV source.
+team's code. FreshClam downloads official signature databases at runtime into the ClamAV volume. The inspected
+main.cvd 63, daily.cld 28202 and bytecode.cvd 339 each contain the same complete GPL version 2 `COPYING` file;
+verification output, archive/license SHA-256 and the verbatim text are preserved in
+[data licensing evidence](docs/legal/data-licensing.md). This conclusion is based on the databases themselves,
+not the engine license. No signature archive is bundled in the source release or four application images.
+Future updates and third-party feeds require their own provenance/license check.
 
 ## Note on installation tools
 
@@ -91,8 +94,9 @@ the file is copied into the image with `dist/`. Reviewed, version/integrity-boun
 the complete MIT text and author attribution for `fontkit@2.0.4`, `dfa@1.2.0` and `brotli@1.3.3`, and
 preserve the Google Apache-2.0 notice/text for Brotli's decoder. Sources and checksums are in
 [apps/api/legal](apps/api/legal/README.md). A package without a shipped or version-reviewed notice,
-a mismatched archive integrity or a changed supplement checksum fails the build. These supplements do not modify upstream package sources or resolve
-the separate Core14 font-metric/CVD questions. Both SPAs ship `THIRD-PARTY-LICENSES.txt` with the compiled assets. The
+a mismatched archive integrity or a changed supplement checksum fails the build. These supplements do not
+modify upstream package sources or relicense upstream works. Core14/CVD distribution is documented in
+[data licensing](docs/legal/data-licensing.md). Both SPAs ship `THIRD-PARTY-LICENSES.txt` with the compiled assets. The
 Agent/Wiki-index image uses Node built-in modules and contains no separate npm dependency tree. Upstream
 services, including n8n, retain their original licenses and are pulled separately. Model API credentials and
 weights are not part of the images. See [container packaging](docs/container-images.md).
@@ -108,10 +112,13 @@ API runtime (`apps/api`):
 - NestJS 11.2.7 (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`, pulling in Express 5.2.1): MIT.
 - class-validator 0.14.2, class-transformer 0.5.1, pg 8.16.3, jose 6.1.0: MIT.
 - RxJS 7.8.2, reflect-metadata 0.2.2: Apache-2.0.
-- PDFKit 0.20.2 (W5-03, generates handover records): MIT. The package ships 14 Core14 font metric files
-  (`js/data/*.afm`) marked "Copyright Adobe Systems Incorporated. All Rights Reserved." without separate terms;
-  these files are commonly distributed freely with PDF libraries, but the terms are not on the OSI list and have
-  not been verified by the team. DX-Desk handover PDFs use Noto Sans, not these Core14 fonts.
+- PDFKit 0.20.2 (handover records): MIT for its code. Its 14 Adobe Core14 font-metric files (`js/data/*.afm`)
+  are separately licensed as font data under **APAFML**, not MIT. The unmodified Adobe permission paragraph is
+  included in the API notice inventory and placed beside the metrics in the runtime image as
+  `ADOBE-AFM-LICENSE.txt`. Original metric copyrights/trademarks are retained. APAFML is not claimed to be an
+  OSI-approved software license; sources and exact-version records are in
+  [API legal records](apps/api/legal/README.md) and [data licensing](docs/legal/data-licensing.md).
+  The visible handover fonts remain Noto Sans (OFL-1.1); no Adobe font outline is distributed.
 - Three transitive packages, `busboy` 1.6.0, `streamsearch` 1.1.0 (through `@nestjs/platform-express` → Multer)
   and `png-js` 2.0.0 (through PDFKit), do not declare a `license` field in the lockfile; the LICENSE file in each
   package says MIT.

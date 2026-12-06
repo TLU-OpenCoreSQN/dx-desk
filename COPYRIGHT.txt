@@ -104,6 +104,14 @@ docs/images/architecture.png           Apache-2.0    2026 TLU-OpenCoreSQN (PNG e
                                                      versions 16.39.0 / 13.21.0
                                                      (SVG paths)
 
+Additional distribution notices:
+- apps/api/legal/adobe-core14-AFM.txt: APAFML, Adobe Systems Incorporated;
+  unmodified permission for PDFKit Core14 metric data, also copied beside the
+  AFMs in the API image. This is not a font-outline license or team code.
+- docs/legal/clamav-cvd-COPYING.txt: verbatim GNU GPL version 2 text from the
+  inspected official signature archives. Archive/version/hash evidence is
+  in docs/legal/clamav-cvd-evidence.json; signature data itself is not bundled.
+
 The license texts are in the LICENSES/ directory. All data in this repository
 is synthetic; it contains no real personal data, tickets or employee records.
 

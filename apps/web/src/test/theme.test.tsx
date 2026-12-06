@@ -77,7 +77,7 @@ describe('enterprise corporate-blue theme with light/dark mode only', () => {
     } as unknown as ReturnType<typeof auth.useAuth>);
     vi.spyOn(api, 'getHealth').mockResolvedValue({
       status: 'ok',
-      version: '0.5.0',
+      version: '1.0.0',
       time: '2026-11-28T00:00:00Z',
     } as unknown as Awaited<ReturnType<typeof api.getHealth>>);
   });

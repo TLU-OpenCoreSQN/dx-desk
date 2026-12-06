@@ -12,6 +12,10 @@ SPDX-License-Identifier: Apache-2.0
 > ba tầng và nêu rõ giới hạn dữ liệu/GitOps. Những ghi nhận cũ tương ứng không còn là lỗi đang mở.
 > Các bổ sung này không tạo release mới hoặc chứng minh đã triển khai lakehouse, IT/OT hay lineage đầy đủ.
 
+> **Cập nhật v1.0.0:** quyền phân phối Core14 và giấy phép nhúng trong chữ ký ClamAV đã có
+> [bằng chứng riêng](legal/data-licensing.md); xem [audit hiện hành](ra-soat-giay-phep.md) và
+> [checklist phát hành](phat-hanh-v1.0.0.md). Kết luận cũ bên dưới được giữ làm lịch sử, không thay hồ sơ 1.0.0.
+
 **Ngày kiểm tra:** 03/12/2026, múi giờ Việt Nam.  
 **Phiên bản đối chiếu:** `98d590f4029ff4ebbaa17f5d4d7f174d7edc9345` trên `origin/main`.  
 **Đội:** TLU-OpenCoreSQN, Trường Đại học Thủy lợi.  

@@ -9,9 +9,9 @@
 DX-Desk là hệ thống tiếp nhận, điều phối và tự động xử lý yêu cầu IT nội bộ, xây dựng trên nền tảng
 DX-OS Open-Core theo mô hình H-P-D-I (Con người, Quy trình, Dữ liệu, Trí tuệ).
 
-> **Trạng thái:** bản phát hành mới nhất là **v0.5.0** (mốc M4). Nhánh `main` đã có thêm nhiều thay đổi chưa
-> phát hành hướng tới v1.0.0 (trợ lý AI, lọc phiếu phía máy chủ, sao lưu/khôi phục, nhập nhân viên từ CSV...).
-> Xem [CHANGELOG](CHANGELOG.md) và kết quả CI của đúng commit đang dùng.
+> **Phiên bản: 1.0.0.** Source, checksum, ghi chú và bằng chứng kiểm chứng được công bố tại
+> [trang phát hành v1.0.0](https://github.com/TLU-OpenCoreSQN/dx-desk/releases/tag/v1.0.0).
+> Xem [CHANGELOG](CHANGELOG.md), [checklist phát hành](docs/phat-hanh-v1.0.0.md) và giới hạn hiện thực bên dưới.
 
 ## Mục lục
 
@@ -146,7 +146,7 @@ Xem [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) và [báo cáo rà soát gi
 ### 5.1 Linux, macOS hoặc WSL2
 
 ```bash
-git clone https://github.com/TLU-OpenCoreSQN/dx-desk.git
+git clone --branch v1.0.0 https://github.com/TLU-OpenCoreSQN/dx-desk.git
 cd dx-desk
 cp .env.example .env     # cấu hình local; bản Internet xem mục 5.3
 make up                  # dựng stack, chờ mọi dịch vụ healthy
@@ -195,11 +195,11 @@ Bốn package đã Public tại [TLU-OpenCoreSQN Packages](https://github.com/or
 | Ứng dụng thiết bị | [dx-desk-device-request](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-device-request) |
 | Agent / Wiki indexer | [dx-desk-assistant](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-assistant) |
 
-Bản image có sẵn là `0.5.0-main.sha40962c91b08c`, build từ source
-[`40962c91b08c`](https://github.com/TLU-OpenCoreSQN/dx-desk/commit/40962c91b08ce7b53742c5c10df6c51c2a6e1063).
-Với checkout đúng bản đó, đặt `DXDESK_IMAGE_TAG=0.5.0-main.sha40962c91b08c` trong `.env`, rồi chạy
-`node scripts/dxdesk.mjs up`. Source thay đổi sau đó cần tự build hoặc publish phiên bản image mới;
-không ghi đè tag đã công bố. Bản image này không phải GitHub Release mới.
+Dùng source tại tag `v1.0.0` cùng image tag `1.0.0`: đặt `DXDESK_IMAGE_TAG=1.0.0` trong `.env`,
+rồi chạy `node scripts/dxdesk.mjs up`. Chỉ triển khai khi đủ bốn image.
+[Bằng chứng phát hành](https://github.com/TLU-OpenCoreSQN/dx-desk/releases/download/v1.0.0/release-evidence.json)
+ghi đúng SHA source, CI, digest image và kết quả pull không đăng nhập. Các snapshot cũ giữ phiên bản riêng,
+không ghi đè tag đã công bố.
 
 ### 5.4 Lệnh thường dùng
 
@@ -299,6 +299,8 @@ dx-desk/
 │   │       └── test/             # kiểm thử frontend
 │   ├── api/
 │   │   ├── src/                  # NestJS, auth, CSDL, outbox, tệp và công cụ AI
+│   │   ├── legal/                # notices runtime và quyền phân phối font metrics
+│   │   ├── scripts/              # sinh danh mục giấy phép runtime offline
 │   │   └── test/                 # kiểm thử API và quy tắc nghiệp vụ
 │   ├── assistant/                # chat, ngữ cảnh, policy, model client và chỉ mục Wiki
 │   └── device-request/           # ứng dụng React thứ hai tại /thiet-bi/
@@ -323,6 +325,7 @@ dx-desk/
 │   ├── adr/                      # quyết định kiến trúc
 │   ├── api/                      # hợp đồng API và OpenAPI
 │   ├── images/                   # ảnh giao diện có khai báo giấy phép
+│   ├── legal/                    # bằng chứng giấy phép font metrics và ClamAV
 │   ├── wiki/                     # bài tri thức nguồn
 │   └── archive/                  # kế hoạch, demo và báo cáo lịch sử
 ├── .github/workflows/            # CI GitHub Actions
@@ -358,6 +361,8 @@ chữ, bài tri thức và dữ liệu giả lập dùng OFL-1.1, CC-BY-4.0 ho�
 Build API còn sinh `dist/THIRD-PARTY-LICENSES.txt` và đưa vào image API. Các
 [notices bổ sung đã rà soát](apps/api/legal/README.md) giữ ghi nhận tác giả upstream cho những package thiếu
 toàn văn giấy phép trong archive. Bundle frontend có `THIRD-PARTY-LICENSES.txt` riêng.
+Quyền phân phối font metrics Core14 và GPL v2 nhúng trong các archive ClamAV đã kiểm tra được ghi ở
+[hồ sơ giấy phép dữ liệu](docs/legal/data-licensing.md); dữ liệu phông/chữ ký giữ điều khoản riêng.
 
 ## 11. Đóng góp
 
