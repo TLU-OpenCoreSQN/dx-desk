@@ -527,6 +527,126 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /analytics/overview:
+    get:
+      operationId: managerAnalyticsOverview
+      description: >-
+        Manager only (mọi profile). Số đếm theo bộ lọc cho trang Báo cáo vận hành, chạy dưới RLS của người gọi;
+        không có định danh cá nhân. Bộ lọc ngày cũng áp cho khối devices; các bộ lọc khác chỉ áp cho phiếu.
+      parameters:
+        - $ref: "#/components/parameters/CreatedFrom"
+        - $ref: "#/components/parameters/CreatedTo"
+        - $ref: "#/components/parameters/CategoryId"
+        - { name: team_id, in: query, schema: { type: string, format: uuid } }
+        - { name: priority, in: query, schema: { type: string, enum: [ low, normal, high, critical ] } }
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Số liệu tổng hợp
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [generated_at, filters, totals, devices, by_status, by_priority, by_category, by_team]
+                properties:
+                  generated_at: { type: string, format: date-time }
+                  filters: { type: object, additionalProperties: { type: string }, description: Bộ lọc đã áp dụng }
+                  totals:
+                    type: object
+                    required: [total, open, resolved, cancelled, breached, at_risk, avg_resolution_hours]
+                    properties:
+                      total: { type: integer }
+                      open: { type: integer }
+                      resolved: { type: integer, description: resolved hoặc closed }
+                      cancelled: { type: integer }
+                      breached: { type: integer }
+                      at_risk: { type: integer }
+                      avg_resolution_hours: { type: number, nullable: true, description: Từ lúc tạo đến lần chuyển resolved gần nhất }
+                  devices:
+                    type: object
+                    required: [total, pending, approved, rejected, fulfilling]
+                    properties:
+                      total: { type: integer }
+                      pending: { type: integer }
+                      approved: { type: integer }
+                      rejected: { type: integer }
+                      fulfilling: { type: integer, description: preparing hoặc handed_over }
+                  by_status: { $ref: "#/components/schemas/CountBucket" }
+                  by_priority: { $ref: "#/components/schemas/CountBucket" }
+                  by_category: { $ref: "#/components/schemas/CountBucket" }
+                  by_team: { $ref: "#/components/schemas/CountBucket" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /notifications:
+    get:
+      operationId: listNotifications
+      description: >-
+        Thông báo trong ứng dụng của người gọi (migration 042), mới nhất trước. Quyền đọc do RLS: gửi thẳng cho người gọi
+        hoặc theo vai trò Manager (cùng đơn vị nếu có)/Admin; không gồm thông báo do chính người gọi gây ra; ẩn sau 30 ngày
+        và bị xóa dần khi có thông báo mới (migration 044).
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Offset" }
+        - { name: unread, in: query, schema: { type: string, enum: ['1', 'true'] }, description: Chỉ lấy thông báo chưa đọc }
+        - { name: group, in: query, schema: { type: string, enum: [ticket, sla, device, account] } }
+      responses:
+        "200":
+          description: Danh sách đã phân trang; total đếm sau bộ lọc
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, total, limit, offset]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+                  total: { type: integer, minimum: 0 }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /notifications/unread-count:
+    get:
+      operationId: countUnreadNotifications
+      responses:
+        "200":
+          description: Số thông báo chưa đọc mà người gọi được xem
+          content:
+            application/json:
+              schema: { type: object, required: [count], properties: { count: { type: integer, minimum: 0 } } }
+        "401": { $ref: "#/components/responses/Error" }
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      responses:
+        "200":
+          description: Số thông báo vừa được đánh dấu đã đọc
+          content:
+            application/json:
+              schema: { type: object, required: [marked], properties: { marked: { type: integer, minimum: 0 } } }
+        "401": { $ref: "#/components/responses/Error" }
+  /notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      description: Idempotent. Thông báo không tồn tại, đã hết hạn hoặc RLS không cho xem trả 404.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Đã đánh dấu đọc
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, read]
+                properties:
+                  id: { type: string, format: uuid }
+                  read: { type: boolean, enum: [true] }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /analytics/analysis:
     post:
       operationId: managerAnalyticsAnalysis
@@ -712,6 +832,9 @@ paths:
           schema:
             type: string
             enum: [ low, normal, high, critical ]
+        - { $ref: "#/components/parameters/CategoryId" }
+        - { $ref: "#/components/parameters/CreatedFrom" }
+        - { $ref: "#/components/parameters/CreatedTo" }
         - in: query
           name: sla
           description: >-
@@ -988,9 +1111,16 @@ paths:
           in: query
           required: false
           schema: { type: string, enum: [ ticket, device ] }
+        - $ref: "#/components/parameters/RequestSearch"
+        - $ref: "#/components/parameters/RequestStatus"
+        - { name: priority, in: query, description: Chỉ khớp phiếu hỗ trợ, schema: { type: string, enum: [ low, normal, high, critical ] } }
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/DeviceType"
+        - $ref: "#/components/parameters/CreatedFrom"
+        - $ref: "#/components/parameters/CreatedTo"
       responses:
         "200":
-          description: Danh sách gộp đã phân trang; total đếm sau bộ lọc kind
+          description: Danh sách gộp đã phân trang; total đếm sau mọi bộ lọc
           content:
             application/json:
               schema:
@@ -1013,6 +1143,13 @@ paths:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Offset" }
         - { name: kind, in: query, schema: { type: string, enum: [ticket, device] } }
+        - $ref: "#/components/parameters/RequestSearch"
+        - $ref: "#/components/parameters/RequestStatus"
+        - { name: priority, in: query, description: Chỉ khớp phiếu hỗ trợ, schema: { type: string, enum: [ low, normal, high, critical ] } }
+        - $ref: "#/components/parameters/CategoryId"
+        - $ref: "#/components/parameters/DeviceType"
+        - $ref: "#/components/parameters/CreatedFrom"
+        - $ref: "#/components/parameters/CreatedTo"
       responses:
         "200":
           description: Danh sách theo quyền hiện tại và tổng số sau bộ lọc
@@ -1036,6 +1173,13 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Offset" }
+        - name: q
+          in: query
+          description: Tìm trong lý do, tên/loại thiết bị, mã yêu cầu và tên người gửi
+          schema: { type: string, maxLength: 200 }
+        - $ref: "#/components/parameters/DeviceType"
+        - $ref: "#/components/parameters/CreatedFrom"
+        - $ref: "#/components/parameters/CreatedTo"
       responses:
         "200":
           description: Hàng đợi phê duyệt có phân trang
@@ -1088,17 +1232,31 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Offset" }
+        - name: q
+          in: query
+          description: Tìm trong lý do, tên/loại thiết bị và mã yêu cầu
+          schema: { type: string, maxLength: 200 }
+        - $ref: "#/components/parameters/RequestStatus"
+        - $ref: "#/components/parameters/DeviceType"
+        - name: department
+          in: query
+          description: Khớp một phần tên đơn vị, không phân biệt hoa thường
+          schema: { type: string, minLength: 1, maxLength: 63 }
+        - $ref: "#/components/parameters/CreatedFrom"
+        - $ref: "#/components/parameters/CreatedTo"
       responses:
         "200":
-          description: Yêu cầu thiết bị theo quyền hiện tại
+          description: Yêu cầu thiết bị theo quyền hiện tại; total đếm sau bộ lọc
           content:
             application/json:
               schema:
                 type: object
+                required: [data, total, limit, offset]
                 properties:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/DeviceRequest" }
+                  total: { type: integer, minimum: 0 }
                   limit: { type: integer }
                   offset: { type: integer }
         "400": { $ref: "#/components/responses/Error" }
@@ -1460,6 +1618,35 @@ components:
       in: query
       name: offset
       schema: { type: integer, minimum: 0, maximum: 100000, default: 0 }
+    CreatedFrom:
+      in: query
+      name: created_from
+      description: >-
+        Ngày tạo từ (YYYY-MM-DD, tính từ 00:00 giờ Việt Nam). Ngày không có thật (vd 2026-02-31) trả 400.
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    CreatedTo:
+      in: query
+      name: created_to
+      description: Ngày tạo đến hết ngày này (YYYY-MM-DD, giờ Việt Nam). Ngày không có thật trả 400.
+      schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    CategoryId:
+      in: query
+      name: category_id
+      schema: { type: string, format: uuid }
+    DeviceType:
+      in: query
+      name: device_type
+      schema: { type: string, enum: [ laptop, monitor, keyboard, mouse, other ] }
+    RequestSearch:
+      in: query
+      name: q
+      description: Tìm trong tiêu đề, mã, tên danh mục, tên và loại thiết bị; ký tự đại diện được thoát
+      schema: { type: string, maxLength: 200 }
+    RequestStatus:
+      in: query
+      name: status
+      description: Trạng thái theo máy trạng thái của loại tương ứng (phiếu hoặc yêu cầu thiết bị)
+      schema: { type: string, minLength: 1, maxLength: 40 }
   responses:
     Error:
       description: Lỗi xác thực, quyền hoặc dữ liệu; 404 cũng được dùng khi RLS ẩn bản ghi
@@ -1474,6 +1661,31 @@ components:
                   - { type: string }
                   - { type: array, items: { type: string } }
   schemas:
+    CountBucket:
+      type: array
+      items:
+        type: object
+        required: [key, count]
+        properties:
+          key: { type: string }
+          count: { type: integer, minimum: 0 }
+    Notification:
+      type: object
+      required: [id, kind, title, created_at, read]
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [ticket_routed, ticket_assigned, ticket_assigned_requester, ticket_status, ticket_waiting_user, ticket_reopened,
+            approval_requested, approval_rejected, sla_warning, sla_breached, device_created, device_approved, device_rejected,
+            device_handed_over, account_changed]
+        title: { type: string, maxLength: 200, description: Mẫu câu cố định }
+        subject: { type: string, nullable: true, maxLength: 120, description: Tiêu đề phiếu hoặc thiết bị × số lượng }
+        ticket_id: { type: string, format: uuid, nullable: true }
+        request_id: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        read: { type: boolean }
+        read_at: { type: string, format: date-time, nullable: true }
     AnalyticsFact:
       type: object
       required: [id, label, value, unit, meaning]
