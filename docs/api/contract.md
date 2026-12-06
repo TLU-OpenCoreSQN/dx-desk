@@ -116,7 +116,8 @@ The issuer must match exactly, audience `dxdesk-api`, algorithm RS256.
   own records, Agents/Managers included; weekly (non-identifying) counts are in the view
   `reporting.self_service_weekly` for Metabase (W5-06, role `reporting_reader`).
 - `GET /api/tickets?limit=25&offset=0`: `{data:Ticket[],limit,offset,total}`; for the `q`, `priority`,
-  `sla`, `sort` filters see [section 1](#1-server-side-ticket-search-and-filters-unreleased).
+  `sla`, `sort` filters see [section 1](#1-server-side-ticket-search-and-filters-unreleased). Also accepts
+  `category_id` (UUID) and `created_from`/`created_to` (see [Created-date filters](#created-date-filters)).
 - `GET /api/tickets/:id`: one Ticket, 404 if it does not exist or you lack permission
   (RLS hides other people's records from Employees).
 - `GET /api/tickets/:id/events`: `{data:[{id,ticket_id,actor_id,event_type,payload,created_at,actor_type,actor_name}]}`.
@@ -362,6 +363,19 @@ signed for one dashboard, valid for 5 minutes, with `Cache-Control: no-store`.
 Unauthenticated calls get 401; Employees and Agents get 403. The API returns 503 when Metabase is not configured
 in the `full` profile.
 
+### Operations report overview
+
+`GET /api/analytics/overview` (every profile) backs the filtered **Báo cáo vận hành** panel. Manager JWT only
+(401 without authentication, 403 for Employee/Agent), `Cache-Control: no-store`. It runs under the caller's RLS
+and returns counts only, no personal identifiers.
+
+- Filters: `created_from`, `created_to` (see [Created-date filters](#created-date-filters)), `category_id`, `team_id`,
+  `priority`, `status`. Date filters also apply to the `devices` block; the others apply to tickets only.
+- Response: `{generated_at, filters, totals:{total,open,resolved,cancelled,breached,at_risk,avg_resolution_hours},
+  devices:{total,pending,approved,rejected,fulfilling}, by_status, by_priority, by_category, by_team}`; every `by_*`
+  is `[{key,count}]` sorted by count. `resolved` counts `resolved`+`closed`; `fulfilling` counts `preparing`+`handed_over`;
+  `avg_resolution_hours` measures creation to the latest change to `resolved` (null without data).
+
 ### AI interpretation of SQL reports
 
 Full-profile Managers can call `GET /api/analytics/summary` and `POST /api/analytics/analysis`.
@@ -430,6 +444,9 @@ The state machine is defined only in PostgreSQL (app 2 has no backend of its own
   request; only triggers can write this table.
 - `GET/POST /api/device-requests` are unchanged; results also include `department`, `decided_*`, `prepared_*`,
   `handed_over_*`, `updated_at`. The old `fulfilled` status was converted to `handed_over`.
+  `GET` now returns `{data,total,limit,offset}` and accepts `q` (reason, device name/type, id), `status`,
+  `device_type`, `department` (case-insensitive partial match) and `created_from`/`created_to`
+  (see [Created-date filters](#created-date-filters)); RLS still decides which rows are counted.
 - `device_name` (migration 040): the specific device for `device_type=other`, 2–120 characters, trimmed. It is
   required when creating an `other` request (`POST /api/device-requests` returns 400, `POST /rest/device_requests`
   is rejected by a check) and is `null` for every other type: the API ignores it, PostgreSQL rejects it. Requests
@@ -608,14 +625,17 @@ queue). Staff use the **Tất cả / Hỗ trợ / Thiết bị** buttons on `/ti
 still runs through `db.asUser`, so RLS applies on top.
 
 - Parameters: `limit` (1..100, default 25), `offset`, `kind=ticket|device` (optional; any other value returns 400).
-- Response: `{ data, total, limit, offset }`; `total` is counted after the `kind` filter.
+  Optional filters: `q` (title, id, category name, device name/type), `status` (value of the item's own state
+  machine), `priority` and `category_id` (match tickets only), `device_type` (matches device requests only),
+  `created_from`/`created_to` (see [Created-date filters](#created-date-filters)).
+- Response: `{ data, total, limit, offset }`; `total` is counted after every filter.
 - Each item is a summary: `kind`, `id`, `status`, `created_at`, `updated_at`; tickets also carry `title`,
   `priority`, `category_name`; device requests carry `device_type`, `device_name`, `quantity` (the other fields
   are `null`).
   `status` keeps the value of its own state machine (ticket or device request). Details stay on
   `GET /api/tickets/:id` and the device request pages.
 
-`GET /api/requests` accepts the same pagination/type parameters for Agents and Managers and combines their
+`GET /api/requests` accepts the same pagination, type and filter parameters for Agents and Managers and combines their
 permitted ticket/device summaries without the personal requester filter. Both source tables still use RLS;
 ordinary Employees receive 403. This endpoint does not change the personal scope of `/api/my-requests`.
 
@@ -623,6 +643,14 @@ Manager device approval endpoints:
 
 - `GET /api/device-requests/approvals?limit=25&offset=0`: pending requests in the caller's JWT department,
   excluding their own requests, with `{data,total,limit,offset}` and a requester name from permitted audit events.
+  Optional filters: `q` (reason, device name/type, id, requester name), `device_type`, `created_from`/`created_to`.
+
+### Created-date filters
+
+`created_from` and `created_to` take `YYYY-MM-DD` and are evaluated in Vietnam time (`Asia/Ho_Chi_Minh`):
+from 00:00 of `created_from` up to, but excluding, 00:00 of the day after `created_to`. A wrong format is rejected by
+validation (400); a well-formed but impossible date such as `2026-02-31` also returns 400 with the generic invalid-data
+message (SQLSTATE `22007`/`22008` are mapped, never passed through).
 - `POST /api/device-requests/:id/decision`: `{to:"approved"|"rejected",expected_status:"pending",note?:string}`.
   The existing `transition_device_request` RPC locks the row, checks department/self-approval and writes audit
   and outbox. Rejection requires a 5–2,000 character reason. An obsolete/concurrent decision returns 409;
@@ -655,7 +683,13 @@ credentials and tokens are never returned in job reports. Web entry: `/nhap-nhan
 Employee, Agent and Manager, so every ticket, approval, Critical-priority and report right applies, plus account
 administration (`/api/employee-imports/*`) for every role, including granting `Admin`. Manager and the `employee-import`
 permission cannot create, edit, disable or reset the password of an `Admin` (403), and nobody can disable their own
-account. Device approval still follows the direct-manager rule (same department, not the requester). Demo account:
+account. Device approval still follows the direct-manager rule (same department, not the requester).
+
+`POST /api/employee-imports/employees/:id/temporary-password` takes an optional `{password}` (12–128 printable ASCII,
+no spaces). Without it the account is reset to the team's default password and the response returns it as `{password}`.
+Either way the password is temporary: Keycloak requires `UPDATE_PASSWORD` at the next sign-in, and the reset also marks
+the email verified and drops `VERIFY_EMAIL` so environments without SMTP are not blocked. Creating an account or changing
+its role sends an `account_changed` notification to Admins. Demo account:
 `admin.1` (local realm files only). Existing Keycloak volumes get the role by running `node scripts/setup-employee-import.mjs`.
 
 ## In-app notifications (migration 042)
@@ -668,7 +702,13 @@ notification. Entries older than 30 days are hidden. Titles are fixed templates;
 
 - `GET /api/notifications?unread=1&group=ticket|sla|device|account&limit&offset` → `{data:[{id,kind,title,subject,ticket_id,request_id,created_at,read,read_at}],total,limit,offset}`
 - `GET /api/notifications/unread-count` → `{count}`
-- `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`
+- `POST /api/notifications/:id/read` → `{id,read:true}`, idempotent; 404 when the notification does not exist, has
+  expired or is not visible to the caller under RLS.
+- `POST /api/notifications/read-all` → `{marked}`, the number of visible notifications newly marked as read.
+
+Expired notifications (older than 30 days, already invisible) are deleted on later writes (migration 044): each new
+notification removes at most 100 expired rows with `SKIP LOCKED`, so concurrent writers never wait on each other; their
+read receipts go with them.
 
 Recipients: new ticket routed to a team → team members; assigned → assignee and requester; status change → requester
 (`waiting_user` asks for a reply); reopen or approval rejected → handlers; `pending_approval` → Managers; SLA 80% → handlers and

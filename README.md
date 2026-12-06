@@ -13,6 +13,11 @@ DX-OS Open-Core platform and follows the H-P-D-I model (Human, Process, Data, In
 > [v1.0.0 release page](https://github.com/TLU-OpenCoreSQN/dx-desk/releases/tag/v1.0.0).
 > See the [CHANGELOG](CHANGELOG.md), [release checklist](docs/phat-hanh-v1.0.0.md) and documented implementation limits below.
 
+> **Live trial:** <https://desk.nvquyen.id.vn>, the internet deployment described in
+> [ADR 0010](docs/adr/0010-noi-chay-ban-internet.md). The demo accounts in this README do not exist there; trial
+> accounts are issued separately by the team. The trial may lag behind `main`: its running version is shown at
+> [`/api/health`](https://desk.nvquyen.id.vn/api/health).
+
 ## Table of contents
 
 1. [Overview](#1-overview)
@@ -227,6 +232,7 @@ remain separate versions; existing tags are not rewritten.
 | http://localhost:9080/thiet-bi/ | Second app, "Device request": shares the sign-in and calls PostgREST directly with the user's token |
 | http://localhost:18030 | Wiki.js knowledge base |
 | http://localhost:18065 | Mattermost support channel |
+| https://desk.nvquyen.id.vn | Public trial of the DX-Desk web (internet deployment, separate trial accounts) |
 
 The user interface is in Vietnamese. Portal/device application requests go through APISIX; identity,
 knowledge, collaboration and BI services use their configured addresses. Employees see only their own
