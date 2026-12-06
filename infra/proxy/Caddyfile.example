@@ -66,5 +66,10 @@ wiki.example.org {
 # cần được nhúng vào DX-Desk. API của DX-Desk chỉ cấp URL nhúng cho vai trò Manager.
 bao-cao.example.org {
 	import hsts
-	reverse_proxy 127.0.0.1:18031
+	reverse_proxy 127.0.0.1:18031 {
+		# Metabase tự gửi Strict-Transport-Security; thêm cả bản của Caddy thì client nhận hai header,
+		# gộp thành "max-age=…, max-age=…" không hợp lệ (public-smoke báo "Metabase HTTPS thiếu HSTS hợp lệ").
+		# Bỏ bản của Metabase để chỉ còn một header do proxy đặt.
+		header_down -Strict-Transport-Security
+	}
 }
