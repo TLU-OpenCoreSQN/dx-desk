@@ -56,6 +56,7 @@ export interface ImportJob {
   created_at: string; updated_at: string; report: { rows: ImportRow[]; message?: string };
 }
 export type AdminCall = (path: string, method?: string, body?: unknown) => Promise<any>;
+/** Lỗi từ dịch vụ tài khoản; `status` là mã HTTP trả cho client (bộ lọc lỗi toàn cục, mặc định 502). */
 export class ImportFailure extends Error {
   constructor(message: string, public uncertain = false, public status?: number) { super(message); }
 }
@@ -71,7 +72,7 @@ export function directoryClient(env = process.env, fetcher = fetch): AdminCall {
   const call = async (url: string, options: RequestInit) => {
     let response: Response;
     try { response = await fetcher(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(15000) }); }
-    catch { throw new ImportFailure('Không nhận được phản hồi từ dịch vụ tài khoản; cần đối chiếu lại trước khi thử lại.', true); }
+    catch { throw new ImportFailure('Không nhận được phản hồi từ dịch vụ tài khoản; cần đối chiếu lại trước khi thử lại.', true, 503); }
     if (!response.ok) {
       const messages: Record<number, string> = {
         400: 'Dịch vụ tài khoản từ chối dữ liệu. Kiểm tra hồ sơ và cấu hình email.',
@@ -81,13 +82,14 @@ export function directoryClient(env = process.env, fetcher = fetch): AdminCall {
         409: 'Tài khoản hoặc email đã tồn tại. Hãy kiểm tra lại dữ liệu.',
         429: 'Dịch vụ tài khoản đang giới hạn số yêu cầu. Thử lại sau.',
       };
-      throw new ImportFailure(messages[response.status] || `Dịch vụ tài khoản báo lỗi HTTP ${response.status}.`, response.status >= 500);
+      throw new ImportFailure(messages[response.status] || `Dịch vụ tài khoản báo lỗi HTTP ${response.status}.`, response.status >= 500,
+        [404, 409, 429].includes(response.status) ? response.status : 502);
     }
     const text = await response.text();
     return text ? JSON.parse(text) : null;
   };
   return async (path, method = 'GET', body) => {
-    if (!base || !env.EMPLOYEE_IMPORT_CLIENT_SECRET) throw new ImportFailure('Chưa cấu hình dịch vụ nhập nhân viên (EMPLOYEE_IMPORT_CLIENT_SECRET).');
+    if (!base || !env.EMPLOYEE_IMPORT_CLIENT_SECRET) throw new ImportFailure('Chưa cấu hình dịch vụ nhập nhân viên (EMPLOYEE_IMPORT_CLIENT_SECRET).', false, 503);
     if (Date.now() >= expires) {
       const result = await call(`${base}/realms/${realm}/protocol/openid-connect/token`, { method: 'POST', body: new URLSearchParams({
         grant_type: 'client_credentials', client_id: 'dxdesk-employee-import', client_secret: env.EMPLOYEE_IMPORT_CLIENT_SECRET,
