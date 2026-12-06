@@ -26,7 +26,7 @@ Node.js >=22.12 is needed for the cross-platform scripts; GNU Make is optional.
 If you have a `.env` from an older version, add `ATTACHMENT_SIGNING_KEY` with at least 32 random bytes
 before using file downloads; the new template has a development-only value. Run `up` through Node/Make
 to sync JWKS and generate `infra/apisix/runtime.yaml`; do not copy the template into the runtime
-configuration by hand. Key rotation is covered in ADR 0009. Week 3 acceptance is in [archive/hoan-thien-tuan-3.md](archive/hoan-thien-tuan-3.md) (Vietnamese).
+configuration by hand. Key rotation is covered in ADR 0009.
 
 ```powershell
 Copy-Item .env.example .env

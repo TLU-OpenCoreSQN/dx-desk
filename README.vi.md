@@ -332,8 +332,7 @@ dx-desk/
 │   ├── api/                      # hợp đồng API và OpenAPI
 │   ├── images/                   # ảnh giao diện có khai báo giấy phép
 │   ├── legal/                    # bằng chứng giấy phép font metrics và ClamAV
-│   ├── wiki/                     # bài tri thức nguồn
-│   └── archive/                  # kế hoạch, demo và báo cáo lịch sử
+│   └── wiki/                     # bài tri thức nguồn
 ├── .github/workflows/            # CI GitHub Actions
 ├── .env.example                  # mẫu cấu hình công khai, không có API key thật
 ├── REUSE.toml                    # giấy phép cho file không ghi được chú thích
@@ -342,8 +341,8 @@ dx-desk/
 
 ## 9. Tài liệu
 
-Tài liệu chi tiết trong `docs/` viết bằng tiếng Anh; kế hoạch, báo cáo tuần và kịch bản demo cũ giữ tiếng Việt
-trong [`docs/archive/`](docs/archive/README.md).
+Tài liệu chi tiết trong `docs/` viết bằng tiếng Anh. Kế hoạch, báo cáo tuần và kịch bản demo cũ đã được gỡ khỏi
+cây thư mục; vẫn xem được trong lịch sử Git tại `docs/archive/` của tag `v1.0.0`.
 
 | Tài liệu | Nội dung |
 |---|---|

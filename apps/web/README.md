@@ -119,7 +119,6 @@ Later weeks added status changes, attachments, the work queue, approvals, report
 
 ## Notes and license
 
-Current tests and limits: [week 2 report](../../docs/archive/bao-cao-kiem-thu-tuan-2.md) (Vietnamese).
 UI tests based on fixtures do not replace acceptance on a real Keycloak/APISIX.
 Tailwind 4 needs a modern browser: Chrome 111+, Safari 16.4+, Firefox 128+.
 See the [Tailwind upgrade guide](https://tailwindcss.com/docs/upgrade-guide).
