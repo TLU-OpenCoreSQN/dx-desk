@@ -189,29 +189,65 @@ Metabase port 18031 stays on loopback.
 
 #### Upgrading the existing Internet VM (#117)
 
-Preserve the existing `.env`, realm, accounts and Docker volumes. Work as `dxdesk` in `~/dx-desk`, confirm a clean
-working tree on `feature/deploy-internet`, and pull the reviewed commit with `git pull --ff-only`.
+Preserve the existing `.env`, realm, accounts and Docker volumes. Work as `dxdesk` in `~/dx-desk`. Since v1.0.0
+(2026-12-06) the VM checkout tracks **`main`**; `feature/deploy-internet` is already contained in `main` and is no
+longer deployed. Only deploy a commit that has been merged into `main` through a reviewed PR.
 Do not reset the stack or replace the whole existing Caddy configuration.
 
-1. The domain owner adds **A `bao-cao.nvquyen.id.vn` → `34.21.185.27`, TTL 300**. Verify externally:
-   `nslookup bao-cao.nvquyen.id.vn 8.8.8.8`. Wait for the correct address before requesting the certificate.
+```sh
+cd ~/dx-desk
+git status --short                 # must be empty
+git branch --show-current          # main
+node scripts/dxdesk.mjs backup     # services pause during the backup
+git pull --ff-only
+node scripts/dxdesk.mjs up
+node scripts/dxdesk.mjs verify     # public smoke must print "Public smoke: PASS"
+curl -s https://desk.<domain>/api/health   # version of the running API
+```
+
+`up` applies new migrations in order; a migration that fails stops `up` before the new images start. If the old
+checkout is still on `feature/deploy-internet`, switch once with `git switch main` (create it with
+`git switch -c main --track origin/main` if missing) after confirming `git merge-base --is-ancestor HEAD origin/main`.
+
+#### Enabling reports and AI on the Internet VM (full profile)
+
+The VM ran `demo-light` until 2026-12-06 and now runs `full` (Metabase, Qdrant, Wiki index, assistant).
+To enable the same on another VM:
+
+1. The domain owner adds **A `bao-cao.<domain>` → server IP, TTL 300**. Verify externally:
+   `nslookup bao-cao.<domain> 8.8.8.8`. Wait for the correct address before requesting the certificate.
 2. Edit `.env` **on the VM only**, preserving every existing secret and port. Set:
    ```dotenv
    COMPOSE_PROFILES=full
-   METABASE_PUBLIC_URL=https://bao-cao.nvquyen.id.vn
+   METABASE_PUBLIC_URL=https://bao-cao.<domain>
    ```
-   `up` generates missing Metabase secrets, creates its read-only reporting connection and provisions the dashboard.
-   Existing sample tickets and judge accounts stay in their volumes. AI is optional: an empty `AI_API_KEY` does not
-   stop Metabase from working, but does not demonstrate working AI either. Keep any provider key on the VM only.
-3. Add the `bao-cao` block from `infra/proxy/Caddyfile.example` to `/etc/caddy/Caddyfile`, using the real host and
-   `127.0.0.1:METABASE_PORT` (default 18031). Validate, then reload Caddy as above.
-4. Run **`node scripts/dxdesk.mjs up`**, then **`node scripts/dxdesk.mjs verify`**. These commands load the public
+   `up` generates missing Metabase secrets, creates its read-only reporting connection and provisions the dashboard
+   (`METABASE_DASHBOARD_ID` is written back to `.env`). Existing sample tickets and judge accounts stay in their volumes.
+3. AI keys (optional for Metabase, required for the assistant; keep them on the VM only):
+   - Chat and embeddings from the same provider (default Gemini): set only `AI_API_KEY`.
+   - A **chat-only gateway** (for example a Claude gateway in `AI_API_BASE_URL`) answers chat but returns
+     `404 unknown endpoint: /v1/embeddings`; `wiki-index` then logs `Wiki knowledge synchronization failed: AI provider
+     returned HTTP 404` and knowledge search fails. Also set a separate embeddings provider:
+     ```dotenv
+     ASSISTANT_EMBED_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+     ASSISTANT_EMBED_API_KEY=<Gemini key>
+     ```
+     Never reuse the gateway key here. After `up`, `docker logs dx-desk-wiki-index-1` must show
+     `Wiki knowledge index { pages: N, ... }` without errors.
+4. Add the `bao-cao` block from `infra/proxy/Caddyfile.example` to `/etc/caddy/Caddyfile`, using the real host and
+   `127.0.0.1:METABASE_PORT` (default 18031). Keep its `header_down -Strict-Transport-Security` line: Metabase sends its
+   own HSTS header, and together with the proxy's header the client sees two values, which the public smoke rejects
+   as "Metabase HTTPS thiếu HSTS hợp lệ". Validate, then reload Caddy as above.
+5. Run **`node scripts/dxdesk.mjs up`**, then **`node scripts/dxdesk.mjs verify`**. These commands load the public
    Compose overlay and regenerate the gateway CSP with the new Metabase origin. Never disable CSP or expose the
    database/Metabase port to fix an iframe error. The full-profile public smoke must pass, including Metabase.
-5. From an outside browser, sign in as `giamkhao.quanly`, open `/bao-cao` and verify that charts contain data and
+   Switching profile recreates the PostgreSQL container, so the first `up` may stop with `Demo setup HTTP 500` from
+   Keycloak (its pooled connections were closed). Run `up` again; the steps are idempotent.
+6. From an outside browser, sign in as `giamkhao.quanly`, open `/bao-cao` and verify that charts contain data and
    the iframe loads without CSP/mixed-content errors. Sign in as `giamkhao.nhanvien`: the report screen is denied,
-   and authenticated `/api/analytics/embed` returns 403. Test credentials remain private; do not include the CSV,
-   passwords or signed embed URLs in evidence.
+   and authenticated `/api/analytics/embed` returns 403. Open `/tro-ly` and ask a question covered by the Wiki: the
+   answer should cite a Wiki page. Test credentials remain private; do not include the CSV, passwords, API keys or
+   signed embed URLs in evidence.
 
 #### Daily backup at 03:00 Vietnam (#117)
 
