@@ -5,6 +5,13 @@ SPDX-License-Identifier: Apache-2.0
 
 # DX-Desk: Báo cáo rà soát hồ sơ dự thi OLP 2026
 
+> **Lưu ý về phạm vi lịch sử:** báo cáo dưới đây ghi nhận source `98d590f`, không phải checklist nghiệm thu
+> hiện tại. README Anh/Việt, mục lục, `COPYRIGHT.txt` và giấy phép nhóm trong image đã được bổ sung sau đó.
+> Source hiện tại còn sinh notices runtime cho API, kèm MIT bổ sung cho fontkit/dfa/brotli và notice Apache
+> của Google; xem [hồ sơ API](../apps/api/legal/README.md). README và [kiến trúc](kien-truc.md) đã sửa ánh xạ
+> ba tầng và nêu rõ giới hạn dữ liệu/GitOps. Những ghi nhận cũ tương ứng không còn là lỗi đang mở.
+> Các bổ sung này không tạo release mới hoặc chứng minh đã triển khai lakehouse, IT/OT hay lineage đầy đủ.
+
 **Ngày kiểm tra:** 03/12/2026, múi giờ Việt Nam.  
 **Phiên bản đối chiếu:** `98d590f4029ff4ebbaa17f5d4d7f174d7edc9345` trên `origin/main`.  
 **Đội:** TLU-OpenCoreSQN, Trường Đại học Thủy lợi.  

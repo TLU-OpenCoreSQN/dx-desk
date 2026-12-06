@@ -6,8 +6,9 @@ Agent service and the Wiki indexer; Compose starts them as separate processes fr
 No application source directory is mounted into either process. The editable assistant topic configuration
 remains in `config/doanh-nghiep/assistant.json`.
 
-This workflow is introduced in the associated pull request. It becomes available on the default branch after
-that pull request is merged. No new GitHub Release or Git tag is created by this change.
+The workflow is available on the default branch. Existing packages are listed under
+[organisation packages](https://github.com/orgs/TLU-OpenCoreSQN/packages) and linked to `dx-desk` by their OCI
+source label. Image publication and GitHub Releases are separate operations.
 
 ## Build, CI and publication
 
@@ -41,8 +42,9 @@ flowchart LR
 ### First publication: package visibility
 
 GitHub creates new packages as private by default, even for a public source repository.
-After the first successful publication, an organisation owner or package administrator must open each of the
-four packages under [organisation packages](https://github.com/orgs/TLU-OpenCoreSQN/packages), then
+The existing four packages have already been made public. For a newly named package, after its first
+successful publication an organisation owner or package administrator must open it under
+[organisation packages](https://github.com/orgs/TLU-OpenCoreSQN/packages), then
 **Package settings → Change visibility → Public**. The source label links each package to this repository.
 If organisation policy prevents package creation or public visibility, the owner must change that policy.
 Do not mark the distribution public until anonymous pulls actually succeed.

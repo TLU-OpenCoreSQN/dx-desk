@@ -85,7 +85,14 @@ The licenses of the pinned versions must be reviewed again before every release.
 ## Application images
 
 The four team images include a full Apache-2.0 `LICENSE` for the team code. API runtime dependencies retain
-their own licenses in `node_modules`; both SPAs ship `THIRD-PARTY-LICENSES.txt` with the compiled assets. The
+their own licenses in `node_modules`. API builds additionally generate `dist/THIRD-PARTY-LICENSES.txt`
+offline from the locked production packages, including present optional and runtime peer dependencies;
+the file is copied into the image with `dist/`. Reviewed, version/integrity-bound supplements provide
+the complete MIT text and author attribution for `fontkit@2.0.4`, `dfa@1.2.0` and `brotli@1.3.3`, and
+preserve the Google Apache-2.0 notice/text for Brotli's decoder. Sources and checksums are in
+[apps/api/legal](apps/api/legal/README.md). A package without a shipped or version-reviewed notice,
+a mismatched archive integrity or a changed supplement checksum fails the build. These supplements do not modify upstream package sources or resolve
+the separate Core14 font-metric/CVD questions. Both SPAs ship `THIRD-PARTY-LICENSES.txt` with the compiled assets. The
 Agent/Wiki-index image uses Node built-in modules and contains no separate npm dependency tree. Upstream
 services, including n8n, retain their original licenses and are pulled separately. Model API credentials and
 weights are not part of the images. See [container packaging](docs/container-images.md).

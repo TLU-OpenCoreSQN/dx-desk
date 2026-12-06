@@ -49,7 +49,8 @@ và trợ lý AI đảm nhận các bước lặp lại, còn mọi quyết đ�
 liệu thực thi.
 
 Dự án tách thành nền tảng dùng chung chạy ngầm (Tầng 1) và các ứng dụng xây trên đó, đúng yêu cầu của khung
-DX-OS. Tầng 1 không có giao diện người dùng riêng; ứng dụng chỉ truy cập qua cổng API.
+DX-OS. Tầng 1 cung cấp API/giao thức dùng chung, không cung cấp ứng dụng cho người dùng cuối.
+Request portal/thiết bị đi qua cổng API; màn hình quản trị kỹ thuật tách khỏi các năng lực người dùng.
 
 ## 2. Tính năng
 
@@ -61,26 +62,39 @@ DX-OS. Tầng 1 không có giao diện người dùng riêng; ứng dụng chỉ
 | **I — Trí tuệ** | Trợ lý AI tìm kiếm bài Wiki (Qdrant), lưu hội thoại, gợi ý phân loại phiếu; Agent qua API theo phân quyền, xử lý nhiều bước, nhớ ngữ cảnh và chạy nền; ba chế độ thực thi, gồm Toàn quyền trong phạm vi vai trò đăng nhập |
 
 Cấu hình riêng của doanh nghiệp (module, danh mục, workflow, chủ đề trợ lý) nằm trong cấu hình có phiên bản ở
-`config/doanh-nghiep`, nên doanh nghiệp mới chỉ cần sửa cấu hình đã review thay vì sửa mã nguồn.
+`config/doanh-nghiep`. Có thể điều chỉnh các thiết lập đã hỗ trợ mà không sửa nền tảng; nghiệp vụ mới vẫn có
+thể cần bổ sung mã ứng dụng.
 
 ## 3. Kiến trúc
 
 ![Kiến trúc DX-Desk](./docs/images/architecture.png)
 
-Luồng build, publish và triển khai image: [container images](docs/container-images.md).
+Sơ đồ thể hiện trách nhiệm logic, không phải ba hệ thống triển khai riêng. Luồng build, publish và triển khai
+image: [container images](docs/container-images.md). Bản [architecture.svg](docs/images/architecture.svg)
+giữ dữ liệu chỉnh sửa bằng diagrams.net.
 
 ### 3.1 Ba tầng DX-OS
 
 | Tầng | Trách nhiệm | Thành phần trong kho |
 |---|---|---|
-| Tầng 1 — nền tảng dùng chung | Định danh, gateway, dữ liệu, kho tệp, quét tệp, môi trường chạy workflow | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n; Compose và cấu hình có phiên bản |
-| Tầng 2 — năng lực và cấu hình | Máy trạng thái, SLA, phân quyền dữ liệu, định tuyến, workflow, chủ đề và công cụ của trợ lý | API NestJS, RLS/trigger/RPC, outbox, `config/doanh-nghiep`, assistant và wiki-index |
-| Tầng 3 — ứng dụng | Thao tác người dùng, tri thức, thông báo, phân tích | Web DX-Desk, ứng dụng xin thiết bị, Wiki.js, Mattermost, Metabase |
+| Tầng 1 — dịch vụ lõi headless | Định danh, gateway, dữ liệu cấu trúc/phi cấu trúc, quét tệp và thực thi workflow | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n và Qdrant; cung cấp API/giao thức, tách quản trị kỹ thuật khỏi thao tác người dùng |
+| Tầng 2 — năng lực và trải nghiệm H-P-D-I dùng chung | Cổng làm việc, tri thức, cộng tác, API quy trình, SQL/BI và trợ lý AI | Portal DX-Desk và API NestJS dùng chung; Wiki.js, Mattermost, Metabase; Agent theo quyền, Wiki indexer và cấu hình tái sử dụng |
+| Tầng 3 — bài toán nghiệp vụ | Quy tắc hỗ trợ IT và cấp thiết bị sử dụng các năng lực dùng chung | Danh mục phiếu, định tuyến/SLA/phê duyệt và luồng chuẩn bị/bàn giao thiết bị trong ứng dụng hiện có và `config/doanh-nghiep`; không triển khai thêm dịch vụ Tầng 3 |
 
-Đường đi của request: trình duyệt → APISIX (`:9080`, điểm vào duy nhất) → `/api/*` API NestJS, `/rest/*` PostgREST,
-`/webhook/*` n8n, `/*` web. APISIX tự xác minh JWT. API và PostgREST kết nối bằng vai trò hạn chế (`NOBYPASSRLS`),
+Một ứng dụng có thể hiện thực cả năng lực dùng chung lẫn màn hình nghiệp vụ riêng. Frontend không mặc nhiên
+thuộc Tầng 3, backend không mặc nhiên thuộc Tầng 2. RLS tại cơ sở dữ liệu vẫn là ranh giới phân quyền cuối cùng.
+
+Request portal/thiết bị đi từ trình duyệt → APISIX (`:9080`) → `/api/*` dịch vụ ứng dụng, `/rest/*` PostgREST,
+`/webhook/*` n8n, `/*` web. Phần lớn API dùng NestJS; chat/xác nhận/dừng và phân tích báo cáo AI dùng dịch vụ
+assistant. APISIX tự xác minh JWT. API và PostgREST kết nối bằng vai trò hạn chế (`NOBYPASSRLS`),
 nên RLS của PostgreSQL là ranh giới phân quyền cuối cùng, kể cả khi gọi REST trực tiếp. Chi tiết:
 [docs/kien-truc.md](docs/kien-truc.md).
+
+**Phạm vi hiện tại:** báo cáo dùng view PostgreSQL, chưa có lakehouse lịch sử riêng; danh mục JSON-LD/DCAT
+không phải NGSI-LD broker hay tích hợp cảm biến/digital twin. Audit và SQL hỗ trợ truy vết các luồng đã có,
+chưa phải nền tảng phả hệ dữ liệu toàn diện. Có CI, chính sách khởi động lại Compose và backup/restore;
+chưa có bộ điều phối GitOps tự đối soát hay HA nhiều máy. Chat/embedding dùng API mô hình bên ngoài.
+Đây là giới hạn hiện thực, không phải các thành phần bị lược khỏi sơ đồ.
 
 ### 3.2 Dịch vụ Tầng 1
 
@@ -172,6 +186,21 @@ node scripts/dxdesk.mjs verify
 
 [Hướng dẫn đóng gói và publish image theo phiên bản](docs/container-images.md) cho API, web, ứng dụng cấp thiết bị và Agent AI. Agent và bộ lập chỉ mục Wiki dùng chung một image, không cần mount source. Để `DXDESK_IMAGE_TAG` trống khi tự build từ source; chỉ đặt phiên bản/SHA đã publish khi dùng image có sẵn. Workflow không tạo GitHub Release mới.
 
+Bốn package đã Public tại [TLU-OpenCoreSQN Packages](https://github.com/orgs/TLU-OpenCoreSQN/packages):
+
+| Thành phần | Package công khai |
+|---|---|
+| API | [dx-desk-api](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-api) |
+| Portal | [dx-desk-web](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-web) |
+| Ứng dụng thiết bị | [dx-desk-device-request](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-device-request) |
+| Agent / Wiki indexer | [dx-desk-assistant](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-assistant) |
+
+Bản image có sẵn là `0.5.0-main.sha40962c91b08c`, build từ source
+[`40962c91b08c`](https://github.com/TLU-OpenCoreSQN/dx-desk/commit/40962c91b08ce7b53742c5c10df6c51c2a6e1063).
+Với checkout đúng bản đó, đặt `DXDESK_IMAGE_TAG=0.5.0-main.sha40962c91b08c` trong `.env`, rồi chạy
+`node scripts/dxdesk.mjs up`. Source thay đổi sau đó cần tự build hoặc publish phiên bản image mới;
+không ghi đè tag đã công bố. Bản image này không phải GitHub Release mới.
+
 ### 5.4 Lệnh thường dùng
 
 | Lệnh | Tác dụng |
@@ -194,7 +223,8 @@ node scripts/dxdesk.mjs verify
 | http://localhost:18030 | Tri thức Wiki.js |
 | http://localhost:18065 | Kênh hỗ trợ Mattermost |
 
-Mọi request web đi qua APISIX. Employee chỉ xem dữ liệu của mình, Agent và Manager xem dữ liệu hỗ trợ, chỉ Manager
+Request ứng dụng portal/thiết bị đi qua APISIX; dịch vụ định danh, tri thức, cộng tác và BI dùng địa chỉ cấu hình
+riêng. Employee chỉ xem dữ liệu của mình, Agent và Manager xem dữ liệu hỗ trợ, chỉ Manager
 được đặt mức ưu tiên `critical`.
 
 ### 6.2 Tài khoản mẫu
@@ -324,6 +354,10 @@ Mỗi tệp mã nguồn ghi bản quyền và giấy phép ở phần đầu t�
 chữ, bài tri thức và dữ liệu giả lập dùng OFL-1.1, CC-BY-4.0 hoặc CC0-1.0 như liệt kê trong
 [COPYRIGHT.txt](COPYRIGHT.txt) và [REUSE.toml](REUSE.toml). Thành phần bên thứ ba giữ giấy phép riêng: xem
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Build API còn sinh `dist/THIRD-PARTY-LICENSES.txt` và đưa vào image API. Các
+[notices bổ sung đã rà soát](apps/api/legal/README.md) giữ ghi nhận tác giả upstream cho những package thiếu
+toàn văn giấy phép trong archive. Bundle frontend có `THIRD-PARTY-LICENSES.txt` riêng.
 
 ## 11. Đóng góp
 
