@@ -13,6 +13,11 @@ DX-OS Open-Core theo mô hình H-P-D-I (Con người, Quy trình, Dữ liệu, T
 > [trang phát hành v1.0.0](https://github.com/TLU-OpenCoreSQN/dx-desk/releases/tag/v1.0.0).
 > Xem [CHANGELOG](CHANGELOG.md), [checklist phát hành](docs/phat-hanh-v1.0.0.md) và giới hạn hiện thực bên dưới.
 
+> **Bản chạy thử:** <https://desk.nvquyen.id.vn>, là bản internet mô tả trong
+> [ADR 0010](docs/adr/0010-noi-chay-ban-internet.md). Các tài khoản mẫu trong README không tồn tại ở đây; tài khoản thử
+> do nhóm cấp riêng. Bản chạy thử có thể chậm hơn `main`: phiên bản đang chạy xem tại
+> [`/api/health`](https://desk.nvquyen.id.vn/api/health).
+
 ## Mục lục
 
 1. [Giới thiệu](#1-giới-thiệu)
@@ -222,6 +227,7 @@ không ghi đè tag đã công bố.
 | http://localhost:9080/thiet-bi/ | Ứng dụng 2 "Xin cấp thiết bị": dùng chung đăng nhập, gọi thẳng PostgREST bằng token người dùng |
 | http://localhost:18030 | Tri thức Wiki.js |
 | http://localhost:18065 | Kênh hỗ trợ Mattermost |
+| https://desk.nvquyen.id.vn | Bản chạy thử công khai của web DX-Desk (bản internet, tài khoản thử cấp riêng) |
 
 Request ứng dụng portal/thiết bị đi qua APISIX; dịch vụ định danh, tri thức, cộng tác và BI dùng địa chỉ cấu hình
 riêng. Employee chỉ xem dữ liệu của mình, Agent và Manager xem dữ liệu hỗ trợ, chỉ Manager
