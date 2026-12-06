@@ -59,7 +59,8 @@ class Errors implements ExceptionFilter {
       response.status(workflow.status).json({ statusCode: workflow.status, message: workflow.message });
     } else if (code === '42501') {
       response.status(403).json({ statusCode: 403, message: 'Bạn không có quyền thực hiện thao tác này.' });
-    } else if (['23503', '23514', '22P02', '23502', '22023'].includes(code ?? '')) {
+    } else if (['23503', '23514', '22P02', '23502', '22023', '22007', '22008'].includes(code ?? '')) {
+      // 22007/22008: ngày đúng dạng YYYY-MM-DD nhưng không tồn tại (vd 2026-02-31) trong bộ lọc created_from/created_to.
       response.status(400).json({ statusCode: 400, message: 'Dữ liệu không hợp lệ. Kiểm tra danh mục và các trường bắt buộc.' });
     } else if (code === '23505') {
       response.status(409).json({ statusCode: 409, message: 'Dữ liệu đã tồn tại.' });

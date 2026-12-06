@@ -286,6 +286,33 @@ test('TN-02: notification RLS isolates recipients, departments and per-user read
   assert.deepEqual((await call(restUrl, `/notification_reads?notification_id=eq.${ids[0]}`, 'b')).body, []);
   assert.equal((await call(restUrl, `/notification_reads?notification_id=eq.${ids[0]}`, 'a')).body.length, 1);
 });
+test('Notifications API: mark-read is 404 outside RLS, expired rows are pruned on write', async () => {
+  const [own, foreign, stale] = [randomUUID(), randomUUID(), randomUUID()];
+  await admin.query(`INSERT INTO public.notifications(id,kind,title,user_id,actor_id,created_at)
+    VALUES ($1,'ticket_status','Own',$4,$5,now()), ($2,'ticket_status','Foreign',$5,$4,now()),
+      ($3,'ticket_status','Stale',$4,$5,now()-interval '45 days')`, [own, foreign, stale, users.a.sub, users.b.sub]);
+  await admin.query(`INSERT INTO public.notification_reads(notification_id,user_id) VALUES ($1,$2)`, [stale, users.a.sub]);
+  assert.equal((await call(apiUrl, `/api/notifications/${foreign}/read`, 'a', {})).status, 404);
+  assert.equal((await call(apiUrl, `/api/notifications/${randomUUID()}/read`, 'a', {})).status, 404);
+  assert.equal((await call(apiUrl, `/api/notifications/${stale}/read`, 'a', {})).status, 404);
+  const marked = await call(apiUrl, `/api/notifications/${own}/read`, 'a', {});
+  assert.equal(marked.status, 200); assert.deepEqual(marked.body, { id: own, read: true });
+  assert.equal((await call(apiUrl, `/api/notifications/${own}/read`, 'a', {})).status, 200, 'idempotent');
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM public.notification_reads WHERE notification_id=$1', [foreign])).rows[0].n, 0);
+  await admin.query(`SELECT private.push_notification('ticket_status','Trigger prune',NULL,NULL,NULL,$1,NULL,NULL,$2)`, [users.a.sub, users.b.sub]);
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM public.notifications WHERE id=$1', [stale])).rows[0].n, 0);
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM public.notification_reads WHERE notification_id=$1', [stale])).rows[0].n, 0);
+  assert.equal((await admin.query(`SELECT count(*)::int AS n FROM public.notifications WHERE created_at < now() - interval '30 days'`)).rows[0].n, 0);
+});
+test('Created-date filters reject impossible calendar dates with 400, not 500', async () => {
+  for (const path of ['/api/tickets?created_from=2026-02-31', '/api/my-requests?created_to=2026-13-01',
+    '/api/device-requests?created_from=2026-00-10']) {
+    const result = await call(apiUrl, path, 'a');
+    assert.equal(result.status, 400, path);
+    assert.doesNotMatch(JSON.stringify(result.body), /date\/time|out of range|SELECT/i, path);
+  }
+  assert.equal((await call(apiUrl, '/api/tickets?created_from=2026-02-28&created_to=2026-03-01', 'a')).status, 200);
+});
 test('JWT signature/time/issuer/audience/role validation agrees on API and PostgREST', async () => {
   const other = await generateKeyPair('RS256');
   const invalid = [

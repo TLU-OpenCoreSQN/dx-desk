@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Thông báo trong ứng dụng. Quyền đọc do RLS (migration 042) quyết định; API chỉ gộp trạng thái đã đọc.
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import { IsIn, IsOptional } from 'class-validator';
 import { AuthRequest, JwtGuard } from './auth';
@@ -73,9 +73,12 @@ export class NotificationsController {
   @Post(':id/read') @HttpCode(200)
   markRead(@Req() request: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.db.asUser(request.claims, async client => {
+      // RLS chỉ để lộ thông báo người gọi được xem: không thấy thì coi như không tồn tại.
+      const visible = (await client.query('SELECT 1 FROM public.notifications WHERE id = $1', [id])).rowCount;
+      if (!visible) throw new NotFoundException('Không tìm thấy thông báo.');
       await client.query(
-        `INSERT INTO public.notification_reads(notification_id, user_id)
-         SELECT n.id, $1 FROM public.notifications n WHERE n.id = $2 ON CONFLICT DO NOTHING`, [request.claims.sub, id]);
+        `INSERT INTO public.notification_reads(notification_id, user_id) VALUES ($2, $1) ON CONFLICT DO NOTHING`,
+        [request.claims.sub, id]);
       return { id, read: true };
     });
   }
