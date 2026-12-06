@@ -10,6 +10,20 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 TLU-OpenCoreSQN"
 SPDX-License-Identifier = "Apache-2.0"
 
+# Adobe's unmodified Core14 font-metric permission notice (data, not team code).
+[[annotations]]
+path = ["apps/api/legal/adobe-core14-AFM.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "1985, 1987, 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated"
+SPDX-License-Identifier = "APAFML"
+
+# Verbatim COPYING extracted from the official ClamAV signature archives.
+[[annotations]]
+path = ["docs/legal/clamav-cvd-COPYING.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "1989, 1991 Free Software Foundation, Inc."
+SPDX-License-Identifier = "GPL-2.0-only"
+
 # Tệp không viết được chú thích giấy phép (JSON, Markdown, tệp cấu hình git, tệp giữ chỗ).
 [[annotations]]
 path = [

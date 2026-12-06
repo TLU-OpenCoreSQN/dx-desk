@@ -76,7 +76,7 @@ function api(path) {
   if (path === '/api/analytics/summary') return analyticsSummary;
   if (path === '/api/analytics/analysis') return analyticsAnalysis;
   if (path === '/api/analytics/embed') return {url:'about:blank'};
-  if (path === '/api/health') return { status: 'ok', service: 'dx-desk-api', version: '0.5.0' };
+  if (path === '/api/health') return { status: 'ok', service: 'dx-desk-api', version: '1.0.0' };
   if (path === '/api/me') return { id: me, username: 'manager.fixture', roles: ['Manager', 'Agent', 'Employee'], assistant_enabled: true };
   if (path === '/api/categories') return { data: categories };
   if (path.endsWith('/articles')) return { data: [{ id: 'a1', slug: 'vpn', title: 'Xử lý lỗi VPN', summary: 'Các bước kiểm tra cơ bản.', url: null }] };

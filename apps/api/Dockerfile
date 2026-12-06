@@ -29,6 +29,8 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /app/package*.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
+# Adobe requires this permission notice to accompany the bundled Core14 AFM data.
+COPY --chown=node:node legal/adobe-core14-AFM.txt ./node_modules/pdfkit/js/data/ADOBE-AFM-LICENSE.txt
 COPY --from=build --chown=node:node /app/dist ./dist
 # W5-03: phông Noto Sans (OFL-1.1) nhúng vào biên bản PDF, kèm giấy phép.
 COPY --chown=node:node assets ./assets

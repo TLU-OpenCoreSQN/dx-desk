@@ -610,8 +610,9 @@ Rehearsal result on 28/11/2026 (commit `a96cc05` plus the W7-01 changes, `full` 
 - Windows reports EPERM on `.node` libraries: stop the project's Vite/test watchers before `npm ci`.
 
 `node scripts/dxdesk.mjs down` stops the stack and keeps the volumes.
-All ports are bound to localhost for development. Internet deployment, TLS, mandatory OTP and gateway hardening
-are later milestones; never publish the dev configuration directly.
+Development ports bind to localhost. For Internet deployment, use the existing public deployment overlay,
+HTTPS proxy and secret/URL preflight described in [operations](van-hanh.md#37-deploying-the-internet-version-w6-06).
+Do not expose the development configuration directly.
 
 ## 13. AI assistant (`full` profile)
 

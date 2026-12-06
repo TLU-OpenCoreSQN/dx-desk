@@ -9,9 +9,9 @@
 DX-Desk is an internal IT service desk that receives, routes and automates IT requests. It is built on a
 DX-OS Open-Core platform and follows the H-P-D-I model (Human, Process, Data, Intelligence).
 
-> **Status:** the latest release is **v0.5.0** (milestone M4). The `main` branch contains further unreleased
-> work toward v1.0.0 (AI assistant, server-side ticket filtering, backup/restore, CSV employee import and more).
-> See the [CHANGELOG](CHANGELOG.md) and the CI run of the exact commit you are using.
+> **Version: 1.0.0.** Source, checksums, release notes and verification evidence are published on the
+> [v1.0.0 release page](https://github.com/TLU-OpenCoreSQN/dx-desk/releases/tag/v1.0.0).
+> See the [CHANGELOG](CHANGELOG.md), [release checklist](docs/phat-hanh-v1.0.0.md) and documented implementation limits below.
 
 ## Table of contents
 
@@ -150,7 +150,7 @@ See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and the
 ### 5.1 Linux, macOS or WSL2
 
 ```bash
-git clone https://github.com/TLU-OpenCoreSQN/dx-desk.git
+git clone --branch v1.0.0 https://github.com/TLU-OpenCoreSQN/dx-desk.git
 cd dx-desk
 cp .env.example .env     # local configuration; for the Internet version see section 5.3
 make up                  # start the stack and wait until every service is healthy
@@ -200,11 +200,11 @@ The four packages are public under [TLU-OpenCoreSQN Packages](https://github.com
 | Device app | [dx-desk-device-request](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-device-request) |
 | Agent / Wiki indexer | [dx-desk-assistant](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-assistant) |
 
-An available image snapshot is `0.5.0-main.sha40962c91b08c`, built from source
-[`40962c91b08c`](https://github.com/TLU-OpenCoreSQN/dx-desk/commit/40962c91b08ce7b53742c5c10df6c51c2a6e1063).
-For that matching checkout, set `DXDESK_IMAGE_TAG=0.5.0-main.sha40962c91b08c` in `.env` and run
-`node scripts/dxdesk.mjs up`. Later source changes require a source build or a new published image version;
-existing image tags are not rewritten. This snapshot is not a new GitHub Release.
+Use the `v1.0.0` source checkout with image tag `1.0.0`: set `DXDESK_IMAGE_TAG=1.0.0` in `.env`,
+then run `node scripts/dxdesk.mjs up`. All four images must be available before deployment. The
+[release evidence](https://github.com/TLU-OpenCoreSQN/dx-desk/releases/download/v1.0.0/release-evidence.json)
+records the exact source SHA, CI runs, image digests and anonymous pull results. Earlier image snapshots
+remain separate versions; existing tags are not rewritten.
 
 ### 5.4 Everyday commands
 
@@ -306,6 +306,8 @@ dx-desk/
 │   │       └── test/             # frontend tests
 │   ├── api/
 │   │   ├── src/                  # NestJS, auth, DB access, outbox, files and AI tools
+│   │   ├── legal/                # runtime notices and Adobe metric permission
+│   │   ├── scripts/              # offline runtime-license inventory
 │   │   └── test/                 # API and business-rule tests
 │   ├── assistant/                # chat, session context, policy, model client, Wiki index
 │   └── device-request/           # second React application at /thiet-bi/
@@ -330,6 +332,7 @@ dx-desk/
 │   ├── adr/                      # architecture decisions
 │   ├── api/                      # API contract and OpenAPI
 │   ├── images/                   # screenshots with declared licenses
+│   ├── legal/                    # font-metric and ClamAV license evidence
 │   ├── wiki/                     # source knowledge articles
 │   └── archive/                  # historical plans, demos and reports
 ├── .github/workflows/            # GitHub Actions CI and versioned GHCR images
@@ -364,6 +367,8 @@ Third-party components keep their own licenses: see [THIRD-PARTY-NOTICES.md](THI
 API builds also generate `dist/THIRD-PARTY-LICENSES.txt`, which is included in the API image. Its
 [reviewed supplements](apps/api/legal/README.md) retain the upstream attribution for packages whose
 archives omit complete license texts. Frontend bundles include their own `THIRD-PARTY-LICENSES.txt`.
+Adobe Core14 metric permissions and the embedded GPL v2 license of the inspected ClamAV databases are
+recorded in [data licensing](docs/legal/data-licensing.md); font/signature data retain their separate terms.
 
 ## 11. Contributing
 

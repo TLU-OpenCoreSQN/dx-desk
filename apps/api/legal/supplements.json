@@ -54,5 +54,22 @@
         "sha256": "6f227a9e7c76205b1e37be843531ecabeba4b778a8925afc2673b579667dffdd"
       }
     ]
+  },
+  {
+    "name": "pdfkit",
+    "version": "0.20.2",
+    "integrity": "sha512-Q/w03ICAQyXfHNfTsg1udp0ADerdBN0s7a6XSPL7J7Ro6ABnafoBOCDBstIO9U02mvzHEV8HrvFIw5iV5ejIRA==",
+    "sources": [
+      "https://registry.npmjs.org/pdfkit/0.20.2",
+      "https://github.com/foliojs/pdfkit/tree/v0.20.2/js/data",
+      "https://spdx.org/licenses/APAFML.html",
+      "https://github.com/apache/pdfbox/blob/3.0.6/LICENSE.txt#L241"
+    ],
+    "files": [
+      {
+        "path": "adobe-core14-AFM.txt",
+        "sha256": "708c77776f111da3d7aa6228b78d95e45fb1af359f6144b8655837abb8fc7993"
+      }
+    ]
   }
 ]

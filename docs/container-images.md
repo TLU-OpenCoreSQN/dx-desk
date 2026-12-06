@@ -6,7 +6,9 @@ Agent service and the Wiki indexer; Compose starts them as separate processes fr
 No application source directory is mounted into either process. The editable assistant topic configuration
 remains in `config/doanh-nghiep/assistant.json`.
 
-The workflow is available on the default branch. Existing packages are listed under
+For v1.0.0, use the source tag `v1.0.0` and image tag `1.0.0`. Exact-SHA CI, digest and anonymous-pull
+results are attached to the [release](https://github.com/TLU-OpenCoreSQN/dx-desk/releases/tag/v1.0.0) as
+`release-evidence.json`. The workflow is available on the default branch. Existing packages are listed under
 [organisation packages](https://github.com/orgs/TLU-OpenCoreSQN/packages) and linked to `dx-desk` by their OCI
 source label. Image publication and GitHub Releases are separate operations.
 

@@ -26,7 +26,7 @@ assert.equal(inspect.Os, 'linux');
 if (['api','assistant'].includes(component)) {
   assert.equal(inspect.Config.User, 'node');
   const checks = component === 'api'
-    ? "assert.ok(fs.existsSync('dist/main.js')); assert.ok(fs.existsSync('assets/fonts')); const notices=fs.readFileSync('dist/THIRD-PARTY-LICENSES.txt','utf8'); for(const name of ['fontkit 2.0.4','dfa 1.2.0','brotli 1.3.3']) assert.ok(notices.includes(name)); assert.match(notices,/Permission is hereby granted, free of charge/); assert.match(notices,/Copyright 2013 Google Inc/); assert.match(notices,/Apache License/);"
+    ? "assert.ok(fs.existsSync('dist/main.js')); assert.ok(fs.existsSync('assets/fonts')); const notices=fs.readFileSync('dist/THIRD-PARTY-LICENSES.txt','utf8'); for(const name of ['fontkit 2.0.4','dfa 1.2.0','brotli 1.3.3']) assert.ok(notices.includes(name)); assert.match(notices,/Permission is hereby granted, free of charge/); assert.match(notices,/Copyright 2013 Google Inc/); assert.match(notices,/Apache License/); const afm=fs.readFileSync('node_modules/pdfkit/js/data/ADOBE-AFM-LICENSE.txt','utf8'); assert.ok(notices.includes(afm)); assert.match(afm,/AFM files are not distributed without this file/); assert.equal(fs.readdirSync('node_modules/pdfkit/js/data').filter(f=>f.endsWith('.afm')).length,14);"
     : "assert.ok(fs.existsSync('start.mjs')); assert.ok(fs.existsSync('index-wiki.mjs')); assert.equal(fs.readdirSync('.').some(f=>f.endsWith('.test.mjs')),false);";
   docker('run','--rm','--entrypoint','node',image,'-e', "const fs=require('node:fs'),assert=require('node:assert/strict'); assert.match(fs.readFileSync('LICENSE','utf8'),/Apache License/); " + checks);
 }
