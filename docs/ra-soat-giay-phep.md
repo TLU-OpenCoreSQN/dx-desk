@@ -5,6 +5,13 @@ SPDX-License-Identifier: Apache-2.0
 
 # Open source license review of libraries and tech stack
 
+> **Follow-up for the current source:** API builds now generate a locked runtime notice inventory and
+> include it in the image. Reviewed MIT supplements cover fontkit/dfa/brotli and preserve Brotli's Google
+> Apache notice; see [API legal records](../apps/api/legal/README.md). This closes that specific packaging
+> gap, not every item below. The original audit remains historical. The contest's technology reference
+> includes n8n; the team retains it as an external workflow runtime and discloses its non-OSI license.
+> This is not a claim that n8n itself is OSI-approved or a written ruling by the organisers.
+
 Review date: 02/12/2026. Subject: branch `main` at commit `98d590f`.
 Purpose: check whether every component DX-Desk uses meets the mandatory requirement of the OLP PMNM 2026 rules
 ("open source software released under an OSI-approved license") and PoF criteria 2, 4 and 5.

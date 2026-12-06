@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+- API builds now preserve a complete inventory of locked runtime dependency notices in the packaged image,
+  with reviewed version/integrity-bound MIT supplements for fontkit/dfa/brotli and the Google Apache notice
+  for Brotli's decoder. Missing notices and changed supplements fail the offline build. README translations
+  and the editable architecture diagram distinguish headless Tier 1 services, shared H-P-D-I interfaces and
+  capabilities in Tier 2, and existing IT/device domain scenarios in Tier 3; current data/GitOps limits and
+  public snapshot image links are explicit. No business workflow, release version or existing image tag changes.
+
 - Package the role-scoped AI Agent and Wiki indexer in an application image with a default topic policy;
   configurable topics remain editable through a configuration mount, without mounting application source.
   Added versioned GHCR builds for API, portal, device app and Agent, with exact-main-SHA CI gating, immutable

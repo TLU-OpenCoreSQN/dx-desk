@@ -48,9 +48,9 @@ with SLA tracking. Managers approve sensitive work and follow operations through
 automation and an AI assistant take over repetitive steps, while every decision stays under role-based
 access control enforced inside the database.
 
-The project is split into a headless shared platform (Tier 1) and applications built on top of it, as the
-DX-OS framework requires. Tier 1 offers no user interface of its own; applications reach it only through
-the API gateway.
+The project uses a headless shared platform (Tier 1), shared H-P-D-I capabilities and interfaces (Tier 2),
+and IT/device domain scenarios (Tier 3). Core services expose APIs/protocols. Portal and device application
+requests enter through the API gateway; technical administration consoles are separate from end-user work.
 
 ## 2. Features
 
@@ -62,27 +62,41 @@ the API gateway.
 | **I — Intelligence** | AI assistant with retrieval over Wiki articles (Qdrant), saved conversations, ticket triage suggestions; role-scoped API Agent with multi-step work, follow-up context and background jobs; three execution modes, including Full access within the signed-in role |
 
 Enterprise-specific settings (modules, categories, workflows, assistant topics) live in versioned
-configuration under `config/doanh-nghiep`, so a new organisation changes reviewed configuration instead of
-source code.
+configuration under `config/doanh-nghiep`. Existing settings can be adapted without changing the platform;
+new domain behaviour may still require application code.
 
 ## 3. Architecture
 
 ![DX-Desk Architecture](./docs/images/architecture.png)
 
-For the image build and deployment flow, see [container images](docs/container-images.md).
+The diagram shows logical responsibilities, not three separate deployments. For the image build and
+deployment flow, see [container images](docs/container-images.md). The SVG source remains editable in
+diagrams.net: [architecture.svg](docs/images/architecture.svg).
 
 ### 3.1 The three DX-OS layers
 
 | Layer | Responsibility | Components in this repository |
 |---|---|---|
-| Tier 1 — shared platform | Identity, gateway, data, file storage, file scanning, workflow runtime | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n; Compose and versioned configuration |
-| Tier 2 — capabilities and configuration | State machine, SLA, data permissions, routing, workflows, assistant topics and tools | NestJS API, RLS/triggers/RPC, outbox, `config/doanh-nghiep`, assistant and wiki-index |
-| Tier 3 — applications | User tasks, knowledge, notifications, analytics | DX-Desk web, device request app, Wiki.js, Mattermost, Metabase |
+| Tier 1 — headless core services | Identity, gateway, structured/unstructured data, scanning and workflow execution | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n and Qdrant; services expose APIs/protocols, with technical administration separate from end-user work |
+| Tier 2 — shared H-P-D-I capabilities and user experience | Workspace, knowledge, collaboration, shared process APIs, SQL/BI and AI assistance | DX-Desk portal and shared NestJS APIs; Wiki.js, Mattermost, Metabase; role-scoped Agent, Wiki indexer and reusable configuration |
+| Tier 3 — domain scenarios | IT support and device-request business rules that use the shared capabilities | Ticket categories, routing/SLA/approval rules and the device preparation/handover flow in the existing apps and `config/doanh-nghiep`; no extra Tier 3 service is deployed |
 
-Request path: browser → APISIX (`:9080`, the only entry point) → `/api/*` NestJS API, `/rest/*` PostgREST,
-`/webhook/*` n8n, `/*` web. APISIX validates JWTs itself. The API and PostgREST connect with restricted
+One application can implement shared capabilities and domain-specific screens. A frontend is not
+automatically Tier 3, and a backend is not automatically Tier 2. Database RLS remains the final permission
+boundary regardless of the layer using it.
+
+Portal/device request path: browser → APISIX (`:9080`) → `/api/*` application services, `/rest/*` PostgREST,
+`/webhook/*` n8n, `/*` web. Most API routes use NestJS; chat/confirmation/stop and AI report analysis use
+the assistant service. APISIX validates JWTs itself. The API and PostgREST connect with restricted
 roles (`NOBYPASSRLS`), so PostgreSQL row-level security is the final authorization boundary even for direct
 REST calls. Details: [docs/kien-truc.md](docs/kien-truc.md).
+
+**Current scope:** reporting uses PostgreSQL views, not a separate historical lakehouse; the public
+JSON-LD/DCAT catalogue is not an NGSI-LD broker or sensor/digital-twin integration. Audit and SQL provide
+traceability within the implemented flows, not a complete data-lineage platform. CI, Compose restart
+policies and backup/restore are present; an automatic GitOps reconciler and multi-host HA are not.
+Chat/embedding models are external API services. These are implementation limits, not additional
+components hidden from the diagram.
 
 ### 3.2 Tier 1 services
 
@@ -177,6 +191,21 @@ node scripts/dxdesk.mjs verify
 
 [Container build and publication guide](docs/container-images.md) covers the API, web, device app and AI Agent. The Agent and Wiki indexer share a packaged image and do not mount application source. Leave `DXDESK_IMAGE_TAG` empty for source builds; set an existing published version/SHA for prebuilt images. The workflow creates no GitHub Release.
 
+The four packages are public under [TLU-OpenCoreSQN Packages](https://github.com/orgs/TLU-OpenCoreSQN/packages):
+
+| Component | Public package |
+|---|---|
+| API | [dx-desk-api](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-api) |
+| Portal | [dx-desk-web](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-web) |
+| Device app | [dx-desk-device-request](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-device-request) |
+| Agent / Wiki indexer | [dx-desk-assistant](https://github.com/orgs/TLU-OpenCoreSQN/packages/container/package/dx-desk-assistant) |
+
+An available image snapshot is `0.5.0-main.sha40962c91b08c`, built from source
+[`40962c91b08c`](https://github.com/TLU-OpenCoreSQN/dx-desk/commit/40962c91b08ce7b53742c5c10df6c51c2a6e1063).
+For that matching checkout, set `DXDESK_IMAGE_TAG=0.5.0-main.sha40962c91b08c` in `.env` and run
+`node scripts/dxdesk.mjs up`. Later source changes require a source build or a new published image version;
+existing image tags are not rewritten. This snapshot is not a new GitHub Release.
+
 ### 5.4 Everyday commands
 
 | Command | Effect |
@@ -199,7 +228,8 @@ node scripts/dxdesk.mjs verify
 | http://localhost:18030 | Wiki.js knowledge base |
 | http://localhost:18065 | Mattermost support channel |
 
-The user interface is in Vietnamese. Every web request goes through APISIX. Employees see only their own
+The user interface is in Vietnamese. Portal/device application requests go through APISIX; identity,
+knowledge, collaboration and BI services use their configured addresses. Employees see only their own
 data, Agents and Managers see support data, and only Managers may set the `critical` priority.
 
 ### 6.2 Demo accounts
@@ -331,6 +361,9 @@ Copyright © 2026 TLU-OpenCoreSQN. Every source file carries its copyright and l
 the [REUSE](https://reuse.software/) specification; a few fonts, knowledge articles and synthetic data files
 use OFL-1.1, CC-BY-4.0 or CC0-1.0 as listed in [COPYRIGHT.txt](COPYRIGHT.txt) and [REUSE.toml](REUSE.toml).
 Third-party components keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+API builds also generate `dist/THIRD-PARTY-LICENSES.txt`, which is included in the API image. Its
+[reviewed supplements](apps/api/legal/README.md) retain the upstream attribution for packages whose
+archives omit complete license texts. Frontend bundles include their own `THIRD-PARTY-LICENSES.txt`.
 
 ## 11. Contributing
 

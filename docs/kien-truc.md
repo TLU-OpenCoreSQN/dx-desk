@@ -17,13 +17,27 @@ hardened Internet configuration.
 
 | Layer | Responsibility | Components in the repository |
 |---|---|---|
-| 1 — shared platform | Identity, gateway, data, file storage, file scanning and workflow infrastructure | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n; Compose and versioned configuration |
-| 2 — business capabilities/configuration | State machine, SLA, data permissions, routing, workflows, shared AI topics and tools | NestJS API, RLS/triggers/RPC, outbox, `config/doanh-nghiep`, assistant/wiki-index |
-| 3 — applications and experience | User tasks, knowledge, notifications, analytics | DX-Desk web, device request app, Wiki.js, Mattermost, Metabase |
+| 1 — headless core services | Identity, gateway, structured/unstructured data, scanning and workflow execution | Keycloak, APISIX, PostgreSQL/PostgREST, SeaweedFS, ClamAV, n8n and Qdrant; APIs/protocols with technical administration separate from end-user work |
+| 2 — shared H-P-D-I capabilities and experience | Workspace, knowledge, collaboration, process APIs, SQL/BI, role-scoped AI and reusable configuration | Portal/shared NestJS APIs, Wiki.js, Mattermost, Metabase, assistant and wiki-index; shared process contracts and configuration schema |
+| 3 — domain scenarios | IT support and device requests using the shared capabilities | Ticket categories, routing/SLA/approval rules and device preparation/handover in the existing applications and `config/doanh-nghiep`; not a separate deployed service |
 
-The layers describe responsibilities, not necessarily three servers. n8n is the execution platform; its business
-workflows belong to the capability layer. To serve another enterprise, change reviewed configuration first instead
-of copying the application and editing hard-coded names in the source.
+The layers describe responsibilities, not a backend/frontend split or three separate servers. The same process
+can implement both a shared capability and domain-specific behaviour. n8n is the Tier 1 execution platform;
+shared workflow contracts are Tier 2, while the particular IT/device rules are Tier 3. Wiki, collaboration and BI
+are user-facing Tier 2 capabilities rather than automatically Tier 3 because they have a UI. Configuration has
+both a reusable schema and enterprise-specific values. Existing settings can change without editing the platform;
+a new domain behaviour may still require application code. PostgreSQL RLS remains the final permission boundary.
+
+![Current logical architecture](images/architecture.png)
+
+The [SVG](images/architecture.svg) embeds an editable diagrams.net graph. Only representative dependencies
+are drawn; the runtime sequence below gives the ticket path. Model APIs are external, not an in-house model
+runtime. Portal/device traffic uses APISIX; Wiki.js, Mattermost and Metabase keep their configured service URLs.
+
+This scope does not include a separate historical lakehouse, OT sensor/digital-twin ingestion or an NGSI-LD
+broker. The JSON-LD/DCAT reference catalogue is not a substitute for those services. SQL, audit events and
+migrations document the implemented data paths, not a complete lineage platform. CI, Compose restart policies
+and backup/restore do not constitute an automatic GitOps reconciler or multi-host HA.
 
 | Axis | Implementation | Control point |
 |---|---|---|

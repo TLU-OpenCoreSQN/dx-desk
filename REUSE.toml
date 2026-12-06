@@ -74,3 +74,16 @@ path = ["docs/images/architecture.svg", "docs/images/architecture.png"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 TLU-OpenCoreSQN", "Simple Icons contributors"]
 SPDX-License-Identifier = "Apache-2.0 AND CC0-1.0"
+
+# Supplemental distribution notices retain the upstream authors and terms.
+[[annotations]]
+path = ["apps/api/legal/devon-govett-MIT.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "Devon Govett"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["apps/api/legal/brotli-Apache-2.0.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = "2013 Google Inc."
+SPDX-License-Identifier = "Apache-2.0"
