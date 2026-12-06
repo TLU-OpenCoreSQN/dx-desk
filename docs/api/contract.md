@@ -678,7 +678,7 @@ via `setup-employee-import.mjs` or `dxdesk.mjs up`. Invitation emails require Ke
 after account creation is `partial`, not `success`; uncertain remote writes are `unknown`. Passwords, service
 credentials and tokens are never returned in job reports. Web entry: `/nhap-nhan-vien`.
 Account-service failures on the employee directory endpoints keep their fixed Vietnamese message instead of a
-generic 500: missing `EMPLOYEE_IMPORT_CLIENT_SECRET` or no response → 503; Keycloak 404/409/429 pass through;
+generic 500: missing `EMPLOYEE_IMPORT_CLIENT_SECRET` or no response → 503; Keycloak 400/404/409/429 pass through;
 other Keycloak errors → 502.
 
 ## Admin role
@@ -690,7 +690,9 @@ permission cannot create, edit, disable or reset the password of an `Admin` (403
 account. Device approval still follows the direct-manager rule (same department, not the requester).
 
 `POST /api/employee-imports/employees/:id/temporary-password` takes an optional `{password}` (12–128 printable ASCII,
-no spaces). Without it the account is reset to the team's default password and the response returns it as `{password}`.
+no spaces). Without it the account is reset to the team's default password (12 characters, so it meets the public
+realm's `length(12)` policy) and the response returns it as `{password}`. A password Keycloak rejects under the realm
+password policy returns 400 (`Mật khẩu tạm không đạt chính sách mật khẩu…`).
 Either way the password is temporary: Keycloak requires `UPDATE_PASSWORD` at the next sign-in, and the reset also marks
 the email verified and drops `VERIFY_EMAIL` so environments without SMTP are not blocked. Creating an account or changing
 its role sends an `account_changed` notification to Admins. Demo account:

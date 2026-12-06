@@ -122,14 +122,14 @@ describe('Employee import results', () => {
     const user = userEvent.setup(); auth.roles = ['Manager'];
     const employee = { id: 'u1', username: 'nv.thu1', fullName: 'Van Thu', email: 'nv.thu1@example.com', department: 'phong-it', role: 'Employee', teams: [], enabled: true };
     vi.mocked(api.listEmployees).mockResolvedValue({ data: [employee], teams: [] });
-    vi.mocked(api.setTemporaryPassword).mockResolvedValue({ password: 'DESK@2026' });
+    vi.mocked(api.setTemporaryPassword).mockResolvedValue({ password: 'DXDesk@2026!' });
     render(<MemoryRouter><EmployeeImportPage /></MemoryRouter>);
     await user.click(await screen.findByRole('button', { name: 'Đặt lại mật khẩu cho nv.thu1' }));
     const confirm = within(await screen.findByRole('dialog', { name: /Đặt lại mật khẩu/ }));
     expect(confirm.getByText('nv.thu1@example.com')).toBeInTheDocument();
     expect(api.setTemporaryPassword).not.toHaveBeenCalled();
     await user.click(confirm.getByRole('button', { name: 'Đặt lại mật khẩu' }));
-    expect(await screen.findByLabelText('Mật khẩu mặc định')).toHaveTextContent('DESK@2026');
+    expect(await screen.findByLabelText('Mật khẩu mặc định')).toHaveTextContent('DXDesk@2026!');
     expect(api.setTemporaryPassword).toHaveBeenCalledWith('u1');
   });
   it('asks for confirmation before disabling and does nothing when cancelled', async () => {

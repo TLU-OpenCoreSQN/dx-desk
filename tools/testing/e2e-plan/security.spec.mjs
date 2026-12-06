@@ -83,7 +83,7 @@ test.describe('E2E-SEC', () => {
   test('SEC-09: Nhật ký không chứa mật khẩu hoặc token', async ({ e }) => {
     const { spawnSync } = await import('node:child_process');
     const logs = ['dxdesk-sec-review-api-1', 'dxdesk-sec-review-keycloak-1', 'dxdesk-sec-review-apisix-1'].map(n => spawnSync('docker', ['logs', '--tail', '2000', n], { encoding: 'utf8' })).map(r => (r.stdout || '') + (r.stderr || '')).join('\n');
-    const patterns = { 'mật khẩu e2e': new RegExp(cfg.password.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'mật khẩu mặc định': /DESK@2026/, 'JWT': /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/, 'Authorization Bearer': /Authorization: Bearer [A-Za-z0-9]/i };
+    const patterns = { 'mật khẩu e2e': new RegExp(cfg.password.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'mật khẩu mặc định': /DXDesk@2026!/, 'JWT': /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/, 'Authorization Bearer': /Authorization: Bearer [A-Za-z0-9]/i };
     const found = Object.entries(patterns).filter(([, re]) => re.test(logs)).map(([k]) => k); e.note(`Đã quét ${logs.length} ký tự log; phát hiện: ${found.join(', ') || 'không'}`); expect(found).toEqual([]);
   });
 

@@ -300,8 +300,8 @@ Phiếu hỗ trợ có 17 cạnh hợp lệ (xem kế hoạch toàn diện mục
 | ACC-13 | P0 | AD | Vô hiệu hóa chính mình | Bị từ chối "không thể tự vô hiệu hóa" |
 | ACC-14 | P0 | MH | Vô hiệu hóa nhân viên (popup xác nhận) | Popup hiển thị thông tin tài khoản và hậu quả; Hủy thì không đổi; Xác nhận thì tài khoản bị vô hiệu |
 | ACC-15 | P0 | EA(đã vô hiệu) | Đăng nhập tài khoản vừa vô hiệu | Không đăng nhập được |
-| ACC-16 | P0 | MH | Đặt lại mật khẩu (popup xác nhận → popup kết quả) | Hiện mật khẩu mặc định `DESK@2026` có nút Sao chép |
-| ACC-17 | P0 | Người vừa được đặt lại | Đăng nhập bằng `DESK@2026` | Bị bắt đổi mật khẩu; **không** bị chặn bởi xác minh email |
+| ACC-16 | P0 | MH | Đặt lại mật khẩu (popup xác nhận → popup kết quả) | Hiện mật khẩu mặc định `DXDesk@2026!` có nút Sao chép |
+| ACC-17 | P0 | Người vừa được đặt lại | Đăng nhập bằng `DXDesk@2026!` | Bị bắt đổi mật khẩu; **không** bị chặn bởi xác minh email |
 | ACC-18 | P0 | Mọi vai trò | Bấm "Đổi mật khẩu" ở Header | Mở màn hình đổi mật khẩu Keycloak; đổi xong quay lại ứng dụng; đăng nhập lại bằng mật khẩu mới được |
 | ACC-19 | P1 | AD | Đổi vai trò tài khoản; nhập tài khoản mới | AD nhận thông báo "Vai trò tài khoản được đổi…" / "Đã nhập N tài khoản…" |
 | ACC-20 | P1 | MH | Nhập tệp không phải CSV, tệp quá 1 MiB, tệp hơn 500 dòng | Bị từ chối, thông báo rõ |
