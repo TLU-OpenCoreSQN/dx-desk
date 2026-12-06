@@ -303,6 +303,7 @@ Messages are returned in Vietnamese and never expose SQL.
 | `content_type` outside the allow-list (attachments) | 400 | Loại tệp không được phép tải lên. | This file type may not be uploaded. |
 | clamd reports the file as infected | 422 | Tệp đính kèm bị đánh dấu mã độc nên đã bị chặn. | The attachment was flagged as malware and blocked. |
 | clamd timeout/no response, or SeaweedFS error | 503 | Dịch vụ quét virus chưa sẵn sàng. Vui lòng thử lại. / Không lưu được tệp đính kèm. Vui lòng thử lại. | The virus scanning service is not ready. Please try again. / Could not store the attachment. Please try again. |
+| Account service (Keycloak) for `/api/employee-imports/*` not configured or not responding / other upstream error | 503 / 502 | Chưa cấu hình dịch vụ nhập nhân viên (EMPLOYEE_IMPORT_CLIENT_SECRET). / Không nhận được phản hồi từ dịch vụ tài khoản… / Dịch vụ tài khoản báo lỗi HTTP … | The employee import service is not configured. / No response from the account service… / The account service returned HTTP … |
 | Database constraint (CK/NOT NULL/FK) | 400 | Dữ liệu không hợp lệ. Kiểm tra danh mục và các trường bắt buộc. | Invalid data. Check the category and required fields. |
 | Internal / DB error | 500 / 503 | Không thể xử lý yêu cầu… / Cơ sở dữ liệu chưa sẵn sàng. | Cannot process the request… / The database is not ready. |
 
@@ -676,6 +677,9 @@ The dedicated server-side `dxdesk-employee-import` client requires `EMPLOYEE_IMP
 via `setup-employee-import.mjs` or `dxdesk.mjs up`. Invitation emails require Keycloak SMTP. An invitation failure
 after account creation is `partial`, not `success`; uncertain remote writes are `unknown`. Passwords, service
 credentials and tokens are never returned in job reports. Web entry: `/nhap-nhan-vien`.
+Account-service failures on the employee directory endpoints keep their fixed Vietnamese message instead of a
+generic 500: missing `EMPLOYEE_IMPORT_CLIENT_SECRET` or no response → 503; Keycloak 400/404/409/429 pass through;
+other Keycloak errors → 502.
 
 ## Admin role
 
@@ -686,7 +690,9 @@ permission cannot create, edit, disable or reset the password of an `Admin` (403
 account. Device approval still follows the direct-manager rule (same department, not the requester).
 
 `POST /api/employee-imports/employees/:id/temporary-password` takes an optional `{password}` (12–128 printable ASCII,
-no spaces). Without it the account is reset to the team's default password and the response returns it as `{password}`.
+no spaces). Without it the account is reset to the team's default password (12 characters, so it meets the public
+realm's `length(12)` policy) and the response returns it as `{password}`. A password Keycloak rejects under the realm
+password policy returns 400 (`Mật khẩu tạm không đạt chính sách mật khẩu…`).
 Either way the password is temporary: Keycloak requires `UPDATE_PASSWORD` at the next sign-in, and the reset also marks
 the email verified and drops `VERIFY_EMAIL` so environments without SMTP are not blocked. Creating an account or changing
 its role sends an `account_changed` notification to Admins. Demo account:

@@ -74,3 +74,37 @@ test('HTTP JSON errors retain client status, hide parser details and stop before
   assert.equal(unauthorized.status, 401, 'A valid JSON body still follows the usual JWT guard');
   assert.equal(guard.mock.calls.length, 1);
 });
+
+test('Employee directory without EMPLOYEE_IMPORT_CLIENT_SECRET returns 503 with its fixed message, not a generic 500', async t => {
+  const previous = {};
+  for (const [name, value] of Object.entries({
+    DATABASE_URL: 'postgres://unused:unused@127.0.0.1:1/unused',
+    OIDC_ISSUER: 'http://127.0.0.1:1/realms/unused',
+    OIDC_AUDIENCE: 'dxdesk-api',
+    OIDC_JWKS_URL: 'http://127.0.0.1:1/jwks',
+    EMPLOYEE_IMPORT_KEYCLOAK_URL: 'http://127.0.0.1:1',
+    EMPLOYEE_IMPORT_CLIENT_SECRET: '',
+  })) {
+    previous[name] = process.env[name];
+    process.env[name] = value;
+  }
+  t.after(() => {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  t.mock.method(Database.prototype, 'onModuleInit', async () => {});
+  t.mock.method(JwtGuard.prototype, 'canActivate', context => {
+    context.switchToHttp().getRequest().claims = { sub: '00000000-0000-4000-8000-000000000001', realm_access: { roles: ['Manager'] } };
+    return true;
+  });
+  const app = await createApp();
+  t.after(() => app.close());
+  await app.listen(0, '127.0.0.1');
+  const response = await fetch(`${await app.getUrl()}/api/employee-imports/employees`);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    statusCode: 503, message: 'Chưa cấu hình dịch vụ nhập nhân viên (EMPLOYEE_IMPORT_CLIENT_SECRET).',
+  });
+});

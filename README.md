@@ -339,8 +339,7 @@ dx-desk/
 │   ├── api/                      # API contract and OpenAPI
 │   ├── images/                   # screenshots with declared licenses
 │   ├── legal/                    # font-metric and ClamAV license evidence
-│   ├── wiki/                     # source knowledge articles
-│   └── archive/                  # historical plans, demos and reports
+│   └── wiki/                     # source knowledge articles
 ├── .github/workflows/            # GitHub Actions CI and versioned GHCR images
 ├── .env.example                  # public configuration template; no real API keys
 ├── REUSE.toml                    # license declarations for non-commentable files
@@ -349,8 +348,8 @@ dx-desk/
 
 ## 9. Documentation
 
-The main documents in `docs/` are in English. Older weekly plans, reports and demo scripts are kept in Vietnamese
-as historical records in [`docs/archive/`](docs/archive/README.md); file names are kept unchanged.
+The main documents in `docs/` are in English. Older weekly plans, reports and demo scripts (Vietnamese) are no
+longer in the tree; they remain in Git history under `docs/archive/` at tag `v1.0.0`.
 
 | Document | Topic |
 |---|---|

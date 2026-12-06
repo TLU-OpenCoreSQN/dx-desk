@@ -40,7 +40,7 @@ import { AssistantToolsController } from './assistant-tools';
 import { AgentReadController } from './agent-tools';
 import { TicketAiSuggestionController } from './ticket-ai-suggestion';
 import { AssistantSessionsController, InternalAssistantSessionsController } from './assistant-sessions';
-import { EmployeeImportController, EmployeeImportService } from './employee-import';
+import { EmployeeImportController, EmployeeImportService, ImportFailure } from './employee-import';
 import { NotificationsController } from './notifications';
 
 @Catch()
@@ -49,6 +49,12 @@ class Errors implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     if (error instanceof HttpException) {
       response.status(error.getStatus()).json(error.getResponse());
+      return;
+    }
+    if (error instanceof ImportFailure) {
+      // Thông báo ImportFailure là chuỗi tiếng Việt cố định (không chứa phản hồi thô của Keycloak).
+      const status = error.status ?? 502;
+      response.status(status).json({ statusCode: status, message: error.message });
       return;
     }
     const code = (error as { code?: string })?.code;

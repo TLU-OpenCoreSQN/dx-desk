@@ -13,8 +13,7 @@ unchanged so existing links keep working.
 2. [Data and resources](#2-data-and-resources)
 3. [Architecture decisions](#3-architecture-decisions)
 4. [Releases](#4-releases)
-5. [Archive](#5-archive)
-6. [Conventions](#6-conventions)
+5. [Conventions](#5-conventions)
 
 ## 1. Main documents
 
@@ -50,21 +49,17 @@ Automation, outbox replay, seed and resource measurement commands are in
 - [Changelog](../CHANGELOG.md).
 - [v1.0.0 release checklist and evidence](phat-hanh-v1.0.0.md) *(vi)*.
 - [Font-metric and ClamAV signature-data licensing](legal/data-licensing.md).
-- Earlier releases: [v0.1.0](archive/phat-hanh-v0.1.0.md) *(vi)*, [v0.5.0](archive/phat-hanh-v0.5.0.md) *(vi)*.
+- Earlier releases: see the [Changelog](../CHANGELOG.md) and
+  [GitHub Releases](https://github.com/TLU-OpenCoreSQN/dx-desk/releases).
 
-## 5. Archive
-
-[archive/](archive/README.md) keeps the team's working records from weeks 2–7 in Vietnamese: weekly plans, test
-reports, review notes, decisions, demo scripts and UI proposals. They are history, not current instructions; when
-they disagree with the main documents, the main documents win.
-
-## 6. Conventions
+## 5. Conventions
 
 - File names are Vietnamese without diacritics, joined with hyphens. Create a subdirectory only when there are many
   files of the same kind.
-- Main documents are written in English; the Vietnamese README (`README.vi.md`), the Wiki articles in `wiki/` and
-  the archive stay in Vietnamese.
-- Plans, reports and other working notes that are not current instructions go into `archive/` once they are done.
+- Main documents are written in English; the Vietnamese README (`README.vi.md`) and the Wiki articles in `wiki/`
+  stay in Vietnamese.
+- Plans, reports and other working notes that are not current instructions are removed once they are done; Git
+  history keeps them (the weeks 2–7 records are under `docs/archive/` at tag `v1.0.0`).
 - Diagrams are drawn with [Mermaid](https://mermaid.js.org/) inside the `.md` file so GitHub renders them and images
   need no separate license entry. If an image is unavoidable, add its path to `REUSE.toml`.
 - YAML or code files in `docs/` start with the SPDX header so `reuse lint` passes.

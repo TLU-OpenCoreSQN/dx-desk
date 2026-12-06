@@ -35,7 +35,7 @@ No user table holding passwords is built in the application database.
 `npm run integration --prefix tools/testing` uses real PostgreSQL and real PostgREST.
 It covers two independent Employees, an Agent, a Manager, blocking forged owner/status, audit,
 attachment metadata permissions and the Critical restriction.
-The results of each run are summarised in `docs/archive/ke-hoach-tuan-2.md`.
+The results of each run were summarised in the week 2 plan (`docs/archive/ke-hoach-tuan-2.md` at tag `v1.0.0`).
 
 ## Consequences
 

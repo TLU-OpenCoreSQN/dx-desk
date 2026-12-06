@@ -20,7 +20,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ValidationPipe } from '@nestjs/common';
 import { canImportEmployees, importRolesFor, restrictImportRoles, directoryClient, parseImport, prepareRow, executeRow, publicJob, ImportFailure,
-  EmployeeImportController, PreviewEmployees, ConfirmEmployees } from '../dist/employee-import.js';
+  EmployeeImportController, EmployeeImportService, PreviewEmployees, ConfirmEmployees, DEFAULT_RESET_PASSWORD, TEMPORARY_PASSWORD_PATTERN } from '../dist/employee-import.js';
 
 const header = 'tai_khoan,ho_ten,email,vai_tro,nhom_xu_ly,don_vi\n';
 const csv = header + 'nv.test,Nguyễn Văn Test,nv@example.com,Agent,IT Support,phong-it\n';
@@ -172,4 +172,25 @@ test('notification list query validates group and clamps paging', async () => {
   await assert.rejects(pipe.transform({ group: 'nope' }, { type: 'query', metatype: NotificationListQuery }));
   await assert.rejects(pipe.transform({ limit: '1000' }, { type: 'query', metatype: NotificationListQuery }));
   assert.deepEqual(Object.keys(NOTIFICATION_GROUPS), ['ticket', 'sla', 'device', 'account']);
+});
+
+test('default reset password meets the same 12-character rule as typed passwords (public realm length(12))', () => {
+  assert.match(DEFAULT_RESET_PASSWORD, TEMPORARY_PASSWORD_PATTERN);
+});
+
+test('Keycloak password-policy rejection on reset becomes a clear 400, other failures pass through', async () => {
+  const service = new EmployeeImportService({});
+  const calls = [];
+  const directory = failure => async (path, method = 'GET', body) => {
+    calls.push({ path, method, body });
+    if (path.endsWith('/reset-password')) throw failure;
+    return method === 'GET' ? { id, username: 'nv.a', requiredActions: ['VERIFY_EMAIL'] } : null;
+  };
+  await assert.rejects(service.setTemporaryPassword(directory(new ImportFailure('Dịch vụ tài khoản từ chối dữ liệu.', false, 400)), id),
+    e => e.getStatus() === 400 && /chính sách mật khẩu/.test(e.message));
+  const reset = calls.find(c => c.path.endsWith('/reset-password'));
+  assert.equal(reset.body.value, DEFAULT_RESET_PASSWORD);
+  assert.equal(reset.body.temporary, true);
+  const down = new ImportFailure('Không nhận được phản hồi từ dịch vụ tài khoản.', true, 503);
+  await assert.rejects(service.setTemporaryPassword(directory(down), id), e => e === down);
 });

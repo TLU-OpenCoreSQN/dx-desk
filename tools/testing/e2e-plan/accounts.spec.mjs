@@ -158,27 +158,27 @@ test.describe('E2E-ACC', () => {
   test('ACC-15: Tài khoản đã vô hiệu hóa không đăng nhập được', async ({ e }) => {
     const u = uname(); await importAs('e2e.mgr.hc', [{ u }]); const rec = await lookup('e2e.mgr.hc', u);
     await reset('e2e.mgr.hc', rec.id);
-    const before = await tokenStatus(u, 'DESK@2026'); e.note(`Trước khi vô hiệu: ${before.status} ${before.body.error_description ?? ''}`);
+    const before = await tokenStatus(u, 'DXDesk@2026!'); e.note(`Trước khi vô hiệu: ${before.status} ${before.body.error_description ?? ''}`);
     expect(before.body.error_description).toMatch(/not fully set up/i);
     expect((await api('e2e.mgr.hc', 'DELETE', '/employee-imports/employees/' + rec.id)).status).toBe(200);
-    const after = await tokenStatus(u, 'DESK@2026'); e.note(`Sau khi vô hiệu: ${after.status} ${after.body.error_description ?? ''}`);
+    const after = await tokenStatus(u, 'DXDesk@2026!'); e.note(`Sau khi vô hiệu: ${after.status} ${after.body.error_description ?? ''}`);
     expect(after.body.error_description).toMatch(/disabled|Invalid user credentials/i);
-    const page = await e.anon('/'); await loginForm(page, u, 'DESK@2026'); await expect(page.getByRole('button', { name: /Đăng xuất/ })).toHaveCount(0);
+    const page = await e.anon('/'); await loginForm(page, u, 'DXDesk@2026!'); await expect(page.getByRole('button', { name: /Đăng xuất/ })).toHaveCount(0);
   });
 
-  test('ACC-16: Popup đặt lại mật khẩu về mặc định DESK@2026, có nút Sao chép', async ({ e }) => {
+  test('ACC-16: Popup đặt lại mật khẩu về mặc định DXDesk@2026!, có nút Sao chép', async ({ e }) => {
     const u = await ensureThrowaway(); const page = await e.as('e2e.mgr.hc', '/nhap-nhan-vien');
     await openFilters(page); await page.getByLabel('Tìm nhân viên').fill(u); await page.waitForTimeout(2500);
     await page.getByRole('button', { name: `Đặt lại mật khẩu cho ${u}` }).click();
     const dlg = page.getByRole('dialog', { name: /Đặt lại mật khẩu/ }); await expect(dlg).toBeVisible(); await expect(dlg).toContainText('đổi mật khẩu');
     await dlg.getByRole('button', { name: 'Đặt lại mật khẩu', exact: true }).click();
-    await expect(page.getByLabel('Mật khẩu mặc định')).toHaveText('DESK@2026'); await expect(page.getByRole('button', { name: 'Sao chép' })).toBeVisible();
-    e.note('Popup kết quả hiện DESK@2026 và nút Sao chép');
+    await expect(page.getByLabel('Mật khẩu mặc định')).toHaveText('DXDesk@2026!'); await expect(page.getByRole('button', { name: 'Sao chép' })).toBeVisible();
+    e.note('Popup kết quả hiện DXDesk@2026! và nút Sao chép');
   });
 
   test('ACC-17: Đăng nhập bằng mật khẩu mặc định bị bắt đổi mật khẩu, không kẹt xác minh email', async ({ e }) => {
     const u = uname(); await importAs('e2e.mgr.hc', [{ u }]); const rec = await lookup('e2e.mgr.hc', u); await reset('e2e.mgr.hc', rec.id);
-    const page = await e.anon('/'); await loginForm(page, u, 'DESK@2026'); await page.waitForTimeout(2500);
+    const page = await e.anon('/'); await loginForm(page, u, 'DXDesk@2026!'); await page.waitForTimeout(2500);
     const text = await page.locator('body').innerText(); e.note('Màn hình sau đăng nhập: ' + text.replace(/\s+/g, ' ').slice(0, 140));
     expect(text).not.toMatch(/verify your email|xác minh email/i); expect(text).toMatch(/Update password|New Password|Confirm password|mật khẩu mới/i);
     await page.locator('#password-new').fill('MatKhauMoi@2026'); await page.locator('#password-confirm').fill('MatKhauMoi@2026');
@@ -189,7 +189,7 @@ test.describe('E2E-ACC', () => {
 
   test('ACC-18: Nút "Đổi mật khẩu" ở Header đổi được mật khẩu rồi quay lại ứng dụng', async ({ e }) => {
     const u = uname(); await importAs('e2e.mgr.hc', [{ u }]); const rec = await lookup('e2e.mgr.hc', u); await reset('e2e.mgr.hc', rec.id);
-    const page = await e.anon('/'); await loginForm(page, u, 'DESK@2026');
+    const page = await e.anon('/'); await loginForm(page, u, 'DXDesk@2026!');
     await page.locator('#password-new').fill('LanMot@2026'); await page.locator('#password-confirm').fill('LanMot@2026'); await page.locator('input[type=submit], button[type=submit]').first().click();
     await expect(page.getByRole('button', { name: /Đăng xuất/ })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Đổi mật khẩu' }).click(); await page.waitForURL(/:28080/, { timeout: 20_000 });

@@ -162,7 +162,7 @@ in `docs/wiki/`, which are user content. Update documentation in the same pull r
 - Changes that users or operators notice: add a line to the `[Unreleased]` section of
   [CHANGELOG.md](CHANGELOG.md) (groups Added / Changed / Fixed…, starting with the task code).
 - Architecture decisions: create `docs/adr/NNNN-name.md` from the [template](docs/adr/0000-mau.md), next number.
-- Naming and diagram conventions in `docs/`: see [docs/README.md](docs/README.md#6-conventions).
+- Naming and diagram conventions in `docs/`: see [docs/README.md](docs/README.md#5-conventions).
 
 ## 8. Definition of done
 

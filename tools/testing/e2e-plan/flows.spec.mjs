@@ -102,8 +102,8 @@ test.describe('E2E-FLOW', () => {
     await poll(async () => (await api('e2e.admin.1', 'GET', '/employee-imports/' + id)).data?.state === 'ready', { timeout: 30_000 });
     await api('e2e.admin.1', 'POST', `/employee-imports/${id}/confirm`, { skip_invalid: false }); await poll(async () => (await api('e2e.admin.1', 'GET', '/employee-imports/' + id)).data?.state === 'completed', { timeout: 120_000, every: 2000 });
     const rec = async u => ((await api('e2e.admin.1', 'GET', '/employee-imports/employees?search=' + u)).data.data).find(x => x.username === u); const target = await rec(users[0]); expect(target).toBeTruthy();
-    expect((await api('e2e.admin.1', 'POST', `/employee-imports/employees/${target.id}/temporary-password`, {})).data.password).toBe('DESK@2026');
-    const page = await e.anon('/'); const { loginForm } = await import('./kit.mjs'); await loginForm(page, users[0], 'DESK@2026');
+    expect((await api('e2e.admin.1', 'POST', `/employee-imports/employees/${target.id}/temporary-password`, {})).data.password).toBe('DXDesk@2026!');
+    const page = await e.anon('/'); const { loginForm } = await import('./kit.mjs'); await loginForm(page, users[0], 'DXDesk@2026!');
     await page.locator('#password-new').fill('MoiTao@2026'); await page.locator('#password-confirm').fill('MoiTao@2026'); await page.locator('input[type=submit], button[type=submit]').first().click();
     await expect(page.getByRole('button', { name: /Đăng xuất/ })).toBeVisible({ timeout: 30_000 });
     await page.goto(cfg.base + '/tickets/new'); await page.waitForTimeout(1500); await sel(page, 'software'); await page.waitForTimeout(500); const title = `${PRE} FLOW-06 ${run}`;

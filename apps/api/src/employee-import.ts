@@ -56,6 +56,7 @@ export interface ImportJob {
   created_at: string; updated_at: string; report: { rows: ImportRow[]; message?: string };
 }
 export type AdminCall = (path: string, method?: string, body?: unknown) => Promise<any>;
+/** Lỗi từ dịch vụ tài khoản; `status` là mã HTTP trả cho client (bộ lọc lỗi toàn cục, mặc định 502). */
 export class ImportFailure extends Error {
   constructor(message: string, public uncertain = false, public status?: number) { super(message); }
 }
@@ -71,7 +72,7 @@ export function directoryClient(env = process.env, fetcher = fetch): AdminCall {
   const call = async (url: string, options: RequestInit) => {
     let response: Response;
     try { response = await fetcher(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(15000) }); }
-    catch { throw new ImportFailure('Không nhận được phản hồi từ dịch vụ tài khoản; cần đối chiếu lại trước khi thử lại.', true); }
+    catch { throw new ImportFailure('Không nhận được phản hồi từ dịch vụ tài khoản; cần đối chiếu lại trước khi thử lại.', true, 503); }
     if (!response.ok) {
       const messages: Record<number, string> = {
         400: 'Dịch vụ tài khoản từ chối dữ liệu. Kiểm tra hồ sơ và cấu hình email.',
@@ -81,13 +82,14 @@ export function directoryClient(env = process.env, fetcher = fetch): AdminCall {
         409: 'Tài khoản hoặc email đã tồn tại. Hãy kiểm tra lại dữ liệu.',
         429: 'Dịch vụ tài khoản đang giới hạn số yêu cầu. Thử lại sau.',
       };
-      throw new ImportFailure(messages[response.status] || `Dịch vụ tài khoản báo lỗi HTTP ${response.status}.`, response.status >= 500);
+      throw new ImportFailure(messages[response.status] || `Dịch vụ tài khoản báo lỗi HTTP ${response.status}.`, response.status >= 500,
+        [400, 404, 409, 429].includes(response.status) ? response.status : 502);
     }
     const text = await response.text();
     return text ? JSON.parse(text) : null;
   };
   return async (path, method = 'GET', body) => {
-    if (!base || !env.EMPLOYEE_IMPORT_CLIENT_SECRET) throw new ImportFailure('Chưa cấu hình dịch vụ nhập nhân viên (EMPLOYEE_IMPORT_CLIENT_SECRET).');
+    if (!base || !env.EMPLOYEE_IMPORT_CLIENT_SECRET) throw new ImportFailure('Chưa cấu hình dịch vụ nhập nhân viên (EMPLOYEE_IMPORT_CLIENT_SECRET).', false, 503);
     if (Date.now() >= expires) {
       const result = await call(`${base}/realms/${realm}/protocol/openid-connect/token`, { method: 'POST', body: new URLSearchParams({
         grant_type: 'client_credentials', client_id: 'dxdesk-employee-import', client_secret: env.EMPLOYEE_IMPORT_CLIENT_SECRET,
@@ -214,8 +216,12 @@ export class UpdateEmployee {
   @IsArray() @IsString({ each: true }) teams!: string[];
   @IsBoolean() enabled!: boolean;
 }
-/** Mật khẩu mặc định khi quản trị đặt lại; người dùng bị buộc đổi ngay ở lần đăng nhập kế tiếp. */
-export const DEFAULT_RESET_PASSWORD = 'DESK@2026';
+/**
+ * Mật khẩu mặc định khi quản trị đặt lại; người dùng bị buộc đổi ngay ở lần đăng nhập kế tiếp.
+ * Phải đạt cùng quy tắc với mật khẩu tự nhập (12-128 ký tự ASCII) vì realm công khai có `length(12)`.
+ */
+export const DEFAULT_RESET_PASSWORD = 'DXDesk@2026!';
+export const TEMPORARY_PASSWORD_PATTERN = /^[\x21-\x7e]{12,128}$/;
 export class SetTemporaryPassword {
   @IsOptional() @IsString() @Length(12, 128) password?: string;
 }
@@ -340,13 +346,19 @@ export class EmployeeImportService {
   }
   async setTemporaryPassword(admin: AdminCall, id: string, requested?: string) {
     const password = requested || DEFAULT_RESET_PASSWORD;
-    if (requested && !/^[\x21-\x7e]{12,128}$/.test(password)) throw new BadRequestException('Mật khẩu tạm phải dài 12-128 ký tự ASCII không khoảng trắng.');
+    if (requested && !TEMPORARY_PASSWORD_PATTERN.test(password)) throw new BadRequestException('Mật khẩu tạm phải dài 12-128 ký tự ASCII không khoảng trắng.');
     const user = await admin('/users/' + encodeURIComponent(id));
     // Quản trị viên đã xác nhận người dùng nên bỏ bước xác minh email (môi trường chưa có SMTP sẽ kẹt ở đó);
     // vẫn bắt đổi mật khẩu ở lần đăng nhập tới.
     await admin('/users/' + encodeURIComponent(id), 'PUT', { ...user, emailVerified: true,
       requiredActions: [...new Set([...(user.requiredActions ?? []).filter((a: string) => a !== 'VERIFY_EMAIL'), 'UPDATE_PASSWORD'])] });
-    await admin(`/users/${encodeURIComponent(id)}/reset-password`, 'PUT', { type: 'password', value: password, temporary: true });
+    try { await admin(`/users/${encodeURIComponent(id)}/reset-password`, 'PUT', { type: 'password', value: password, temporary: true }); }
+    catch (error) {
+      if (error instanceof ImportFailure && error.status === 400) {
+        throw new BadRequestException('Mật khẩu tạm không đạt chính sách mật khẩu: tối thiểu 12 ký tự, không trùng tên đăng nhập hoặc email.');
+      }
+      throw error;
+    }
     return { password };
   }
 
