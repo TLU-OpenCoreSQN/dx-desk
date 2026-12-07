@@ -39,6 +39,7 @@ DX-OS Open-Core platform and follows the H-P-D-I model (Human, Process, Data, In
 7. [Testing](#7-testing)
    1. [Unit and integration tests](#71-unit-and-integration-tests)
    2. [Automation and queues](#72-automation-and-queues)
+   3. [Auto test and manual test results](#73-auto-test-and-manual-test-results)
 8. [Project Structure](#8-project-structure)
 9. [Documentation](#9-documentation)
 10. [License and copyright](#10-license-and-copyright)
@@ -297,6 +298,19 @@ node scripts/benchmark-stack.mjs --profile=demo-light --project=dx-desk --durati
 The stack acceptance tests stop and restart n8n and temporarily change the SLA policy to create a one-minute
 SLA ticket, then restore the policy. Never run two of them against the same stack at once. The seed script
 defaults to a dry run; applying it needs a demo or test database and a real identity map.
+
+### 7.3 Auto test and manual test results
+
+| Test group | Scope | Results and evidence |
+|---|---|---|
+| **Auto test — unit and integration** | API, web, device requests, AI Agent; PostgreSQL/PostgREST RLS and state machine | Tests are versioned with the source and run automatically in CI: [source and coverage](docs/ket-qua-kiem-thu.md#1-auto-test--bộ-kiểm-thử-trong-source) |
+| **Auto test — system and UI** | Desktop/mobile browsers, stack, OTP, workflows, both clean-install profiles and upstream services | Verification scripts are versioned with the source: [source and coverage](docs/ket-qua-kiem-thu.md#1-auto-test--bộ-kiểm-thử-trong-source) |
+| **Manual test — Excel testcase catalogue** | 201 cases across 17 functional groups, with steps and expected results | Reference results from the 2026-12-05 report: **196 passed · 4 failed · 1 blocked (97.51%)**; [summary tables](docs/ket-qua-kiem-thu.md#2-manual-test--bộ-testcase-excel-và-kết-quả-tham-chiếu) |
+
+**CI at the `v1.0.0` tag (`1a52203`): 16/16 jobs succeeded** — [logs and artifacts](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/runs/47613321502).
+The Excel report records these figures as a Playwright run on `b096450` with **5 uncommitted files**, before the release.
+They are reference results for the testcase catalogue, not confirmation of an independent manual run on `v1.0.0`.
+See the [detailed report and non-passing cases](docs/ket-qua-kiem-thu.md). Only the summary is published; the Excel file is not uploaded to Git.
 
 <a id="8-repository-layout"></a>
 
