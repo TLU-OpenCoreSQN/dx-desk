@@ -39,6 +39,7 @@ DX-OS Open-Core theo mô hình H-P-D-I (Con người, Quy trình, Dữ liệu, T
 7. [Kiểm thử](#7-kiểm-thử)
    1. [Kiểm thử đơn vị và tích hợp](#71-kiểm-thử-đơn-vị-và-tích-hợp)
    2. [Tự động hóa và hàng đợi](#72-tự-động-hóa-và-hàng-đợi)
+   3. [Kết quả auto test và manual test](#73-kết-quả-auto-test-và-manual-test)
 8. [Cấu trúc kho mã (Project Structure)](#8-cấu-trúc-kho-mã)
 9. [Tài liệu](#9-tài-liệu)
 10. [Giấy phép và bản quyền](#10-giấy-phép-và-bản-quyền)
@@ -292,6 +293,19 @@ node scripts/benchmark-stack.mjs --profile=demo-light --project=dx-desk --durati
 Bài nghiệm thu stack dừng rồi khởi động lại n8n và tạm đổi policy để tạo một phiếu SLA 1 phút, sau đó khôi phục
 policy. Không chạy đồng thời hai bài trên cùng một stack. Script seed mặc định chạy thử; muốn ghi cần CSDL demo/test
 và identity map thật.
+
+### 7.3 Kết quả auto test và manual test
+
+| Nhóm kiểm thử | Phạm vi | Kết quả và bằng chứng |
+|---|---|---|
+| **Auto test — đơn vị và tích hợp** | API, web, yêu cầu thiết bị, AI Agent; RLS và máy trạng thái PostgreSQL/PostgREST | Bộ test nằm trong source, được CI chạy tự động: [source và phạm vi](docs/ket-qua-kiem-thu.md#1-auto-test--bộ-kiểm-thử-trong-source) |
+| **Auto test — hệ thống và giao diện** | Browser desktop/mobile, stack, OTP, workflow, cài mới hai profile và dịch vụ tích hợp | Bộ script kiểm thử nằm trong source: [source và phạm vi](docs/ket-qua-kiem-thu.md#1-auto-test--bộ-kiểm-thử-trong-source) |
+| **Manual test — bộ testcase Excel** | 201 ca thuộc 17 nhóm chức năng, có bước thực hiện và kết quả mong đợi | Kết quả tham chiếu trong báo cáo 05/12/2026: **196 đạt · 4 lỗi · 1 bị chặn (97,51%)**; [bảng tổng hợp](docs/ket-qua-kiem-thu.md#2-manual-test--bộ-testcase-excel-và-kết-quả-tham-chiếu) |
+
+**CI tại tag `v1.0.0` (`1a52203`): 16/16 job thành công** — [xem log và artifact](https://github.com/TLU-OpenCoreSQN/dx-desk/actions/runs/47613321502).
+Số liệu từ Excel được báo cáo ghi nhận bằng Playwright trên `b096450` kèm **5 tệp chưa commit**, trước phát hành;
+đây là kết quả tham chiếu của bộ testcase, chưa phải xác nhận một lượt manual độc lập trên `v1.0.0`.
+Xem [báo cáo chi tiết và các ca chưa đạt](docs/ket-qua-kiem-thu.md). Chỉ công bố số liệu tổng hợp, không đưa file Excel lên Git.
 
 ## 8. Cấu trúc kho mã
 
