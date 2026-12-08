@@ -199,7 +199,7 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
     );
   } else {
     body = (
-      <DataTable label="Các yêu cầu bạn đã gửi">
+      <DataTable label="Các yêu cầu bạn đã gửi" fit="md">
         <DataTableHead>
           <Th width="w-28">Loại</Th>
           <Th width="w-24">Mã</Th>
@@ -215,13 +215,13 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
             const detail = item.kind === 'ticket' ? item.category_name : 'Yêu cầu cấp thiết bị';
             return (
               <tr key={`${item.kind}-${item.id}`} className={rowClass()}>
-                <td className={`${cellClass()} order-2 @3xl:order-none`}>
+                <td className={`${cellClass()} order-2 dt-table:order-none`}>
                   <KindTag kind={item.kind} />
                 </td>
-                <td className={`${cellClass()} order-3 @3xl:order-none`}>
+                <td className={`${cellClass()} order-3 dt-table:order-none`}>
                   <TicketCode id={item.id} />
                 </td>
-                <td className={`${cellClass({ span: true })} order-1 @3xl:order-none`}>
+                <td className={`${cellClass({ span: true })} order-1 dt-table:order-none`}>
                   <Link
                     to={href}
                     className="block max-w-full rounded-sm text-sm font-semibold text-content hover:text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -230,13 +230,13 @@ export const MyRequestsPage: React.FC<{staff?: boolean; embedded?: boolean}> = (
                   </Link>
                   {detail && <p className="mt-0.5 truncate text-xs text-content-muted">{detail}</p>}
                 </td>
-                <td className={`${cellClass()} order-4 @3xl:order-none`}>
-                  {item.priority ? <PriorityBadge priority={item.priority} /> : <span className="hidden text-xs text-content-muted @3xl:inline" aria-label="Không áp dụng">—</span>}
+                <td className={`${cellClass()} order-4 dt-table:order-none`}>
+                  {item.priority ? <PriorityBadge priority={item.priority} /> : <span className="hidden text-xs text-content-muted dt-table:inline" aria-label="Không áp dụng">—</span>}
                 </td>
-                <td className={`${cellClass()} order-5 @3xl:order-none`}>
+                <td className={`${cellClass()} order-5 dt-table:order-none`}>
                   <StatusBadge status={item.status} />
                 </td>
-                <td className={`${cellClass()} order-6 @3xl:order-none @3xl:text-right`}>
+                <td className={`${cellClass()} order-6 dt-table:order-none dt-table:text-right`}>
                   <time dateTime={item.created_at} title={created.full} className="tabular-nums text-xs text-content-muted whitespace-nowrap">
                     {created.date} · {created.time}
                   </time>

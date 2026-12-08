@@ -385,7 +385,7 @@ export function TicketQueueView({ approvals = false, embedded = false }: { appro
 
   const table = (
     <div className={`grid items-start gap-4 ${selected ? 'xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
-      <DataTable label="Phiếu trong hàng đợi">
+      <DataTable label="Phiếu trong hàng đợi" fit={approvals ? 'md' : 'lg'}>
         <DataTableHead>
           <Th width="w-24">Mã</Th>
           <Th>Tiêu đề</Th>
@@ -507,26 +507,26 @@ function QueueRow({ row, approvals, selected, canClaim, busy, disabled, onPrevie
   const assignee = assigneeLabel(ticket);
   return (
     <tr className={rowClass(selected)}>
-      <td className={`${cellClass()} order-2 @3xl:order-none`}><TicketCode id={ticket.id} /></td>
-      <td className={`${cellClass({ span: true })} order-1 @3xl:order-none`}>
+      <td className={`${cellClass()} order-2 dt-table:order-none`}><TicketCode id={ticket.id} /></td>
+      <td className={`${cellClass({ span: true })} order-1 dt-table:order-none`}>
         <button type="button" aria-expanded={selected} aria-controls="queue-preview" onClick={event => onPreview(ticket, event.currentTarget)}
           className="block max-w-full rounded-sm text-left text-sm font-semibold text-content hover:text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <span className="break-words">{ticket.title}</span>
         </button>
         <p className="mt-0.5 truncate text-xs text-content-muted">{ticket.requester_name || 'Người yêu cầu chưa có tên'}</p>
       </td>
-      <td className={`${cellClass()} order-3 @3xl:order-none`}><PriorityBadge priority={ticket.priority} /></td>
+      <td className={`${cellClass()} order-3 dt-table:order-none`}><PriorityBadge priority={ticket.priority} /></td>
       {approvals ? (
-        <td className={`${cellClass()} order-4 truncate text-[0.8125rem] text-content @3xl:order-none`}>{teamLabel(ticket)}</td>
+        <td className={`${cellClass()} order-4 truncate text-[0.8125rem] text-content dt-table:order-none`}>{teamLabel(ticket)}</td>
       ) : (
-        <td className={`${cellClass()} order-4 @3xl:order-none`}><StatusBadge status={ticket.status} /></td>
+        <td className={`${cellClass()} order-4 dt-table:order-none`}><StatusBadge status={ticket.status} /></td>
       )}
-      {!approvals && <td className={`${cellClass()} order-5 @3xl:order-none`}>
+      {!approvals && <td className={`${cellClass()} order-5 dt-table:order-none`}>
         {assignee && <p className="truncate text-[0.8125rem] font-medium text-content">{assignee}</p>}
         <p className="truncate text-xs text-content-muted">{teamLabel(ticket)}</p>
       </td>}
-      <td className={`${cellClass()} order-6 @3xl:order-none`}><SlaRemaining snapshot={sla} risk={risk} /></td>
-      {!approvals && <td className={`${cellClass({ align: 'right', span: canClaim })} order-7 @3xl:order-none`}>
+      <td className={`${cellClass()} order-6 dt-table:order-none`}><SlaRemaining snapshot={sla} risk={risk} /></td>
+      {!approvals && <td className={`${cellClass({ align: 'right', span: canClaim })} order-7 dt-table:order-none`}>
         {canClaim ? (
           <Button size="sm" className="whitespace-nowrap" disabled={disabled} onClick={() => onClaim(ticket)}>
             {busy ? 'Đang nhận phiếu…' : 'Nhận xử lý'}

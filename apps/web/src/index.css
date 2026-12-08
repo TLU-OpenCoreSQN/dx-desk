@@ -22,6 +22,21 @@
 @import "./styles/tokens.css";
 @config "../tailwind.config.js";
 
+/* DataTable chỉ hiện dạng bảng khi khung đủ chỗ cho tổng các cột cố định cộng cột Tiêu đề (~15rem);
+   hẹp hơn thì mỗi hàng là một thẻ. Ngưỡng đi theo tên container mà DataTable gắn (prop `fit`):
+   bảng càng nhiều cột cố định thì ngưỡng càng cao, tránh cột Tiêu đề bị ép còn vài chục pixel. */
+@custom-variant dt-table {
+  @container dt-sm (min-width: 48rem) {
+    @slot;
+  }
+  @container dt-md (min-width: 60rem) {
+    @slot;
+  }
+  @container dt-lg (min-width: 68rem) {
+    @slot;
+  }
+}
+
 /* Khung ứng dụng: header nền đặc + viền 1px (không blur, không xuyên màu khi cuộn bảng).
    Phân tầng bằng nền + viền mảnh; bóng đổ chỉ dành cho lớp nổi (Modal, Toast, drawer, dropdown). */
 .dx-app-header {

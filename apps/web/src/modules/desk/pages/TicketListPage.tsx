@@ -280,7 +280,7 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   );
 
   const table = (
-    <DataTable label="Danh sách phiếu yêu cầu">
+    <DataTable label="Danh sách phiếu yêu cầu" fit="lg">
       <DataTableHead>
         <Th width="w-24">Mã</Th>
         <Th>Tiêu đề</Th>
@@ -296,10 +296,10 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
           const updated = formatUpdated(ticket.updated_at || ticket.created_at);
           return (
             <tr key={ticket.id} className={rowClass()}>
-              <td className={`${cellClass()} order-2 @3xl:order-none`}>
+              <td className={`${cellClass()} order-2 dt-table:order-none`}>
                 <TicketCode id={ticket.id} />
               </td>
-              <td className={`${cellClass({ span: true })} order-1 @3xl:order-none`}>
+              <td className={`${cellClass({ span: true })} order-1 dt-table:order-none`}>
                 <Link
                   to={`/tickets/${encodeURIComponent(ticket.id)}`}
                   className="block max-w-full rounded-sm text-sm font-semibold text-content hover:text-primary-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -308,13 +308,13 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                 </Link>
                 {categoryName && <p className="mt-0.5 truncate text-xs text-content-muted">{categoryName}</p>}
               </td>
-              <td className={`${cellClass()} order-3 @3xl:order-none`}>
+              <td className={`${cellClass()} order-3 dt-table:order-none`}>
                 <PriorityBadge priority={ticket.priority} />
               </td>
-              <td className={`${cellClass()} order-4 @3xl:order-none`}>
+              <td className={`${cellClass()} order-4 dt-table:order-none`}>
                 <StatusBadge status={ticket.status} />
               </td>
-              <td className={`${cellClass()} order-5 @3xl:order-none`}>
+              <td className={`${cellClass()} order-5 dt-table:order-none`}>
                 {ticket.assigned_to ? (
                   <p className="truncate text-[0.8125rem] font-medium text-content" title={ticket.assignee_name || undefined}>
                     {ticket.assignee_name || 'Kỹ thuật viên đã nhận'}
@@ -324,10 +324,10 @@ export const TicketListPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                 )}
                 {ticket.team_name && <p className="truncate text-xs text-content-muted">{ticket.team_name}</p>}
               </td>
-              <td className={`${cellClass()} order-6 @3xl:order-none`}>
+              <td className={`${cellClass()} order-6 dt-table:order-none`}>
                 <SlaRemaining snapshot={sla} risk={risk} />
               </td>
-              <td className={`${cellClass({ align: 'right' })} order-7 @3xl:order-none`}>
+              <td className={`${cellClass({ align: 'right' })} order-7 dt-table:order-none`}>
                 <time dateTime={ticket.updated_at || ticket.created_at} title={updated.full} className="tabular-nums text-xs text-content-muted whitespace-nowrap">
                   {updated.date} · {updated.time}
                 </time>

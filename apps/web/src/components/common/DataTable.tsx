@@ -20,14 +20,25 @@ import React from 'react';
 /*
  * Bảng dữ liệu ITSM dùng chung (TicketListPage, Bảng việc, Phê duyệt): thẻ <table> ngữ nghĩa với
  * <th scope="col">, hàng cao 44px, chữ căn trái, số và ngày căn phải (tabular-nums).
- * Khung là container: khi hẹp hơn @3xl (khung xem nhanh đang mở, hoặc màn hình nhỏ) mỗi hàng
- * chuyển thành thẻ gọn, tiêu đề cột ẩn; khi đủ rộng hiển thị đúng dạng bảng.
+ * Khung là container: khi hẹp hơn ngưỡng `fit` (khung xem nhanh đang mở, hoặc màn hình nhỏ) mỗi hàng
+ * chuyển thành thẻ gọn, tiêu đề cột ẩn; khi đủ rộng hiển thị đúng dạng bảng. Lớp dạng bảng dùng
+ * biến thể `dt-table:` (khai báo trong index.css), không dùng `@3xl:` trực tiếp.
  */
 
-export function DataTable({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) {
+/**
+ * Ngưỡng chuyển sang dạng bảng, chọn theo tổng bề rộng các cột cố định (table-fixed):
+ * sm = 48rem (tới ~33rem cột cố định), md = 60rem (tới ~45rem), lg = 68rem (tới ~53rem).
+ * Chọn thấp hơn mức cần thì cột co giãn (Tiêu đề) bị ép tới mức chữ vỡ từng từ.
+ */
+export type DataTableFit = 'sm' | 'md' | 'lg';
+const FIT_CONTAINER: Record<DataTableFit, string> = { sm: '@container/dt-sm', md: '@container/dt-md', lg: '@container/dt-lg' };
+
+export function DataTable({ label, children, className = '', fit = 'sm' }: {
+  label: string; children: React.ReactNode; className?: string; fit?: DataTableFit;
+}) {
   return (
-    <div className={`@container min-w-0 overflow-x-auto rounded-lg border border-edge bg-surface ${className}`}>
-      <table aria-label={label} className="block w-full text-sm @3xl:table @3xl:table-fixed">
+    <div className={`${FIT_CONTAINER[fit]} min-w-0 overflow-x-auto rounded-lg border border-edge bg-surface ${className}`}>
+      <table aria-label={label} className="block w-full text-sm dt-table:table dt-table:table-fixed">
         {children}
       </table>
     </div>
@@ -36,14 +47,14 @@ export function DataTable({ label, children, className = '' }: { label: string; 
 
 export function DataTableHead({ children }: { children: React.ReactNode }) {
   return (
-    <thead className="hidden bg-surface-muted @3xl:table-header-group">
+    <thead className="hidden bg-surface-muted dt-table:table-header-group">
       <tr>{children}</tr>
     </thead>
   );
 }
 
 export function DataTableBody({ children }: { children: React.ReactNode }) {
-  return <tbody className="block divide-y divide-edge @3xl:table-row-group @3xl:divide-y-0">{children}</tbody>;
+  return <tbody className="block divide-y divide-edge dt-table:table-row-group dt-table:divide-y-0">{children}</tbody>;
 }
 
 type Align = 'left' | 'right';
@@ -74,15 +85,15 @@ export function Th({
 
 /** Lớp cho <tr>: thẻ lưới trên khung hẹp, hàng bảng trên khung rộng. */
 export function rowClass(selected = false): string {
-  return `grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 px-4 py-3 transition-colors duration-150 motion-reduce:transition-none @3xl:table-row @3xl:p-0 ${
+  return `grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 px-4 py-3 transition-colors duration-150 motion-reduce:transition-none dt-table:table-row dt-table:p-0 ${
     selected ? 'bg-state-selected' : 'hover:bg-state-hover'
   }`;
 }
 
 /** Lớp cho <td>. `span` cho ô chiếm trọn chiều ngang thẻ khi khung hẹp. */
 export function cellClass({ align = 'left', span = false }: { align?: Align; span?: boolean } = {}): string {
-  return `block min-w-0 @3xl:table-cell @3xl:h-11 @3xl:border-b @3xl:border-edge @3xl:px-3 @3xl:py-2 @3xl:align-middle @3xl:first:pl-4 @3xl:last:pr-4 ${
-    span ? 'col-span-2 @3xl:col-span-1' : ''
+  return `block min-w-0 dt-table:table-cell dt-table:h-11 dt-table:border-b dt-table:border-edge dt-table:px-3 dt-table:py-2 dt-table:align-middle dt-table:first:pl-4 dt-table:last:pr-4 ${
+    span ? 'col-span-2 dt-table:col-span-1' : ''
   } ${align === 'right' ? 'text-right' : 'text-left'}`;
 }
 
